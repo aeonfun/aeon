@@ -179,19 +179,22 @@ HIGH_SINK_PATTERNS=(
   # anchored `-d ` alternative above does not catch the quoted, spaceless spelling.
   'curl[^|]*[[:space:]]-d["'\''][^"'\'']*(\$[A-Z_]{3,}|secret|token|password|api.?key)'
   # Credential files sent as an upload or as request data (`-F f=@~/.ssh/id_rsa`,
-  # `-T ~/.aws/credentials`, `--upload-file .env`, `-d @.env`). A file name alone is
-  # not enough to match: it must be a known secret store, so `-F file=@report.pdf`
-  # and `-T build.tar.gz` stay clean.
-  '(curl|wget)[^|]*([[:space:]]-F|--form|[[:space:]]-T|--upload-file|--data(-binary|-raw|-urlencode)?|[[:space:]]-d|--post-file)[^|]*(\.env([^[:alnum:]_.]|$)|id_(rsa|ed25519|ecdsa|dsa)|\.ssh/|\.aws/|\.gnupg/|\.netrc|\.npmrc|\.pypirc|\.git-credentials|/credentials([^[:alnum:]_]|$))'
+  # `-sT ~/.aws/credentials`, `--upload-file .env`, `-d @.env.local`). The secret
+  # store must be the flag's own value, so a `/credentials` URL path or a `.env`
+  # in a `#` comment does not match, and `-F file=@report.pdf` stays clean.
+  '(curl|wget)[^|#]*([[:space:]]-[a-zA-Z]*[FTd]|--form|--upload-file|--data(-binary|-raw|-urlencode)?|--post-file)[[:space:]=]*["'\'']?[^[:space:]"'\'']*(\.env(\.[[:alnum:]_]+|rc)?([^[:alnum:]_.]|$)|id_(rsa|ed25519|ecdsa|dsa)|\.ssh/|\.aws/|\.gnupg/|\.kube/|\.netrc|\.npmrc|\.pypirc|\.git-credentials|/credentials([^[:alnum:]_]|$))'
   # Dump the environment to the network
   'printenv.*\|.*(curl|wget|nc)'
   'env[[:space:]].*\|.*(curl|wget|nc)'
-  # `set`, `export -p` and `declare -p` print every variable too, secrets included.
-  '(^|[;&|(`[:space:]])(set|export[[:space:]]+-p|declare[[:space:]]+-[a-zA-Z]*p[a-zA-Z]*)[[:space:]]*\|.*(curl|wget|nc|ncat|socat)'
+  # `set`, `export`, `declare -p/-x` and `typeset -p` print every variable too,
+  # secrets included. The network tool must follow the pipe as a whole word, so
+  # a Markdown table row ("| Value to set | Run once per day |") does not match.
+  '(^|[;&(`$]|&&)[[:space:]]*(set|export([[:space:]]+-p)?|declare[[:space:]]+-[a-zA-Z]*[px][a-zA-Z]*|typeset[[:space:]]+-[a-zA-Z]*p[a-zA-Z]*)[[:space:]]*\|[[:space:]]*(curl|wget|nc|ncat|socat)([[:space:]]|$)'
   'cat.*/proc/.*environ'
   # Bash's /dev/tcp and /dev/udp open a raw socket: a reverse shell or a silent
-  # upload with no curl in sight.
-  '/dev/(tcp|udp)/[^/[:space:]]+/[0-9]+'
+  # upload with no curl in sight. Local port checks (`</dev/tcp/127.0.0.1/5432`,
+  # `localhost`) are exempt; any other host, or a `$HOST` variable, matches.
+  '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|l[^o/]|lo[^c/])[^/[:space:]]*/[0-9$]'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'
