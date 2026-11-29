@@ -86,7 +86,7 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
     name: 'DEXTR_API_KEY',
     group: 'Core',
     description:
-      "Dextr API key (dxk_..., needs the serverless:invoke scope) - routes Claude Code at the Anthropic-compatible api.dextr.space (the dextr gateway), paid per call from prepaid Dextr credits. Tiers map to `glm-5.3-flash-uncensored` by default (GLM 5.3 Flash on Dextr's Mac Studio); any Dextr model that /v1/messages serves works by id. Pick Dextr in Authenticate (dxk_ keys are auto-detected), or set it here. Optional repo variables: DEXTR_MODEL, DEXTR_MODEL_OPUS, DEXTR_MODEL_SONNET, DEXTR_MODEL_HAIKU, DEXTR_BASE_URL. Get one at dextr.space",
+      "Dextr API key (dxk_..., needs the serverless:invoke scope) - routes Claude Code at the Anthropic-compatible api.dextr.space (the dextr gateway), billed per token from deposited Dextr credits (free promo credits do not pay for this route). Tiers map to `glm-5.3-flash-uncensored` by default (an uncensored GLM 5.3 Flash build, served through the Malibu network); another model id that Dextr's /v1/messages accepts can be pinned (it needs a context of at least about 41k tokens for Claude Code). Pick Dextr in Authenticate (dxk_ keys are auto-detected), or set it here. Optional repo variables: DEXTR_MODEL, DEXTR_MODEL_OPUS, DEXTR_MODEL_SONNET, DEXTR_MODEL_HAIKU, DEXTR_BASE_URL. Get one at dextr.space",
   },
   {
     name: 'HIVEMINDOS_CREDIT_TOKEN',

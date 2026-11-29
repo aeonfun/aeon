@@ -32,7 +32,7 @@ export const GATEWAY_REGISTRY = {
   glm: { label: 'GLM (Z.AI)', secretName: 'GLM_API_KEY', prefixes: [], domain: 'z.ai' },
   // Dextr as a GATEWAY: Claude Code routed at Dextr's Anthropic-compatible
   // /v1/messages (api.dextr.space). Keys are prefixed `dxk_`, so they are
-  // auto-detected. Pay per call from prepaid Dextr credits.
+  // auto-detected. Billed per token from deposited Dextr credits.
   dextr: { label: 'Dextr', secretName: 'DEXTR_API_KEY', prefixes: ['dxk_'], domain: 'dextr.space' },
   // HivemindOS Models: OpenAI-compatible, billed to a credit balance, bridged
   // by the claude-code-router sidecar (scripts/llm-gateway.sh). No key prefix,

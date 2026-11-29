@@ -132,21 +132,21 @@ for dx_tier in claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5; do
 done
 
 # 5. Per-tier vars (non-default values, so a hard-coded default cannot satisfy them).
-( unset DEXTR_MODEL; export DEXTR_MODEL_HAIKU=inkling-2-mini DX_MODEL=claude-haiku-5-5
+( unset DEXTR_MODEL; export DEXTR_MODEL_HAIKU=test-haiku-model DX_MODEL=claude-haiku-5-5
   dx_src
-  [ "$MODEL" = "inkling-2-mini" ]
+  [ "$MODEL" = "test-haiku-model" ]
 ) && pass "dextr: DEXTR_MODEL_HAIKU picks the haiku tier model" || bad "dextr: DEXTR_MODEL_HAIKU picks the haiku tier model"
-( unset DEXTR_MODEL; export DEXTR_MODEL_SONNET=inkling-2-sonnet DX_MODEL=claude-sonnet-5-5
+( unset DEXTR_MODEL; export DEXTR_MODEL_SONNET=test-sonnet-model DX_MODEL=claude-sonnet-5-5
   dx_src
-  [ "$MODEL" = "inkling-2-sonnet" ]
+  [ "$MODEL" = "test-sonnet-model" ]
 ) && pass "dextr: DEXTR_MODEL_SONNET picks the sonnet tier model" || bad "dextr: DEXTR_MODEL_SONNET picks the sonnet tier model"
 ( export DEXTR_MODEL=pinned DEXTR_MODEL_OPUS=opus-pick DX_MODEL=claude-opus-5-5
   dx_src
   [ "$MODEL" = "opus-pick" ]
 ) && pass "dextr: per-tier var wins over DEXTR_MODEL" || bad "dextr: per-tier var wins over DEXTR_MODEL"
 
-# 6. Retry wait cap: default 120000 ms when unset, operator value wins.
-( unset CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS
+# 6. Retry wait cap: default 120000 ms when unset, operator value wins, AEON_FAILOVER_MAX_WAIT_MS next.
+( unset CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS AEON_FAILOVER_MAX_WAIT_MS
   dx_src
   [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "120000" ]
 ) && pass "dextr: CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS defaults to 120000" \
@@ -156,6 +156,16 @@ done
   [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "30000" ]
 ) && pass "dextr: an operator CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS wins" \
   || bad "dextr: an operator CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS wins"
+( unset CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS; export AEON_FAILOVER_MAX_WAIT_MS=45000
+  dx_src
+  [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "45000" ]
+) && pass "dextr: AEON_FAILOVER_MAX_WAIT_MS sets the cap when the watchdog var is unset" \
+  || bad "dextr: AEON_FAILOVER_MAX_WAIT_MS sets the cap when the watchdog var is unset"
+( unset CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+  dx_src
+  [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = "1" ]
+) && pass "dextr: nonessential traffic is off, like glm" \
+  || bad "dextr: nonessential traffic is off, like glm"
 
 # 7. Missing key is an error; selected alone under gateway=auto; cascade sits after glm, before hivemindos.
 # shellcheck disable=SC1090

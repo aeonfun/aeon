@@ -387,7 +387,7 @@ claude → anthropic → openrouter → bankr → usepod → venice → surplus 
 | Surplus | `SURPLUS_API_KEY` | `inf_…` · settles USDC on Base - fund the wallet + `approve()` once first |
 | Grok (xAI) | `XAI_API_KEY` | `xai-…` · passthrough to `api.x.ai` |
 | GLM (Z.AI) | `GLM_API_KEY` | No prefix - pass `--provider glm`. Alias `ZAI_API_KEY`. Passthrough to `api.z.ai/api/anthropic` |
-| Dextr | `DEXTR_API_KEY` | `dxk_…` · auto-detected. Key needs the `serverless:invoke` scope. Anthropic-compatible `api.dextr.space`, tiers default to glm-5.3-flash-uncensored (DEXTR_MODEL_OPUS/_SONNET/_HAIKU or DEXTR_MODEL override), pay per call from prepaid credits |
+| Dextr | `DEXTR_API_KEY` | `dxk_…` · auto-detected. Key needs the `serverless:invoke` scope. Anthropic-compatible `api.dextr.space`, tiers default to glm-5.3-flash-uncensored (DEXTR_MODEL_OPUS/_SONNET/_HAIKU or DEXTR_MODEL override), billed per token from deposited credits (free promo credits do not pay for this route) |
 | HivemindOS Models | `HIVEMINDOS_CREDIT_TOKEN` | Billed to a credit balance, no provider account needed. Not in `./aeon auth` or the dashboard yet - `gh secret set HIVEMINDOS_CREDIT_TOKEN`. Sidecar; model via `HIVEMINDOS_MODEL` (default `inclusionai/ling-3.0-flash`) |
 
 It runs as a **cascade**, not a single choice: the highest-priority key goes first, and on *any* failure (no credits, rate limit, outage, dud response) the run falls over to the next provider whose key is set. It only errors if every one fails. The log prints `Routing attempt via '<provider>'` per hop.

@@ -43,7 +43,7 @@ The first two are the direct-to-Anthropic options; the rest are gateways. Settin
 | `OPENROUTER_API_KEY` | openrouter.ai/keys - `sk-or-…` |
 | `BANKR_LLM_KEY` | bankr.bot/api-keys - `bk_…`, discounted Opus |
 | `USEPOD_TOKEN` | usepod.ai - token is embedded in the base URL, treat as secret |
-| `DEXTR_API_KEY` | dextr.space - `dxk_…`, auto-detected; key needs the `serverless:invoke` scope; pay per call from prepaid credits |
+| `DEXTR_API_KEY` | dextr.space - `dxk_…`, auto-detected; key needs the `serverless:invoke` scope; billed per token from deposited credits (free promo credits do not pay for this route) |
 | `VENICE_API_KEY` | venice.ai/settings/api - routed through a local translator sidecar |
 | `SURPLUS_API_KEY` | surplusintelligence.ai - `inf_…`, settles USDC on Base. Fund the wallet and `approve()` once before first use |
 | `HIVEMINDOS_CREDIT_TOKEN` | HivemindOS Models - a credit token billed to a balance, not a provider account. Routed through a local translator sidecar. Not in the dashboard modal yet; set it with `gh secret set` |

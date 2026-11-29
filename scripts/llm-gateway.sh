@@ -326,12 +326,14 @@ case "${GATEWAY:-direct}" in
     export ANTHROPIC_BASE_URL="${DEXTR_BASE_URL:-https://api.dextr.space}"
     export ANTHROPIC_AUTH_TOKEN="$DEXTR_API_KEY"   # sent as Authorization: Bearer; needs the serverless:invoke scope
     unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
-    # Cap how long Claude Code waits out a 429/529 per request (default 2 min,
-    # operator value wins). Without it a 529 here retries up to the 1800s skill
-    # guard, so the run never reaches the next provider in the cascade.
-    export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-120000}"
+    export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    # Cap how long Claude Code waits out a 429/529 per request, on the first
+    # attempt too (claude.sh caps only attempt 2+). Same knobs and default as
+    # the adapter. Without it a 529 here retries up to the 1800s skill guard,
+    # so the run never reaches the next provider in the cascade.
+    export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-${AEON_FAILOVER_MAX_WAIT_MS:-120000}}"
     # Tiered mapping, same as the glm arm: the run's resolved model id picks the
-    # Dextr model. Any Dextr model that /v1/messages serves (its Malibu chat models) works by id (e.g. glm-5.3-flash-uncensored).
+    # Dextr model. Another model id that Dextr's /v1/messages accepts can be pinned.
     # Per-tier var wins over DEXTR_MODEL; DEXTR_MODEL still pins every tier.
     case "${MODEL:-}" in
       *opus*)  dextr_model="${DEXTR_MODEL_OPUS:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
