@@ -133,6 +133,13 @@ describe("detectPaste: keys by prefix (from the manifest)", () => {
     assert.ok(providersForHarness("claude").some(p => p.id === "hivemindos"));
   });
 
+  it("detects a dxk_ key as Dextr on the claude harness", () => {
+    const hit = detectPaste("dxk_abc123", "claude");
+    assert.equal(hit.state, "ok");
+    assert.equal(hit.secret, "DEXTR_API_KEY");
+    assert.ok(!hit.needsProvider);
+  });
+
   it("rejects multiple values and treats blank as empty", () => {
     assert.equal(detectPaste("sk-ant-a sk-ant-b", "claude").state, "error");
     assert.equal(detectPaste("   ", "claude").state, "empty");

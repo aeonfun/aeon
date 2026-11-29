@@ -83,6 +83,12 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
       'Z.AI GLM Coding Plan API key - routes Claude Code at api.z.ai/api/anthropic (the glm gateway). Pick GLM in Authenticate, or set GLM_API_KEY (alias: ZAI_API_KEY). Pin with gateway.provider: glm or GLM_MODEL. Create one in the Z.AI Coding Plan console.',
   },
   {
+    name: 'DEXTR_API_KEY',
+    group: 'Core',
+    description:
+      "Dextr API key (dxk_..., needs the serverless:invoke scope) - routes Claude Code at the Anthropic-compatible api.dextr.space (the dextr gateway), paid per call from prepaid Dextr credits. Tiers map to `glm-5.3-flash-uncensored` by default (GLM 5.3 Flash on Dextr's Mac Studio); any Dextr model that /v1/messages serves works by id. Pick Dextr in Authenticate (dxk_ keys are auto-detected), or set it here. Optional repo variables: DEXTR_MODEL, DEXTR_MODEL_OPUS, DEXTR_MODEL_SONNET, DEXTR_MODEL_HAIKU, DEXTR_BASE_URL. Get one at dextr.space",
+  },
+  {
     name: 'HIVEMINDOS_CREDIT_TOKEN',
     group: 'Core',
     description:

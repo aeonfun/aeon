@@ -106,6 +106,24 @@ test('routes UsePod tokens via explicit provider selection', () => {
   assert.equal(config.baseUrl, '')
 })
 
+test('detects dxk_ keys as Dextr by prefix', () => {
+  const config = normalizeAuthConfig({ key: 'dxk_abc123' })
+
+  assert.equal(config.secretName, 'DEXTR_API_KEY')
+  assert.equal(config.method, 'dextr')
+  assert.equal(config.gateway, 'dextr')
+  assert.equal(config.baseUrl, '')
+})
+
+test('routes Dextr keys via explicit provider selection', () => {
+  const config = normalizeAuthConfig({ key: 'dextr-key-no-prefix', provider: 'dextr' })
+
+  assert.equal(config.secretName, 'DEXTR_API_KEY')
+  assert.equal(config.method, 'dextr')
+  assert.equal(config.gateway, 'dextr')
+  assert.equal(config.baseUrl, '')
+})
+
 test('routes xAI keys to XAI_API_KEY via the grok gateway by prefix', () => {
   const config = normalizeAuthConfig({ key: 'xai-abc123' })
 

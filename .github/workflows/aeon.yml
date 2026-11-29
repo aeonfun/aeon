@@ -849,6 +849,11 @@ jobs:
           GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
           GROK_MODEL: ${{ vars.GROK_MODEL }}
           GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          DEXTR_MODEL: ${{ vars.DEXTR_MODEL }}
+          DEXTR_MODEL_SONNET: ${{ vars.DEXTR_MODEL_SONNET }}
+          DEXTR_MODEL_OPUS: ${{ vars.DEXTR_MODEL_OPUS }}
+          DEXTR_MODEL_HAIKU: ${{ vars.DEXTR_MODEL_HAIKU }}
+          DEXTR_BASE_URL: ${{ vars.DEXTR_BASE_URL }}
           CCR_LOG: ${{ vars.CCR_LOG }}
           # Optional Langfuse observability — set both keys to stream Claude Code's
           # run to Langfuse as a trace (scripts/langfuse-otel.sh; no-op when unset).
@@ -875,6 +880,7 @@ jobs:
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          DEXTR_API_KEY: ${{ secrets.DEXTR_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           # Send caps + audit CC for the IN-RUN email senders (send-email + vuln-scanner
           # Arm C). RESEND_API_KEY / RESEND_FROM / RESEND_REPLY_TO are per-skill secrets
@@ -1702,6 +1708,7 @@ jobs:
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          DEXTR_API_KEY: ${{ secrets.DEXTR_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           RH_MODEL_ARG: ${{ steps.harness.outputs.MODEL_ARG }}   # run-harness scorer: same --model the run used
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
@@ -1724,6 +1731,11 @@ jobs:
           GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
           GROK_MODEL: ${{ vars.GROK_MODEL }}
           GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          DEXTR_MODEL: ${{ vars.DEXTR_MODEL }}
+          DEXTR_MODEL_SONNET: ${{ vars.DEXTR_MODEL_SONNET }}
+          DEXTR_MODEL_OPUS: ${{ vars.DEXTR_MODEL_OPUS }}
+          DEXTR_MODEL_HAIKU: ${{ vars.DEXTR_MODEL_HAIKU }}
+          DEXTR_BASE_URL: ${{ vars.DEXTR_BASE_URL }}
           CCR_LOG: ${{ vars.CCR_LOG }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
@@ -2050,7 +2062,13 @@ jobs:
           GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
           GROK_MODEL: ${{ vars.GROK_MODEL }}
           GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          DEXTR_MODEL: ${{ vars.DEXTR_MODEL }}
+          DEXTR_MODEL_SONNET: ${{ vars.DEXTR_MODEL_SONNET }}
+          DEXTR_MODEL_OPUS: ${{ vars.DEXTR_MODEL_OPUS }}
+          DEXTR_MODEL_HAIKU: ${{ vars.DEXTR_MODEL_HAIKU }}
+          DEXTR_BASE_URL: ${{ vars.DEXTR_BASE_URL }}
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          DEXTR_API_KEY: ${{ secrets.DEXTR_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           CCR_LOG: ${{ vars.CCR_LOG }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}

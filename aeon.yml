@@ -275,11 +275,11 @@ harness: claude
 # provider: auto (default) resolves at RUN TIME from whichever provider secret
 # is set, in priority order — no need to re-pin when you add/remove a key:
 #   claude (CLAUDE_CODE_OAUTH_TOKEN) → anthropic (ANTHROPIC_API_KEY) →
-#   openrouter → bankr → usepod → venice → surplus → grok → glm → direct (fallback)
+#   openrouter → bankr → usepod → venice → surplus → grok → glm → dextr → direct (fallback)
 # Override the order with the repo variable GATEWAY_ORDER (space-separated).
 #
 # Or PIN one explicitly: direct | bankr | openrouter | usepod | venice | surplus | grok | glm |
-# hivemindos. hivemindos routes Claude Code at HivemindOS Models, an
+# dextr | hivemindos. hivemindos routes Claude Code at HivemindOS Models, an
 # OpenAI-compatible endpoint billed to a credit balance rather than to a provider
 # account of your own: set the secret HIVEMINDOS_CREDIT_TOKEN, and optionally the
 # repo variables HIVEMINDOS_MODEL (a catalog id such as anthropic/claude-sonnet-5.5;
@@ -289,6 +289,8 @@ harness: claude
 # grok routes Claude Code at xAI's Anthropic-compatible api.x.ai (XAI_API_KEY) —
 # this is the gateway path; to run the grok CLI itself, set `harness: grok` above.
 # glm routes Claude Code at Z.AI's Anthropic endpoint (GLM_API_KEY / ZAI_API_KEY).
+# dextr routes Claude Code at Dextr's Anthropic-compatible api.dextr.space (DEXTR_API_KEY, dxk_ prefix,
+# pay per call from prepaid credits).
 # For Anthropic-compatible endpoints (direct), set repo variable ANTHROPIC_BASE_URL
 # + secret ANTHROPIC_API_KEY. Example: https://api.deepseek.com/anthropic
 # Bankr docs: https://docs.bankr.bot/llm-gateway/overview

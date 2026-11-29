@@ -15,6 +15,8 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Added
 
+- **Dextr gateway (`dextr`).** Routes Claude Code at Dextr's Anthropic-compatible `/v1/messages` (`api.dextr.space`, override with `DEXTR_BASE_URL`). Set one secret, `DEXTR_API_KEY` (`dxk_…`, auto-detected; needs the `serverless:invoke` scope). Tiers map to `glm-5.3-flash-uncensored` by default (GLM 5.3 Flash on Dextr's Mac Studio); `DEXTR_MODEL_OPUS` / `_SONNET` / `_HAIKU` or `DEXTR_MODEL` pick another Dextr model. A 429/529 wait is capped at 2 min so a busy Dextr fails over instead of hanging. Pay per call from prepaid Dextr credits. It sits right after `glm` in the default `GATEWAY_ORDER`, ahead of `hivemindos`.
+
 - **Tenth harness: Factory Droid CLI (`droid`).** The `droid` harness runs Factory's Droid CLI in non-interactive `droid exec -o json -f <file>` mode, authenticating with `FACTORY_API_KEY` (get one at app.factory.ai/settings/api-keys; `aeon auth --harness droid --key <key>`). Write mode passes `--auto high`; read-only mode is the default (no `--auto` flag). The adapter runs under a scratch HOME like cursor, maps the `{type, result, usage, session_id, is_error}` JSON shape to the standard envelope, and treats `is_error: true` as a failure. Default model is `claude-opus-5-5` (Droid's own default, surfaced as `default` in the dashboard picker). No OpenRouter fallback, like cursor and fx. Factory's CLI installer publishes no checksum, so the installer is run with a clean env (like hermes) and the lack of a sha256 check is noted in a comment. (#1382)
 
 - **Hosted ICP MCP connects in one click, with a read-only `icp-mcp` skill.** DFINITY's hosted ICP MCP

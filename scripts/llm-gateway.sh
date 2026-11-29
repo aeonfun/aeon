@@ -6,7 +6,7 @@
 # call in the same shell. Place at: scripts/llm-gateway.sh
 #
 # Inputs already present in the step environment:
-#   $GATEWAY                    auto | direct | bankr | openrouter | usepod | surplus | venice | grok | glm | hivemindos
+#   $GATEWAY                    auto | direct | bankr | openrouter | usepod | surplus | venice | grok | glm | dextr | hivemindos
 #                               (auto = resolve at run time from which secrets are set)
 #   $MODEL                      aeon's resolved model id (may be rewritten here)
 #   <PROVIDER> secret           the secret for the selected gateway (see below)
@@ -17,7 +17,7 @@
 #                               credit-billed endpoint holds against what a call asks for
 #
 # Two routing tiers:
-#   NATIVE (no proxy): bankr, openrouter, usepod, grok, glm  -> set base URL + auth, done.
+#   NATIVE (no proxy): bankr, openrouter, usepod, grok, glm, dextr  -> set base URL + auth, done.
 #   SIDECAR (wrapper): surplus, venice, hivemindos -> start claude-code-router on
 #                                                    127.0.0.1 to translate
 #                                                    Anthropic <-> OpenAI.
@@ -208,6 +208,7 @@ aeon_present() {  # is the secret for provider $1 set?
     surplus)    [ -n "${SURPLUS_API_KEY:-}" ] ;;
     grok)       [ -n "${XAI_API_KEY:-}" ] ;;
     glm)        [ -n "${GLM_API_KEY:-${ZAI_API_KEY:-}}" ] ;;
+    dextr)      [ -n "${DEXTR_API_KEY:-}" ] ;;
     hivemindos) [ -n "${HIVEMINDOS_CREDIT_TOKEN:-}" ] ;;
     *) false ;;
   esac
@@ -215,7 +216,7 @@ aeon_present() {  # is the secret for provider $1 set?
 if [ -z "${GATEWAY:-}" ] || [ "${GATEWAY}" = "auto" ]; then
   # Ordered list of every provider whose secret is set (priority via GATEWAY_ORDER).
   AEON_CANDIDATES=""
-  for provider in ${GATEWAY_ORDER:-claude anthropic openrouter bankr usepod venice surplus grok glm hivemindos}; do
+  for provider in ${GATEWAY_ORDER:-claude anthropic openrouter bankr usepod venice surplus grok glm dextr hivemindos}; do
     if aeon_present "$provider"; then AEON_CANDIDATES="${AEON_CANDIDATES:+$AEON_CANDIDATES }$provider"; fi
   done
   [ -z "$AEON_CANDIDATES" ] && AEON_CANDIDATES="direct"
@@ -318,6 +319,30 @@ case "${GATEWAY:-direct}" in
     export ANTHROPIC_DEFAULT_HAIKU_MODEL="$grok_model"
     MODEL="$grok_model"
     gw_notice "Routing through xAI (Anthropic-compatible) as ${grok_model} @ ${ANTHROPIC_BASE_URL}"
+    ;;
+
+  dextr)  # NATIVE — Dextr's Anthropic-compatible /v1/messages (Claude Code → api.dextr.space)
+    require_secret DEXTR_API_KEY
+    export ANTHROPIC_BASE_URL="${DEXTR_BASE_URL:-https://api.dextr.space}"
+    export ANTHROPIC_AUTH_TOKEN="$DEXTR_API_KEY"   # sent as Authorization: Bearer; needs the serverless:invoke scope
+    unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+    # Cap how long Claude Code waits out a 429/529 per request (default 2 min,
+    # operator value wins). Without it a 529 here retries up to the 1800s skill
+    # guard, so the run never reaches the next provider in the cascade.
+    export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-120000}"
+    # Tiered mapping, same as the glm arm: the run's resolved model id picks the
+    # Dextr model. Any Dextr model that /v1/messages serves (its Malibu chat models) works by id (e.g. glm-5.3-flash-uncensored).
+    # Per-tier var wins over DEXTR_MODEL; DEXTR_MODEL still pins every tier.
+    case "${MODEL:-}" in
+      *opus*)  dextr_model="${DEXTR_MODEL_OPUS:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
+      *haiku*) dextr_model="${DEXTR_MODEL_HAIKU:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
+      *)       dextr_model="${DEXTR_MODEL_SONNET:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
+    esac
+    export ANTHROPIC_DEFAULT_OPUS_MODEL="$dextr_model"
+    export ANTHROPIC_DEFAULT_SONNET_MODEL="$dextr_model"
+    export ANTHROPIC_DEFAULT_HAIKU_MODEL="$dextr_model"
+    MODEL="$dextr_model"
+    gw_notice "Routing through Dextr (Anthropic-compatible) as ${dextr_model} @ ${ANTHROPIC_BASE_URL}"
     ;;
 
   glm)  # NATIVE — Z.AI's Anthropic-compatible API (Claude Code → api.z.ai)

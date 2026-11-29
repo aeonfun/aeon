@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the glm, openrouter, grok, surplus, venice and hivemindos arms of scripts/llm-gateway.sh.
+# Tests for the glm, dextr, openrouter, grok, surplus, venice and hivemindos arms of scripts/llm-gateway.sh.
 # The shim is SOURCED by the workflow, so these tests source it too. Each case
 # runs in a subshell so exported CLAUDE_CODE_* / ANTHROPIC_* vars don't leak.
 # Run: bash scripts/tests/test_llm_gateway.sh
@@ -84,6 +84,99 @@ glm_tier() {  # $1 = run model id; prints the GLM id the arm resolves
   source "$GW" >/dev/null
   [ "$MODEL" = "glm-x" ]
 ) && pass "glm: GLM_MODEL alone pins every tier" || bad "glm: GLM_MODEL alone pins every tier"
+
+# --- dextr arm (native; Anthropic-compatible, no sidecar, no network) -------
+dx_src() {  # sources the arm with a test key; extra env comes from the caller
+  export GATEWAY=dextr DEXTR_API_KEY=test-dextr-key MODEL="${DX_MODEL:-claude-sonnet-5-5}"
+  # shellcheck disable=SC1090
+  source "$GW" >/dev/null
+}
+
+# 1. base URL + auth env, other credentials cleared.
+( unset DEXTR_BASE_URL DEXTR_MODEL DEXTR_MODEL_OPUS DEXTR_MODEL_SONNET DEXTR_MODEL_HAIKU
+  export ANTHROPIC_API_KEY=stale CLAUDE_CODE_OAUTH_TOKEN=stale
+  dx_src
+  [ "$ANTHROPIC_BASE_URL" = "https://api.dextr.space" ] \
+    && [ "$ANTHROPIC_AUTH_TOKEN" = "test-dextr-key" ] \
+    && [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]
+) && pass "dextr: base URL and bearer auth, other credentials cleared" \
+  || bad "dextr: base URL and bearer auth, other credentials cleared"
+
+# 2. DEXTR_BASE_URL overrides the endpoint.
+( export DEXTR_BASE_URL=https://example.test
+  dx_src
+  [ "$ANTHROPIC_BASE_URL" = "https://example.test" ]
+) && pass "dextr: DEXTR_BASE_URL overrides the endpoint" || bad "dextr: DEXTR_BASE_URL overrides the endpoint"
+
+# 3. DEXTR_MODEL pins every slot.
+( export DEXTR_MODEL=custom-model
+  unset DEXTR_MODEL_OPUS DEXTR_MODEL_SONNET DEXTR_MODEL_HAIKU
+  dx_src
+  [ "$MODEL" = "custom-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_OPUS_MODEL" = "custom-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_SONNET_MODEL" = "custom-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_HAIKU_MODEL" = "custom-model" ]
+) && pass "dextr: DEXTR_MODEL pins every slot" || bad "dextr: DEXTR_MODEL pins every slot"
+
+# 4. With no vars set, every tier runs glm-5.3-flash-uncensored.
+for dx_tier in claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5; do
+  ( unset DEXTR_MODEL DEXTR_MODEL_OPUS DEXTR_MODEL_SONNET DEXTR_MODEL_HAIKU
+    export DX_MODEL=$dx_tier
+    dx_src
+    [ "$MODEL" = "glm-5.3-flash-uncensored" ] \
+      && [ "$ANTHROPIC_DEFAULT_OPUS_MODEL" = "glm-5.3-flash-uncensored" ] \
+      && [ "$ANTHROPIC_DEFAULT_SONNET_MODEL" = "glm-5.3-flash-uncensored" ] \
+      && [ "$ANTHROPIC_DEFAULT_HAIKU_MODEL" = "glm-5.3-flash-uncensored" ]
+  ) && pass "dextr: $dx_tier defaults to glm-5.3-flash-uncensored" \
+    || bad "dextr: $dx_tier defaults to glm-5.3-flash-uncensored"
+done
+
+# 5. Per-tier vars (non-default values, so a hard-coded default cannot satisfy them).
+( unset DEXTR_MODEL; export DEXTR_MODEL_HAIKU=inkling-2-mini DX_MODEL=claude-haiku-5-5
+  dx_src
+  [ "$MODEL" = "inkling-2-mini" ]
+) && pass "dextr: DEXTR_MODEL_HAIKU picks the haiku tier model" || bad "dextr: DEXTR_MODEL_HAIKU picks the haiku tier model"
+( unset DEXTR_MODEL; export DEXTR_MODEL_SONNET=inkling-2-sonnet DX_MODEL=claude-sonnet-5-5
+  dx_src
+  [ "$MODEL" = "inkling-2-sonnet" ]
+) && pass "dextr: DEXTR_MODEL_SONNET picks the sonnet tier model" || bad "dextr: DEXTR_MODEL_SONNET picks the sonnet tier model"
+( export DEXTR_MODEL=pinned DEXTR_MODEL_OPUS=opus-pick DX_MODEL=claude-opus-5-5
+  dx_src
+  [ "$MODEL" = "opus-pick" ]
+) && pass "dextr: per-tier var wins over DEXTR_MODEL" || bad "dextr: per-tier var wins over DEXTR_MODEL"
+
+# 6. Retry wait cap: default 120000 ms when unset, operator value wins.
+( unset CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS
+  dx_src
+  [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "120000" ]
+) && pass "dextr: CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS defaults to 120000" \
+  || bad "dextr: CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS defaults to 120000"
+( export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS=30000
+  dx_src
+  [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "30000" ]
+) && pass "dextr: an operator CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS wins" \
+  || bad "dextr: an operator CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS wins"
+
+# 7. Missing key is an error; selected alone under gateway=auto; cascade sits after glm, before hivemindos.
+# shellcheck disable=SC1090
+out=$( export GATEWAY=dextr; unset DEXTR_API_KEY; source "$GW" 2>&1 )
+echo "$out" | grep -q '^::error::.*DEXTR_API_KEY' \
+  && pass "dextr: missing DEXTR_API_KEY is an error" || bad "dextr: missing DEXTR_API_KEY is an error (got: $out)"
+dx_auto() {  # $@ = extra env assignments; prints the cascade
+  ( unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY DEXTR_API_KEY HIVEMINDOS_CREDIT_TOKEN GATEWAY_ORDER
+    export GATEWAY=auto AEON_LIST_CANDIDATES=1
+    # shellcheck disable=SC2163
+    for kv in "$@"; do export "$kv"; done
+    bash "$GW" )
+}
+[ "$(dx_auto DEXTR_API_KEY=k)" = "dextr" ] \
+  && pass "gateway=auto resolves to dextr on DEXTR_API_KEY alone" \
+  || bad "gateway=auto resolves to dextr on DEXTR_API_KEY alone (got $(dx_auto DEXTR_API_KEY=k))"
+[ "$(dx_auto DEXTR_API_KEY=k GLM_API_KEY=k HIVEMINDOS_CREDIT_TOKEN=k)" = "glm dextr hivemindos" ] \
+  && pass "dextr cascades after glm and before hivemindos" \
+  || bad "dextr cascades after glm and before hivemindos (got $(dx_auto DEXTR_API_KEY=k GLM_API_KEY=k HIVEMINDOS_CREDIT_TOKEN=k))"
+[ "$(dx_auto DEXTR_API_KEY=k GLM_API_KEY=k 'GATEWAY_ORDER=dextr glm')" = "dextr glm" ] \
+  && pass "dextr: GATEWAY_ORDER can move it ahead of glm" || bad "dextr: GATEWAY_ORDER can move it ahead of glm"
 
 # --- surplus + venice arms (sidecar; AEON_GATEWAY_DRY_RUN stands in for ccr) --
 sidecar_model() {  # $1 = gateway, $2 = run model id ("" = unset); prints model=
@@ -252,7 +345,7 @@ hm_src() {
 
 # 11. gateway=auto picks it up when the credit token is the only credential set.
 ( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=auto AEON_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
-  unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY
+  unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY DEXTR_API_KEY
   [ "$(bash "$GW")" = "hivemindos" ]
 ) && pass "gateway=auto resolves to hivemindos on the credit token alone" \
   || bad "gateway=auto resolves to hivemindos on the credit token alone"
