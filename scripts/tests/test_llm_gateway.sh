@@ -144,8 +144,28 @@ done
   dx_src
   [ "$MODEL" = "opus-pick" ]
 ) && pass "dextr: per-tier var wins over DEXTR_MODEL" || bad "dextr: per-tier var wins over DEXTR_MODEL"
+# 6. MODEL unset (the aeon.yml scorer and notify-jsonrender source the gateway
+# without it): MODEL falls to the sonnet tier and each slot keeps its own model.
+( unset MODEL DEXTR_MODEL DEXTR_MODEL_OPUS
+  export GATEWAY=dextr DEXTR_API_KEY=dxk_test DEXTR_MODEL_SONNET=test-sonnet-model DEXTR_MODEL_HAIKU=test-haiku-model
+  # shellcheck disable=SC1090
+  source "$GW" >/dev/null
+  [ "$MODEL" = "test-sonnet-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_SONNET_MODEL" = "test-sonnet-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_HAIKU_MODEL" = "test-haiku-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_OPUS_MODEL" = "glm-5.3-flash-uncensored" ]
+) && pass "dextr: MODEL unset keeps per-tier slots (haiku slot is DEXTR_MODEL_HAIKU)" \
+  || bad "dextr: MODEL unset keeps per-tier slots (haiku slot is DEXTR_MODEL_HAIKU)"
+( unset DEXTR_MODEL DEXTR_MODEL_OPUS
+  export DEXTR_MODEL_SONNET=test-sonnet-model DEXTR_MODEL_HAIKU=test-haiku-model DX_MODEL=claude-haiku-5-5
+  dx_src
+  [ "$MODEL" = "test-haiku-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_HAIKU_MODEL" = "test-haiku-model" ] \
+    && [ "$ANTHROPIC_DEFAULT_SONNET_MODEL" = "test-sonnet-model" ]
+) && pass "dextr: a haiku MODEL picks DEXTR_MODEL_HAIKU and leaves the sonnet slot alone" \
+  || bad "dextr: a haiku MODEL picks DEXTR_MODEL_HAIKU and leaves the sonnet slot alone"
 
-# 6. Retry wait cap: default 120000 ms when unset, operator value wins, AEON_FAILOVER_MAX_WAIT_MS next.
+# 7. Retry wait cap: default 120000 ms when unset, operator value wins, AEON_FAILOVER_MAX_WAIT_MS next.
 ( unset CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS AEON_FAILOVER_MAX_WAIT_MS
   dx_src
   [ "$CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS" = "120000" ]
@@ -167,7 +187,7 @@ done
 ) && pass "dextr: nonessential traffic is off, like glm" \
   || bad "dextr: nonessential traffic is off, like glm"
 
-# 7. Missing key is an error; selected alone under gateway=auto; cascade sits after glm, before hivemindos.
+# 8. Missing key is an error; selected alone under gateway=auto; cascade sits after glm, before hivemindos.
 # shellcheck disable=SC1090
 out=$( export GATEWAY=dextr; unset DEXTR_API_KEY; source "$GW" 2>&1 )
 echo "$out" | grep -q '^::error::.*DEXTR_API_KEY' \

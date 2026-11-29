@@ -70,7 +70,7 @@ Goal: one real notification in their phone, fast. Do not configure a schedule fi
    gh repo view --json nameWithOwner -q .nameWithOwner   # must print THEIR repo
    ```
 
-2. **Auth a model** (if `init` skipped it). At least one is required. The choices per harness, in the order the workflow uses them, are in `harness-adapter/harnesses.json` (`credentials`) and the table in `docs/harnesses.md`. Fastest is `./aeon auth --harness claude-code` (Claude Pro/Max, opens a browser), or `./aeon auth --key <key>`, which detects the provider **from the key prefix**: `sk-ant-oat` (OAuth), `sk-or-` (OpenRouter), `bk_` (Bankr), `inf_` (Surplus), `xai-` (Grok); anything else lands in `ANTHROPIC_API_KEY`.
+2. **Auth a model** (if `init` skipped it). At least one is required. The choices per harness, in the order the workflow uses them, are in `harness-adapter/harnesses.json` (`credentials`) and the table in `docs/harnesses.md`. Fastest is `./aeon auth --harness claude-code` (Claude Pro/Max, opens a browser), or `./aeon auth --key <key>`, which detects the provider **from the key prefix**: `sk-ant-oat` (OAuth), `sk-or-` (OpenRouter), `bk_` (Bankr), `inf_` (Surplus), `xai-` (Grok), `dxk_` (Dextr); anything else lands in `ANTHROPIC_API_KEY`.
 
    **UsePod, Venice, GLM and HivemindOS keys have no prefix** and are undetectable, so a bare `--key` files them as a plain Anthropic key and the run fails later with a confusing auth error. They must be named:
 
@@ -387,7 +387,7 @@ claude → anthropic → openrouter → bankr → usepod → venice → surplus 
 | Surplus | `SURPLUS_API_KEY` | `inf_…` · settles USDC on Base - fund the wallet + `approve()` once first |
 | Grok (xAI) | `XAI_API_KEY` | `xai-…` · passthrough to `api.x.ai` |
 | GLM (Z.AI) | `GLM_API_KEY` | No prefix - pass `--provider glm`. Alias `ZAI_API_KEY`. Passthrough to `api.z.ai/api/anthropic` |
-| Dextr | `DEXTR_API_KEY` | `dxk_…` · auto-detected. Key needs the `serverless:invoke` scope. Anthropic-compatible `api.dextr.space`, tiers default to glm-5.3-flash-uncensored (DEXTR_MODEL_OPUS/_SONNET/_HAIKU or DEXTR_MODEL override), billed per token from deposited credits (free promo credits do not pay for this route) |
+| Dextr | `DEXTR_API_KEY` | `dxk_…` · auto-detected. Key needs the `serverless:invoke` scope. Anthropic-compatible `api.dextr.space`, tiers default to `glm-5.3-flash-uncensored` (`DEXTR_MODEL_OPUS`/`_SONNET`/`_HAIKU` or `DEXTR_MODEL` override), billed per token from deposited credits (free promo credits do not pay for this route) |
 | HivemindOS Models | `HIVEMINDOS_CREDIT_TOKEN` | Billed to a credit balance, no provider account needed. Not in `./aeon auth` or the dashboard yet - `gh secret set HIVEMINDOS_CREDIT_TOKEN`. Sidecar; model via `HIVEMINDOS_MODEL` (default `inclusionai/ling-3.0-flash`) |
 
 It runs as a **cascade**, not a single choice: the highest-priority key goes first, and on *any* failure (no credits, rate limit, outage, dud response) the run falls over to the next provider whose key is set. It only errors if every one fails. The log prints `Routing attempt via '<provider>'` per hop.

@@ -332,19 +332,19 @@ case "${GATEWAY:-direct}" in
     # the adapter. Without it a 529 here retries up to the 1800s skill guard,
     # so the run never reaches the next provider in the cascade.
     export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-${AEON_FAILOVER_MAX_WAIT_MS:-120000}}"
-    # Tiered mapping, same as the glm arm: the run's resolved model id picks the
-    # Dextr model. Another model id that Dextr's /v1/messages accepts can be pinned.
-    # Per-tier var wins over DEXTR_MODEL; DEXTR_MODEL still pins every tier.
+    # Tiered mapping, same as the openrouter arm: each slot gets its own tier
+    # model, then the run's resolved model id picks MODEL. Another model id that
+    # Dextr's /v1/messages accepts can be pinned. Per-tier var wins over
+    # DEXTR_MODEL; DEXTR_MODEL still pins every tier.
+    export ANTHROPIC_DEFAULT_OPUS_MODEL="${DEXTR_MODEL_OPUS:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}"
+    export ANTHROPIC_DEFAULT_SONNET_MODEL="${DEXTR_MODEL_SONNET:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}"
+    export ANTHROPIC_DEFAULT_HAIKU_MODEL="${DEXTR_MODEL_HAIKU:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}"
     case "${MODEL:-}" in
-      *opus*)  dextr_model="${DEXTR_MODEL_OPUS:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
-      *haiku*) dextr_model="${DEXTR_MODEL_HAIKU:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
-      *)       dextr_model="${DEXTR_MODEL_SONNET:-${DEXTR_MODEL:-glm-5.3-flash-uncensored}}" ;;
+      *opus*)  MODEL="$ANTHROPIC_DEFAULT_OPUS_MODEL" ;;
+      *haiku*) MODEL="$ANTHROPIC_DEFAULT_HAIKU_MODEL" ;;
+      *)       MODEL="$ANTHROPIC_DEFAULT_SONNET_MODEL" ;;
     esac
-    export ANTHROPIC_DEFAULT_OPUS_MODEL="$dextr_model"
-    export ANTHROPIC_DEFAULT_SONNET_MODEL="$dextr_model"
-    export ANTHROPIC_DEFAULT_HAIKU_MODEL="$dextr_model"
-    MODEL="$dextr_model"
-    gw_notice "Routing through Dextr (Anthropic-compatible) as ${dextr_model} @ ${ANTHROPIC_BASE_URL}"
+    gw_notice "Routing through Dextr (Anthropic-compatible) as ${MODEL} @ ${ANTHROPIC_BASE_URL}"
     ;;
 
   glm)  # NATIVE — Z.AI's Anthropic-compatible API (Claude Code → api.z.ai)

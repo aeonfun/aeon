@@ -275,7 +275,7 @@ harness: claude
 # provider: auto (default) resolves at RUN TIME from whichever provider secret
 # is set, in priority order — no need to re-pin when you add/remove a key:
 #   claude (CLAUDE_CODE_OAUTH_TOKEN) → anthropic (ANTHROPIC_API_KEY) →
-#   openrouter → bankr → usepod → venice → surplus → grok → glm → dextr → direct (fallback)
+#   openrouter → bankr → usepod → venice → surplus → grok → glm → dextr → hivemindos → direct (fallback)
 # Override the order with the repo variable GATEWAY_ORDER (space-separated).
 #
 # Or PIN one explicitly: direct | bankr | openrouter | usepod | venice | surplus | grok | glm |

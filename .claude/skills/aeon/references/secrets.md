@@ -122,6 +122,7 @@ Set with `gh variable set NAME "value"`.
 | `GLM_MODEL` | Model for the GLM (Z.AI) gateway path (default `glm-5.3`, `glm-5.3-flash` for the haiku tier) |
 | `GLM_REASONING_EFFORT` | GLM gateway reasoning depth: `low` / `high` / `max` (default `high`) |
 | `DEXTR_MODEL` | Pins every tier on the Dextr gateway path; `DEXTR_MODEL_OPUS` / `_SONNET` / `_HAIKU` set one tier (default `glm-5.3-flash-uncensored`) |
+| `DEXTR_BASE_URL` | Point Dextr at another endpoint (default `https://api.dextr.space`) |
 | `STATE_BACKEND` | `file` (default) · `dual` · `issues` - where run state lives |
 | `HEALTH_ISSUES` | `0` disables the votable per-skill health Issues |
 | `AEON_RUNNER` | Runner label for workflow jobs (default `ubuntu-24.04`), e.g. `blacksmith-2vcpu-ubuntu-2404`. The CI gate and the small catalog checks always run on `ubuntu-24.04` |
