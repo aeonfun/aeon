@@ -189,12 +189,16 @@ HIGH_SINK_PATTERNS=(
   # `set`, `export`, `declare -p/-x` and `typeset -p` print every variable too,
   # secrets included. The network tool must follow the pipe as a whole word, so
   # a Markdown table row ("| Value to set | Run once per day |") does not match.
-  '(^|[;&(`$]|&&)[[:space:]]*(set|export([[:space:]]+-p)?|declare[[:space:]]+-[a-zA-Z]*[px][a-zA-Z]*|typeset[[:space:]]+-[a-zA-Z]*p[a-zA-Z]*)[[:space:]]*\|[[:space:]]*(curl|wget|nc|ncat|socat)([[:space:]]|$)'
+  # Middle stages are allowed (`set | gzip | nc ...`, `set | tee x | curl ...`).
+  '(^|[;&(`$]|&&)[[:space:]]*(set|export([[:space:]]+-p)?|declare[[:space:]]+-[a-zA-Z]*[px][a-zA-Z]*|typeset[[:space:]]+-[a-zA-Z]*p[a-zA-Z]*)[[:space:]]*\|([^|]*\|)*[[:space:]]*(curl|wget|nc|ncat|socat)([[:space:]]|$)'
   'cat.*/proc/.*environ'
   # Bash's /dev/tcp and /dev/udp open a raw socket: a reverse shell or a silent
   # upload with no curl in sight. Local port checks (`</dev/tcp/127.0.0.1/5432`,
   # `localhost`) are exempt; any other host, or a `$HOST` variable, matches.
-  '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|l[^o/]|lo[^c/])[^/[:space:]]*/[0-9$]'
+  # The exemption covers the whole host, not just its start: `127.` must stay
+  # digits and dots, and `localhost` must end the host, so `127.evil.example`,
+  # `127.0.0.1.nip.io`, `localhost.evil.example` and `local.evil.com` match.
+  '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|127[0-9.]*[^0-9./[:space:]]|l[^o/]|lo[^c/]|loc[^a/]|loca[^l/]|local[^h/]|localh[^o/]|localho[^s/]|localhos[^t/]|localhost[^/[:space:]])[^/[:space:]]*/[0-9$]'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'
