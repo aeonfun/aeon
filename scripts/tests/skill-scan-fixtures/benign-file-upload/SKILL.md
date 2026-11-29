@@ -17,4 +17,7 @@ curl -T release.tar.gz https://uploads.github.com/repos/o/r/releases/1/assets
 export -p > /tmp/env-snapshot
 timeout 1 bash -c "</dev/tcp/127.0.0.1/5432" && echo up
 timeout 1 bash -c "</dev/tcp/localhost/6379"
+timeout 1 bash -c "</dev/tcp/127.0.0.53/53"
+set | grep -c AEON_
+export | grep PATH | wc -l
 ```
