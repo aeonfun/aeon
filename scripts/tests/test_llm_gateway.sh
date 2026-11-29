@@ -302,6 +302,28 @@ if missing:
     sys.exit(1)
 PY
 
+# Same for the dextr repo vars: a step that hands the gateway GLM_MODEL must
+# hand it DEXTR_MODEL (and the per-tier vars) and DEXTR_BASE_URL too.
+python3 - <<'PY' && pass "workflows: DEXTR_MODEL and DEXTR_BASE_URL wired wherever the gateway model vars are" \
+  || bad "workflows: DEXTR_MODEL and DEXTR_BASE_URL wired wherever the gateway model vars are"
+import sys, yaml
+names = ("DEXTR_MODEL", "DEXTR_MODEL_OPUS", "DEXTR_MODEL_SONNET", "DEXTR_MODEL_HAIKU", "DEXTR_BASE_URL")
+missing = []
+for wf in (".github/workflows/aeon.yml", ".github/workflows/messages.yml"):
+    doc = yaml.safe_load(open(wf, encoding="utf-8"))
+    for job_name, job in (doc.get("jobs") or {}).items():
+        for step in job.get("steps") or []:
+            env = step.get("env") or {}
+            if "GLM_MODEL" not in env:
+                continue
+            for name in names:
+                if env.get(name) != "${{ vars.%s }}" % name:
+                    missing.append(f"{wf}:{job_name}/{step.get('name', '?')} {name}")
+if missing:
+    print("missing dextr vars:", *missing, sep="\n  ", file=sys.stderr)
+    sys.exit(1)
+PY
+
 # --- hivemindos arm --------------------------------------------------------
 # A sidecar arm, so AEON_GATEWAY_DRY_RUN stands in for ccr: it prints the
 # sidecar line these cases assert on and never touches the network.

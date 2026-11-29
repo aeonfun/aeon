@@ -43,9 +43,9 @@ The first two are the direct-to-Anthropic options; the rest are gateways. Settin
 | `OPENROUTER_API_KEY` | openrouter.ai/keys - `sk-or-…` |
 | `BANKR_LLM_KEY` | bankr.bot/api-keys - `bk_…`, discounted Opus |
 | `USEPOD_TOKEN` | usepod.ai - token is embedded in the base URL, treat as secret |
-| `DEXTR_API_KEY` | dextr.space - `dxk_…`, auto-detected; key needs the `serverless:invoke` scope; billed per token from deposited credits (free promo credits do not pay for this route) |
 | `VENICE_API_KEY` | venice.ai/settings/api - routed through a local translator sidecar |
 | `SURPLUS_API_KEY` | surplusintelligence.ai - `inf_…`, settles USDC on Base. Fund the wallet and `approve()` once before first use |
+| `DEXTR_API_KEY` | dextr.space - `dxk_…`, auto-detected; key needs the `serverless:invoke` scope; billed per token from deposited credits (free promo credits do not pay for this route) |
 | `HIVEMINDOS_CREDIT_TOKEN` | HivemindOS Models - a credit token billed to a balance, not a provider account. Routed through a local translator sidecar. Not in the dashboard modal yet; set it with `gh secret set` |
 | `XAI_API_KEY` | console.x.ai - `xai-…`. Triple duty: X/tweet skills, the Grok gateway, and API-key auth for the grok harness |
 | `GROK_CREDENTIALS` | Dashboard → **Connect a model** → **Connect X account**. The dashboard runs the X sign-in and stores the result for you; runs the grok harness on a SuperGrok / X Premium+ entitlement. No CLI path for this one |
@@ -120,8 +120,8 @@ Set with `gh variable set NAME "value"`.
 | `GATEWAY_ORDER` | Space-separated provider names - override the failover priority |
 | `GROK_MODEL` | Model for the Grok gateway path (default `grok-4.7`) |
 | `GLM_MODEL` | Model for the GLM (Z.AI) gateway path (default `glm-5.3`, `glm-5.3-flash` for the haiku tier) |
-| `DEXTR_MODEL` | Pins every tier on the Dextr gateway path; `DEXTR_MODEL_OPUS` / `_SONNET` / `_HAIKU` set one tier (default `glm-5.3-flash-uncensored`) |
 | `GLM_REASONING_EFFORT` | GLM gateway reasoning depth: `low` / `high` / `max` (default `high`) |
+| `DEXTR_MODEL` | Pins every tier on the Dextr gateway path; `DEXTR_MODEL_OPUS` / `_SONNET` / `_HAIKU` set one tier (default `glm-5.3-flash-uncensored`) |
 | `STATE_BACKEND` | `file` (default) · `dual` · `issues` - where run state lives |
 | `HEALTH_ISSUES` | `0` disables the votable per-skill health Issues |
 | `AEON_RUNNER` | Runner label for workflow jobs (default `ubuntu-24.04`), e.g. `blacksmith-2vcpu-ubuntu-2404`. The CI gate and the small catalog checks always run on `ubuntu-24.04` |
