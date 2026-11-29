@@ -290,7 +290,7 @@ harness: claude
 # this is the gateway path; to run the grok CLI itself, set `harness: grok` above.
 # glm routes Claude Code at Z.AI's Anthropic endpoint (GLM_API_KEY / ZAI_API_KEY).
 # dextr routes Claude Code at Dextr's Anthropic-compatible api.dextr.space (DEXTR_API_KEY, dxk_ prefix,
-# pay per call from prepaid credits).
+# billed per token from deposited credits; free promo credits do not pay for this route).
 # For Anthropic-compatible endpoints (direct), set repo variable ANTHROPIC_BASE_URL
 # + secret ANTHROPIC_API_KEY. Example: https://api.deepseek.com/anthropic
 # Bankr docs: https://docs.bankr.bot/llm-gateway/overview
