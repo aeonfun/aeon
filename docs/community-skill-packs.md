@@ -36,6 +36,8 @@ That single command:
 7. Adds catalog rows to `skills.json`
 8. Inserts entries into `aeon.yml` (disabled by default — operator must enable explicitly)
 
+An install never replaces a skill that came from somewhere else. If `skills/<slug>` already exists, the installer goes ahead only when `skills.lock` records that skill as installed from the same repo (an update of your own install). A first-party skill, a skill from another pack, or a directory `skills.lock` knows nothing about is refused, and `--force` does not change that: it accepts a scan finding, it does not authorise deleting another skill. To replace one on purpose, remove the directory first. `bin/add-skill` follows the same rule.
+
 Run `bin/install-skill-pack --help` for the full flag list.
 
 ---

@@ -75,8 +75,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Normalize repo format
-REPO="${REPO#https://github.com/}"
-REPO="${REPO%.git}"
+REPO=$(skill_normalize_repo "$REPO")
 
 echo "Fetching skill index from $REPO ($BRANCH)..."
 
@@ -183,6 +182,14 @@ for skill in "${SKILL_NAMES[@]}"; do
 
   if [[ ! -d "$src" ]] || [[ ! -f "$src/SKILL.md" ]]; then
     echo "  skip: '$skill' not found in repo"
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+
+  # Before the scan and before anything is removed: a name that matches a skill
+  # from somewhere else must not replace it, whatever the scan says.
+  if ! skill_may_replace "$SKILLS_DIR" "$ROOT_DIR/skills.lock" "$skill" "$REPO"; then
+    skill_replace_refused "$skill" "$REPO"
     FAILED=$((FAILED + 1))
     continue
   fi

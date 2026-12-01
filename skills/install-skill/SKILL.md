@@ -31,7 +31,7 @@ The repo already ships a hardened installer, `bin/install-skill-pack`, which is 
 
 1. Downloads the repo tarball and reads its `skills-pack.json` manifest (per-skill `path`, `schedule`, `default_enabled`, `secrets_required`, `capabilities`). No manifest → it falls back to scanning `skills/*/SKILL.md`.
 2. **Security-scans** every skill from an untrusted source via `scripts/skill-scan.sh`. Sources listed in `skills/security/trusted-sources.txt` skip the deep scan (format checks still run). In CI there is no TTY, so a HIGH-severity finding **blocks** that skill unless `--force` is passed — this is the safety gate, leave it on.
-3. Copies each skill into `skills/<slug>/`, then updates `aeon.yml` (added `enabled: false` so nothing runs until the operator turns it on), `skills.json`, and records provenance in `skills.lock`.
+3. Copies each skill into `skills/<slug>/`, then updates `aeon.yml` (added `enabled: false` so nothing runs until the operator turns it on), `skills.json`, and records provenance in `skills.lock`. It never replaces a `skills/<slug>/` folder that `skills.lock` does not record as installed from this same repo (a first-party skill, a skill from another pack, or a folder `skills.lock` does not know): that skill prints `✗ refused: skills/<slug> already exists and was not installed from <repo>` and is skipped, even with `--force`. Report each refused skill to the operator as not installed; if they really want the pack's version, they must remove that folder by hand first and re-run the install.
 
 Your job is to drive that script, regenerate the catalog, and wrap the result in a reviewable PR.
 

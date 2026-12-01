@@ -121,6 +121,58 @@ skill_lock_upsert() {
     "$lock_file" > "${lock_file}.tmp" && mv "${lock_file}.tmp" "$lock_file"
 }
 
+# skill_may_replace <skills_dir> <lock_file> <slug> <repo>
+#   Both installers remove skills/<slug> before copying the new version in, and
+#   <slug> comes from the pack. Return 0 when that is safe: nothing is there
+#   yet, or skills.lock records this skill as installed from the same <repo>
+#   (an update of your own install). Return 1 for anything else: a first-party
+#   skill, a skill from another source, or a directory skills.lock knows
+#   nothing about. Without this a pack could ship a skill named after an
+#   existing one and replace it, including skills/security, whose
+#   trusted-sources.txt decides which sources skip the security scan.
+#   --force does not override it: that flag accepts a scan finding, it does not
+#   authorise deleting a skill from another source. Fails closed without jq or
+#   with an unreadable lock file. Repo names compare case-insensitively, as
+#   GitHub's do.
+skill_may_replace() {
+  local skills_dir="$1" lock_file="$2" slug="$3" repo="$4" recorded
+  [[ -e "$skills_dir/$slug" || -L "$skills_dir/$slug" ]] || return 0
+  [[ -s "$lock_file" ]] || return 1
+  recorded=$(jq -r --arg name "$slug" \
+    '[.[] | select(.skill_name == $name)][0].source_repo // empty' "$lock_file" 2>/dev/null) || return 1
+  [[ -n "$recorded" ]] || return 1
+  recorded=$(skill_normalize_repo "$recorded")
+  repo=$(skill_normalize_repo "$repo")
+  [[ "$(printf '%s' "$recorded" | tr '[:upper:]' '[:lower:]')" == "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" ]]
+}
+
+# skill_normalize_repo <repo>
+#   Echo <repo> as owner/repo. Both installers take the repo as typed, so the
+#   same source can arrive as owner/repo, https://github.com/owner/repo,
+#   http://www.github.com/owner/repo/ or owner/repo.git. skills.lock records the
+#   normalized form and skill_may_replace compares it, so one source is never
+#   mistaken for another and refused its own update. Anything still not shaped
+#   like owner/repo is echoed as-is: callers reject it, and it can only ever
+#   compare unequal (refuse), never match a different source.
+skill_normalize_repo() {
+  local repo="$1"
+  repo="${repo#http://}"
+  repo="${repo#https://}"
+  repo="${repo#www.github.com/}"
+  repo="${repo#github.com/}"
+  while [[ "$repo" == */ ]]; do repo="${repo%/}"; done
+  repo="${repo%.git}"
+  while [[ "$repo" == */ ]]; do repo="${repo%/}"; done
+  printf '%s\n' "$repo"
+}
+
+# skill_replace_refused <slug> <repo>
+#   Echo the message both installers print when skill_may_replace says no.
+skill_replace_refused() {
+  echo "  ✗ refused: skills/$1 already exists and was not installed from $2."
+  echo "    Installing would delete it. Remove it yourself first if that is what you want."
+}
+
 # skill_normalize_schedule <schedule> <fallback>
 #   Echo a schedule the scheduler can actually fire. scripts/cron-due.sh only
 #   matches 5 numeric cron fields (plus the "workflow_dispatch" / "reactive"

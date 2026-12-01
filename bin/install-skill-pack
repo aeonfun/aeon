@@ -277,8 +277,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-REPO="${REPO#https://github.com/}"
-REPO="${REPO%.git}"
+REPO=$(skill_normalize_repo "$REPO")
 
 if [[ "$REPO" != */* ]]; then
   echo "Repo must be in owner/repo format, got: $REPO" >&2
@@ -726,6 +725,14 @@ for i in "${!SLUGS[@]}"; do
   # Pull description from frontmatter if manifest didn't provide one.
   if [[ -z "$desc" ]]; then
     desc=$(skill_fm "$src_dir/SKILL.md" description)
+  fi
+
+  # Before the scan and before anything is removed: a slug that matches a skill
+  # from somewhere else must not replace it, whatever the scan says.
+  if ! skill_may_replace "$SKILLS_DIR" "$SKILLS_LOCK" "$slug" "$REPO"; then
+    skill_replace_refused "$slug" "$REPO"
+    FAILED=$((FAILED + 1))
+    continue
   fi
 
   if ! scan_and_prompt "$slug" "$src_dir"; then
