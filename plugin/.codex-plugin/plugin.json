@@ -1,7 +1,7 @@
 {
   "name": "aeon",
   "version": "0.2.1",
-  "description": "Run and manage your Aeon agent: run skills and read results, turn them on or off and reschedule them, check setup, read memory, edit strategy and voice, add skill packs, plus the operator console skill.",
+  "description": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company.",
   "author": {
     "name": "Aeon Inc",
     "url": "https://github.com/aeonfun"
@@ -14,8 +14,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Aeon",
-    "shortDescription": "Run your own scheduled agent",
-    "longDescription": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company. Run your own Aeon agent from ChatGPT and Codex. Connect your agent through Aeon Connect to see its skills, run one now and follow the run, read what a skill produced and why a run failed, and turn skills on or off or change their schedule. Check what setup is missing, search its memory, edit its STRATEGY.md north star and soul voice, add skill packs, pick the model and harness it runs on, and open its dashboard right in the chat. The plugin also ships the operator console skill for Codex: set up an agent from scratch, edit what a skill does, and mine past coding-agent chats into new scheduled skills.\n\nThe connection reaches only the repo you pick when you sign in with GitHub, plus your other Aeon repos if you allow switching. It never reads or changes your secrets. No agent yet? Create one in two minutes at https://www.aeon.fun/connect.",
+    "shortDescription": "Multiply yourself ⭐",
+    "longDescription": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company.\n\nYour swarm, your infrastructure. You own every agent, every run, every output. Runs in a private repo on your own GitHub, or locally on your own machine.\n\nTurn on the skills you want. Your agent then runs itself on your GitHub Actions and reports back. Talk to it from the chat app you already use.\n\nEverything your agent learns and makes is saved in your repo, nowhere else. Every change is a commit you can read.\n\nNo agent yet? Log in with GitHub. Nothing to install, no terminal: https://www.aeon.fun/connect",
     "developerName": "Aeon Inc",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write"],
