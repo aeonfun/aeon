@@ -62,6 +62,11 @@ codex, kimi, vibe, pi and hermes; cursor, fx and grok have no OpenRouter path. A
 with `OPENROUTER_SITE_URL`, `OPENROUTER_APP_TITLE` and `OPENROUTER_APP_CATEGORIES` in the run
 environment. (#1235, #1239)
 
+Each request also sends `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which
+OpenRouter records as `session_id`, so Aeon's own traffic splits from other apps sharing the same
+attribution: group by `session_id` and keep values starting with `aeon:`. Forks can set
+`OPENROUTER_SESSION_ID`; the value is cut to 256 characters from `[A-Za-z0-9._:-]`.
+
 ### Native auth — run on your own provider account
 
 OpenRouter is the shared fallback; each harness can also run on its **own**

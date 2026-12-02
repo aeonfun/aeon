@@ -31,7 +31,7 @@ HM="${HM:-}"
 AUTH_MODE="${AUTH_MODE:-openrouter}"
 
 # OpenRouter app attribution (HTTP-Referer, X-OpenRouter-Title, X-Title,
-# X-OpenRouter-Categories), baked into every OpenRouter provider config below
+# X-OpenRouter-Categories, x-session-id), baked into every OpenRouter provider config below
 # through each CLI's own custom-header setting, so harness runs count on aeon's
 # OpenRouter app page like the Claude gateway path does.
 # shellcheck source=../harness-adapter/lib/openrouter-attribution.sh

@@ -384,6 +384,9 @@ jobs:
           H: ${{ steps.harness.outputs.HARNESS }}
           HM: ${{ steps.harness.outputs.HARNESS_MODEL }}
           AUTH_MODE: ${{ steps.harness.outputs.AUTH_MODE }}
+          # Names the skill in the OpenRouter x-session-id header the staged
+          # configs carry (aeon:<skill>:<run id>, lib/openrouter-attribution.sh).
+          SKILL_NAME: ${{ steps.skill.outputs.name }}
           # grok auth (staged via run-grok.sh setup): captured X-account OAuth or key.
           GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}

@@ -146,14 +146,31 @@ or_model() {  # $1 = run model id; prints the MODEL the arm resolves
 
 # App attribution: every header OpenRouter reads, one "Name: Value" per line.
 # The referer is aeon's site URL, https://www.aeon.fun.
-( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES
-  export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5
+( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES OPENROUTER_SESSION_ID AEON_SKILL
+  export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5 SKILL_NAME=digest GITHUB_RUN_ID=42
   # shellcheck disable=SC1090
   source "$GW" >/dev/null
   [ "$ANTHROPIC_CUSTOM_HEADERS" = "$(printf '%s\n' 'HTTP-Referer: https://www.aeon.fun' 'X-OpenRouter-Title: Aeon' \
-      'X-Title: Aeon' 'X-OpenRouter-Categories: personal-agent,cloud-agent')" ]
-) && pass "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles and categories" \
-  || bad "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles and categories"
+      'X-Title: Aeon' 'X-OpenRouter-Categories: personal-agent,cloud-agent' 'x-session-id: aeon:digest:42')" ]
+) && pass "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id" \
+  || bad "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id"
+# x-session-id (OpenRouter session_id): aeon:local with no skill or run id, a
+# fork's OPENROUTER_SESSION_ID wins, unsafe characters become "_", 256-char cap.
+session_header() {  # args: VAR=value ... ; prints the x-session-id value
+  ( unset OPENROUTER_SESSION_ID AEON_SKILL SKILL_NAME GITHUB_RUN_ID
+    export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5
+    for kv in "$@"; do export "${kv?}"; done
+    # shellcheck disable=SC1090
+    source "$GW" >/dev/null
+    sed -n 's/^x-session-id: //p' <<<"$ANTHROPIC_CUSTOM_HEADERS" )
+}
+LONG=$(printf 'a%.0s' $(seq 300))
+[ "$(session_header)" = "aeon:local" ] \
+  && [ "$(session_header AEON_SKILL=pr-review SKILL_NAME=digest)" = "aeon:pr-review" ] \
+  && [ "$(session_header OPENROUTER_SESSION_ID='fork:a b/"c' GITHUB_RUN_ID=42)" = 'fork:a_b__c' ] \
+  && [ "$(session_header OPENROUTER_SESSION_ID="$LONG")" = "${LONG:0:256}" ] \
+  && pass "openrouter: x-session-id falls back, takes the fork override, sanitizes and caps at 256" \
+  || bad "openrouter: x-session-id falls back, takes the fork override, sanitizes and caps at 256"
 ( export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5 \
     OPENROUTER_SITE_URL=https://fork.example OPENROUTER_APP_TITLE=Fork
   # shellcheck disable=SC1090

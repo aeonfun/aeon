@@ -11,6 +11,10 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
+  `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
+  `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
+  Forks can set `OPENROUTER_SESSION_ID`.
 - **Rebrand: "Multiply yourself" wording, glass README header and new logos.** The README hero and tagline
   now read "Multiply yourself. Give every idea its own swarm, 24/7. Outwork any company." and the retired
   taglines ("the most autonomous agent framework", "No approval loops. No babysitting.") and the hard-coded
