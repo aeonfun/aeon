@@ -81,10 +81,12 @@ cp "$HOME/.hermes/config.yaml" "$(dirname "$2")/seen-config" 2>/dev/null || true
 printf '%s\n' 'usable hermes result'
 SH
 mkdir -p "$TMP/or"
-OPENROUTER_API_KEY=sk-or-test PATH="$TMP/bin:$PATH" RH_LIB="$ROOT/harness-adapter/lib" \
+OPENROUTER_API_KEY=sk-or-test OPENROUTER_SESSION_ID='' AEON_SKILL=digest GITHUB_RUN_ID=42 \
+  PATH="$TMP/bin:$PATH" RH_LIB="$ROOT/harness-adapter/lib" \
   RH_TMPDIR="$TMP/or" RH_PROMPT_FILE="$TMP/prompt" bash "$ROOT/harness-adapter/adapters/hermes.sh" >/dev/null
 want=$(printf '%s\n' 'model:' '  default_headers:' '    "HTTP-Referer": "https://www.aeon.fun"' \
-  '    "X-OpenRouter-Title": "Aeon"' '    "X-Title": "Aeon"' '    "X-OpenRouter-Categories": "personal-agent,cloud-agent"')
+  '    "X-OpenRouter-Title": "Aeon"' '    "X-Title": "Aeon"' '    "X-OpenRouter-Categories": "personal-agent,cloud-agent"' \
+  '    "x-session-id": "aeon:digest:42"')
 [ "$(cat "$TMP/or/seen-config" 2>/dev/null)" = "$want" ] || {
   echo "hermes OpenRouter attribution config wrong: $(cat "$TMP/or/seen-config" 2>/dev/null)" >&2
   exit 1

@@ -170,11 +170,12 @@ fi
 # Every OpenRouter provider config carries aeon's attribution headers through
 # that CLI's own header setting (harness-adapter/lib/openrouter-attribution.sh),
 # so harness runs count on aeon's OpenRouter app page.
-OR_TOML='{ "HTTP-Referer" = "https://www.aeon.fun", "X-OpenRouter-Title" = "Aeon", "X-Title" = "Aeon", "X-OpenRouter-Categories" = "personal-agent,cloud-agent" }'
+OR_TOML='{ "HTTP-Referer" = "https://www.aeon.fun", "X-OpenRouter-Title" = "Aeon", "X-Title" = "Aeon", "X-OpenRouter-Categories" = "personal-agent,cloud-agent", "x-session-id" = "aeon:digest:42" }'
 for spec in "codex .codex/config.toml http_headers" "kimi .kimi-code/config.toml custom_headers" \
             "vibe .vibe/config.toml extra_headers"; do
   read -r h f key <<<"$spec"
-  run "$h" HM=x/y AUTH_MODE=openrouter OPENROUTER_API_KEY=sk-test
+  run "$h" HM=x/y AUTH_MODE=openrouter OPENROUTER_API_KEY=sk-test \
+    OPENROUTER_SESSION_ID='' AEON_SKILL=digest GITHUB_RUN_ID=42
   grep -qxF "$key = $OR_TOML" "$H_DIR/$f" 2>/dev/null \
     && pass "$h/openrouter: $key carries the attribution headers" \
     || bad "$h/openrouter: $key missing or wrong ($(grep "$key" "$H_DIR/$f" 2>/dev/null))"
@@ -184,9 +185,10 @@ done
 H_DIR="$(mktemp -d)"; mkdir -p "$H_DIR/.pi/agent"
 echo '{"providers":{"ollama":{"baseUrl":"http://localhost:11434/v1"}}}' > "$H_DIR/.pi/agent/models.json"
 env PATH="$BIN:$PATH" HOME="$H_DIR" PKG_LOG=/dev/null GITHUB_PATH="" AUTH_MODE=openrouter \
-  OPENROUTER_API_KEY=sk-test bash "$I" pi >/dev/null 2>&1
+  OPENROUTER_API_KEY=sk-test OPENROUTER_SESSION_ID='' AEON_SKILL=digest GITHUB_RUN_ID=42 bash "$I" pi >/dev/null 2>&1
 jq -e '.providers.openrouter == {headers: {"HTTP-Referer": "https://www.aeon.fun", "X-OpenRouter-Title": "Aeon",
-        "X-Title": "Aeon", "X-OpenRouter-Categories": "personal-agent,cloud-agent"}}
+        "X-Title": "Aeon", "X-OpenRouter-Categories": "personal-agent,cloud-agent",
+        "x-session-id": "aeon:digest:42"}}
        and .providers.ollama.baseUrl == "http://localhost:11434/v1"' "$H_DIR/.pi/agent/models.json" >/dev/null 2>&1 \
   && pass "pi/openrouter: models.json gets the headers, existing providers kept" \
   || bad "pi/openrouter: models.json wrong ($(cat "$H_DIR/.pi/agent/models.json" 2>/dev/null))"

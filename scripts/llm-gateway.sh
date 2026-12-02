@@ -272,7 +272,7 @@ case "${GATEWAY:-direct}" in
       *)       MODEL="$ANTHROPIC_DEFAULT_SONNET_MODEL" ;;
     esac
     # App attribution (HTTP-Referer, X-OpenRouter-Title + legacy X-Title,
-    # X-OpenRouter-Categories) puts aeon's OpenRouter traffic on its app page.
+    # X-OpenRouter-Categories, x-session-id) puts aeon's OpenRouter traffic on its app page.
     # Claude Code forwards ANTHROPIC_CUSTOM_HEADERS (one "Name: Value" per line)
     # to the upstream even on a third-party gateway base URL. The values (and the
     # OPENROUTER_SITE_URL / OPENROUTER_APP_TITLE overrides) live in

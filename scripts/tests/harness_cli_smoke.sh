@@ -155,10 +155,11 @@ check_envelope() {  # check_envelope ENVELOPE_FILE WANT_USAGE(1|0)
 check_attribution() {
   jq -se 'map(select(.method == "POST")) | length > 0 and all(.[]; .headers as $h
             | $h["http-referer"] == "https://www.aeon.fun" and $h["x-openrouter-title"] == "Aeon"
-              and $h["x-title"] == "Aeon" and $h["x-openrouter-categories"] == "personal-agent,cloud-agent")' \
+              and $h["x-title"] == "Aeon" and $h["x-openrouter-categories"] == "personal-agent,cloud-agent"
+              and ($h["x-session-id"] // "" | startswith("aeon:")))' \
       "$FAKE_LOG" >/dev/null 2>&1 \
     && pass "every model call carried the OpenRouter app attribution headers" \
-    || bad "attribution headers missing: $(jq -sc 'map(select(.method == "POST") | {path, referer: .headers["http-referer"], title: .headers["x-openrouter-title"], x_title: .headers["x-title"], cats: .headers["x-openrouter-categories"]})' "$FAKE_LOG")"
+    || bad "attribution headers missing: $(jq -sc 'map(select(.method == "POST") | {path, referer: .headers["http-referer"], title: .headers["x-openrouter-title"], x_title: .headers["x-title"], cats: .headers["x-openrouter-categories"], session: .headers["x-session-id"]})' "$FAKE_LOG")"
 }
 
 [ -n "$H" ] || die "usage: harness_cli_smoke.sh <harness>"
