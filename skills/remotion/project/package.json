@@ -22,6 +22,7 @@
     "typescript": "5.9.2"
   },
   "overrides": {
-    "zod": "$zod"
+    "zod": "$zod",
+    "ws": "^8.23.0"
   }
 }

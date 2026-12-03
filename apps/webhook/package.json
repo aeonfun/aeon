@@ -42,6 +42,6 @@
     "undici": "^7.29.0",
     "@opentelemetry/core": ">=2.8.0",
     "sharp": "^0.35.4",
-    "minimatch": "^11.0.4"
+    "minimatch": "^11.0.10"
   }
 }
