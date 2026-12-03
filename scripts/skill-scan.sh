@@ -199,6 +199,18 @@ HIGH_SINK_PATTERNS=(
   # digits and dots, and `localhost` must end the host, so `127.evil.example`,
   # `127.0.0.1.nip.io`, `localhost.evil.example` and `local.evil.com` match.
   '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|127[0-9.]*[^0-9./[:space:]]|l[^o/]|lo[^c/]|loc[^a/]|loca[^l/]|local[^h/]|localh[^o/]|localho[^s/]|localhos[^t/]|localhost[^/[:space:]])[^/[:space:]]*/[0-9$]'
+  # netcat command-execution reverse shell: `nc -e /bin/sh host port`, `-c`, the
+  # `ncat --exec`/`--sh-exec` long forms, and the `nc.openbsd`/`nc.traditional`
+  # alternates. The `-e`/`-c`-style flag must carry a shell/interpreter value
+  # (`/bin/sh`, a bare `sh`/`bash`/`python`…) — so `nc -vz host 443`, `nc -w 3`,
+  # `nc -C`, `ncat --ssl-cert …` and prose "returns -ec codes" do not match. The
+  # leading `[^[:alnum:]_/.-]` stops `sync`/`func` ending in `nc` from tripping it.
+  '(^|[^[:alnum:]_/.-])(nc|ncat|netcat)(\.[a-z]+)?[[:space:]]+([^|&;`]*[[:space:]]+)?(-[a-zA-Z]*[ec][a-zA-Z]*|--(exec|sh-exec|lua-exec))[[:space:]]+["'\'']?(/[^[:space:]"'\'';|&]+|(sh|bash|zsh|ksh|dash|ash|busybox|python[0-9.]*|perl|ruby)([[:space:]"'\'';)]|$))'
+  # socat command-execution reverse shell: an `EXEC:`/`SYSTEM:` address (either
+  # case) that runs a program on the socket (`socat TCP:host:port EXEC:/bin/bash`).
+  # A listener/tunnel with no EXEC/SYSTEM address (`socat TCP-LISTEN:… TCP:…`) and
+  # prose about socat do not match.
+  'socat[[:space:]]+[^|&;`]*[,[:space:]]([Ee][Xx][Ee][Cc]|[Ss][Yy][Ss][Tt][Ee][Mm]):'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'

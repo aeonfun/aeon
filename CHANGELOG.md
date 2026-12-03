@@ -11,6 +11,13 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`skill-scan` catches netcat and socat reverse shells.** A new HIGH rule flags a netcat
+  command-execution shell (`nc -e /bin/sh host port`, `-c`, the `ncat --exec` / `--sh-exec`
+  long forms, and the `nc.openbsd` / `nc.traditional` alternates) and a `socat` `EXEC:` / `SYSTEM:`
+  address that runs a program on the socket. These sit beside the existing `/dev/tcp` reverse-shell
+  rule and need a shell or interpreter value, so port checks (`nc -vz`, `nc -w 3`), TLS flags
+  (`ncat --ssl-cert`) and a plain `socat` listener/tunnel stay clean. First-party skills keep their
+  verdicts. (#1424)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
