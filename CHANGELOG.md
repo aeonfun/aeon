@@ -14,14 +14,15 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
-  Forks can set `OPENROUTER_SESSION_ID`.
+  Forks can set `OPENROUTER_SESSION_ID`. (#1415)
 - **Rebrand: "Multiply yourself" wording, glass README header and new logos.** The README hero and tagline
   now read "Multiply yourself. Give every idea its own swarm, 24/7. Outwork any company." and the retired
   taglines ("the most autonomous agent framework", "No approval loops. No babysitting.") and the hard-coded
   skill count in the hero alt text are gone. `llms.txt`, the plugin README and the Codex plugin description
   use the new lead line, the README art is re-rendered in the glass style with the token pill reading
   `$AEON`, and the old pre-rebrand `apps/dashboard/public/logo.png` is deleted. The art text is corrected
-  to match the repo: ten harnesses, ten providers, 20 community packs, current model names. (#1391, #1393, #1395, #1397, #1398)
+  to match the repo: ten harnesses, ten providers, 20 community packs, current model names. The plugin and marketplace
+  descriptions (Claude and Codex) use the same tagline. (#1391, #1393, #1395, #1397, #1398, #1409)
 - **Dashboard gets the glass look from www.aeon.fun.** `apps/dashboard` restyles to a night-sky hero with the
   star and ouroboros logo, glass panels on pale paper and new type. The top bar holds Connect a model, the
   harness and model selects and Pull / Push / GitHub; HQ, Packs, Strategy, Soul, MCP and Keys are tabs in the
@@ -54,6 +55,9 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   metadata. (#1394)
 - **Ecosystem page: dead links removed.** `docs/ECOSYSTEM.md` drops the 402 `programmable.market` and the
   paused `vapescan` links; both rows keep their X links. (#1389)
+- **Maintenance.** Dependabot bumps bundled 2026-12-01, `cross-spawn` 7.1.2 in three apps, and the six open
+  alerts cleared: `minimatch` 11.0.10 in webhook and dashboard, `terser` 5.51.4 and `ws` 8.23.1 (override) in
+  the remotion project. (#1410, #1414, #1419)
 - **Maintenance.** The `skill-scan` calibration test no longer flakes on SIGPIPE under `pipefail`. (#1388)
 
 ### Added
