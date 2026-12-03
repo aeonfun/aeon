@@ -17,7 +17,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   address that runs a program on the socket. These sit beside the existing `/dev/tcp` reverse-shell
   rule and need a shell or interpreter value, so port checks (`nc -vz`, `nc -w 3`), TLS flags
   (`ncat --ssl-cert`) and a plain `socat` listener/tunnel stay clean. First-party skills keep their
-  verdicts. (#1424)
+  verdicts. (#1422)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
