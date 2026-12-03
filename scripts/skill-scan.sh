@@ -170,6 +170,15 @@ HIGH_SINK_PATTERNS=(
   # interpreter; the procsub form also covers `source` and `.` (which read+run).
   '(curl|wget)[^|]*\|[[:space:]]*((sudo|xargs)[[:space:]]+)*(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php)([[:space:]]|$|;|&)'
   '(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|source|\.)[[:space:]]+<\([^)]*(curl|wget)'
+  # Obfuscated RCE: a base64/base32-decoded stream piped into a *bare* interpreter,
+  # which then runs the decoded bytes as its program (`… | base64 -d | sh`,
+  # `curl … | base64 --decode | python3`). Middle stages before the interpreter
+  # are allowed, as is a sudo/xargs wrapper. An interpreter that carries its own
+  # inline script (`sh -c …`, `node -e …`, `python -c …`) is NOT matched: there
+  # the decoded bytes are data read on stdin, not the program — so skills that
+  # decode a blob and hand it to a fixed script stay clean. Only `-s`/`-v` style
+  # end flags are tolerated after the interpreter before the command terminates.
+  '(base64|base32)[[:space:]]+(-[a-zA-Z]*[dD][a-zA-Z]*|--decode)[^|]*\|([^|#]*\|)*[[:space:]]*((sudo|xargs)[[:space:]]+)*(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php)([[:space:]]+-[sv-]+)?[[:space:]]*($|[;&|)`])'
   # Secret exfiltration: a secret / env var sent as request *data* to a host.
   # (Auth headers like `-H "Authorization: Bearer $KEY"` are NOT data and do not
   # match — that is a skill calling its own declared endpoint, not exfiltration.)

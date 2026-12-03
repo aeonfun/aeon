@@ -11,6 +11,14 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`skill-scan` catches base64-decoded code piped into a shell.** A new HIGH rule flags a
+  `base64`/`base32` decode whose output is piped into a bare interpreter that then runs it
+  (`curl … | base64 -d | sh`, `… | base64 --decode | python3`), through any middle pipe stages
+  and a `sudo`/`xargs` wrapper, closing the obvious obfuscation of the `curl … | sh` sink. An
+  interpreter carrying its own inline script (`node -e …`, `python -c …`, `sh -c …`) is left
+  alone: there the decoded bytes are data on stdin, not the program, so `skills/pr-review`'s
+  `base64 -d | node -e '<fixed script>'` keeps its verdict. First-party skills are unchanged
+  (284 files, 0 FAIL). (#1421)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
