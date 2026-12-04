@@ -216,3 +216,27 @@ auth *headers* out of the HIGH tier. It only fires on an underscore-prefixed sec
 name (`…_TOKEN`/`_KEY`/`_SECRET`/`_PASSWORD`), so public identifiers (`$TOKEN_ID`,
 a `${TOKEN}` address) don't trip it; and the correct `secretcurl` `{KEY}` placeholder
 form (no `$`) isn't matched at all — only the runtime-blocked `${KEY}` expansion is.
+
+## SARIF output and the Security tab
+
+`skill-scan.sh --sarif` prints a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/)
+report to stdout instead of the human-readable listing (the scan summary still
+goes to stderr, so `--sarif > out.sarif` captures only the document). Each
+finding becomes one SARIF result: HIGH maps to `error`, MEDIUM to `warning`, LOW
+to `note`, and every result carries a repo-relative `artifactLocation.uri` and
+the `startLine` parsed from the finding's `L<n>:` prefix. `--sarif` and `--json`
+are mutually exclusive.
+
+The `ci-skill-scan` workflow runs `./scripts/skill-scan.sh --all --sarif` on any
+PR that touches `skills/**` or the scanner itself and uploads the result with
+`github/codeql-action/upload-sarif`. Findings then appear as inline annotations
+on the PR diff and in the repo's Security tab, attributed to file and line,
+rather than only in a job log. The workflow uploads HIGH (`error`) results only:
+MEDIUM and LOW are review hints that fire on many first-party skills, so they
+stay in `--sarif` output and the job log but not in the Security tab.
+
+It is advisory, not a gate: exit 1 (HIGH findings) never fails a PR. A scanner
+crash (exit 2 or more) or an invalid SARIF document fails the job, so a broken
+scan is never uploaded as a clean one. The scanner's own correctness is already
+gated by the calibration lane in `ci-tests`; this workflow exists for reviewer
+visibility. To make it blocking later, fail the step on exit 1 too.
