@@ -202,10 +202,12 @@ HIGH_SINK_PATTERNS=(
   # Interpreter reverse shells: a python/perl/ruby/php one-liner that opens a
   # socket (socket.socket, SOCK_STREAM, TCPSocket, IO::Socket::INET, fsockopen)
   # and, on the same line, hands it to a shell via dup2/pty.spawn, subprocess,
-  # or an exec()/system() call on /bin/sh. Both halves are required, so a lone
-  # socket (`socket.socket(...)`), a lone `subprocess.run([...])` build step, or
-  # prose mentioning TCPSocket stay clean.
-  '(socket\.socket|SOCK_STREAM|fsockopen|TCPSocket|Socket::INET|IO::Socket::INET)[^#]*(dup2|pty\.spawn|subprocess\.(call|run|Popen)|/bin/(sh|bash|zsh|dash|ash)|(exec|system)[[:space:]]*[("'\''])'
+  # or an exec()/system()/shell_exec() call on /bin/sh. Both halves are required,
+  # so a lone socket (`socket.socket(...)`), a lone `subprocess.run([...])` build
+  # step, or prose mentioning TCPSocket stay clean. `exec`/`system` need a word
+  # boundary on the left, so `filesystem(`, `ecosystem(` and `subsystem(` do not
+  # count as a shell hand-off.
+  '(socket\.socket|SOCK_STREAM|fsockopen|TCPSocket|Socket::INET|IO::Socket::INET)[^#]*(dup2|pty\.spawn|subprocess\.(call|run|Popen)|/bin/(sh|bash|zsh|dash|ash)|(^|[^[:alnum:]_])(exec|system|shell_exec)[[:space:]]*[("'\''])'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'
