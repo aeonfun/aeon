@@ -11,13 +11,6 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
-- **`skill-scan` catches interpreter reverse shells.** A new HIGH rule flags a python, perl, ruby or php
-  one-liner that opens a socket (`socket.socket`, `SOCK_STREAM`, `TCPSocket`, `IO::Socket::INET`,
-  `fsockopen`) and, on the same line, hands it to a shell via `dup2`/`pty.spawn`, `subprocess`, or an
-  `exec()`/`system()`/`shell_exec()` call on `/bin/sh` (word-bounded, so `filesystem(` does not
-  count). It sits beside the `/dev/tcp` and netcat/socat reverse-shell rules and needs both halves,
-  so a lone socket server, a lone `subprocess.run([...])` build step and prose about
-  `TCPSocket` stay clean. First-party skills keep their verdicts. (#1423)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
@@ -30,6 +23,13 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   `$AEON`, and the old pre-rebrand `apps/dashboard/public/logo.png` is deleted. The art text is corrected
   to match the repo: ten harnesses, ten providers, 20 community packs, current model names. The plugin and marketplace
   descriptions (Claude and Codex) use the same tagline. (#1391, #1393, #1395, #1397, #1398, #1409)
+- **`skill-scan` catches interpreter reverse shells.** A new HIGH rule flags a python, perl, ruby or php
+  one-liner that opens a socket (`socket.socket`, `SOCK_STREAM`, `TCPSocket`, `IO::Socket::INET`,
+  `fsockopen`) and, on the same line, hands it to a shell via `dup2`/`pty.spawn`, `subprocess`, or an
+  `exec()`/`system()`/`shell_exec()` call on `/bin/sh` (word-bounded, so `filesystem(` does not
+  count). It sits beside the `/dev/tcp` and netcat/socat reverse-shell rules and needs both halves,
+  so a lone socket server, a lone `subprocess.run([...])` build step and prose about
+  `TCPSocket` stay clean. First-party skills keep their verdicts. (#1423)
 - **Dashboard gets the glass look from www.aeon.fun.** `apps/dashboard` restyles to a night-sky hero with the
   star and ouroboros logo, glass panels on pale paper and new type. The top bar holds Connect a model, the
   harness and model selects and Pull / Push / GitHub; HQ, Packs, Strategy, Soul, MCP and Keys are tabs in the
