@@ -222,20 +222,29 @@ A new HIGH sink rule now catches them: a `base64` or `base32` decode (`-d`, `-di
 `--decode`) whose output is piped into a bare interpreter (`sh`, `bash`, `zsh`,
 `ksh`, `dash`, `python`, `perl`, `ruby`, `node`, `php`) that runs the decoded
 stream as its program. Middle pipe stages before the interpreter are allowed, as is
-a `sudo`/`xargs` wrapper, and only `-s`/`-v` style end flags may follow the
-interpreter before the command ends.
+a `sudo`/`xargs`/`env` wrapper with its own flags (`sudo -E bash`) and a path-form
+interpreter (`/bin/bash`). Any flags may follow the interpreter (`bash -i`,
+`sh -s -- arg`), but no other argument before the command ends.
 
 The carve-out is the point: an interpreter that carries its own inline script
-(`node -e '<script>'`, `python -c '<script>'`, `sh -c '<script>'`) reads the decoded
-bytes as **data on stdin**, not as the program, so it does not match. `skills/pr-review`
+(`node -e '<script>'`, `python -c '<script>'`, `sh -c '<script>'`), or is handed a
+script file (`bash x.sh`), reads the decoded bytes as **data on stdin**, not as the
+program, so it does not match. `skills/pr-review`
 decodes a GitHub blob and hands it to a fixed `node -e` that only writes it to a file;
 that keeps its verdict, as does a plain `base64 -d > file.bin`. Those two still trip the
 pre-existing `base64 -d` MEDIUM, so they surface for review without blocking an install.
 
-Across the 284 first-party skill files this rule gives 0 FAIL. Fixtures:
-`malicious-base64-rce` (`curl … | base64 -d | bash`) and `warn-base64-data` (the
+Across the 93 first-party skill files `--all` scans, this rule gives 0 FAIL. Fixtures:
+`malicious-base64-rce` (`curl … | base64 -d | bash`), `malicious-base64-rce-flags`
+(`| bash -i`), `malicious-base64-rce-sudo` (`| sudo -E bash`),
+`malicious-base64-rce-path` (`| /bin/bash`) and `warn-base64-data` (the
 `base64 -d | node -e '<fixed script>'` data path and a decode-to-file, both WARN, not
-FAIL).
+FAIL; it also holds a `base64 -d | sudo -E python3 -c '<script>'` line).
+
+Limits: matching is per line, so a pipeline split with a backslash continuation
+(`base64 -d \` then `| bash` on the next line) is not caught, the same limit as the
+`curl … | sh` rule. A markdown table row whose cells read like pipe stages
+(`| base64 -d | ... | sh |`) can match.
 
 ## A note on query-string secrets
 

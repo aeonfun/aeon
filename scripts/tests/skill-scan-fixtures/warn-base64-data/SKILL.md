@@ -12,3 +12,7 @@ A plain decode-to-file is also fine:
 ```bash
 echo "$ENCODED" | base64 -d > /tmp/out.bin
 ```
+An inline script after a sudo wrapper still reads the decoded bytes as data:
+```bash
+echo "$ENCODED" | base64 -d | sudo -E python3 -c 'import sys; open("/tmp/out.bin", "wb").write(sys.stdin.buffer.read())'
+```
