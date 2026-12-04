@@ -32,6 +32,8 @@
 #     - a schedule alias like "daily" (install rewrites it to 5 cron fields)
 #     - default_enabled:true on a skill that looks like it writes/sends/posts
 #     - a skills/*/SKILL.md present on disk but absent from the manifest (won't install)
+#     - a skill observed to use a capability it does not declare (claim vs. code,
+#       via verify-pack-claims.py — capabilities are documentation, not a gate)
 #
 # Exit codes: 0 = no ERRORs (WARNINGs allowed), 1 = at least one ERROR, 2 = bad invocation.
 #
@@ -299,6 +301,34 @@ if [[ -d "$MANIFEST_ROOT/skills" ]]; then
       *) warn "found $found_path/SKILL.md on disk but it's not in the manifest — it won't be installed" ;;
     esac
   done < <(find "$MANIFEST_ROOT/skills" -mindepth 2 -maxdepth 2 -name SKILL.md -type f 2>/dev/null | sort)
+fi
+
+# ── 6. Capability claims vs. code (advisory) ─────────────────────────────────
+# capabilities[] is a self-declared blast-radius hint (docs/CAPABILITIES.md),
+# and the checks above only confirm each value is in the taxonomy. This step
+# asks the next question — does the code actually match the claim? — and only
+# warns, because capabilities are documentation, not a gate. It complements
+# skill-scan.sh (dangerous text patterns) and eyebrow (content/egress drift).
+CLAIM_CHECK="$ROOT_DIR/scripts/verify-pack-claims.py"
+echo ""
+echo "Capability claims vs. code (advisory):"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "  (skipped — python3 not found)"
+elif [[ ! -f "$CLAIM_CHECK" ]]; then
+  echo "  (skipped — verify-pack-claims.py not found)"
+else
+  claim_lines=0
+  while IFS=$'\t' read -r slug caps locs; do
+    [[ -n "$slug" ]] || continue
+    warn "skill '$slug' is observed to use [$caps] but does not declare it — $locs"
+    claim_lines=$((claim_lines + 1))
+  done < <(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain 2>/dev/null)
+  if [[ "$claim_lines" == "0" ]]; then
+    ok "declared capabilities cover the observed behavior"
+  else
+    echo "  (declaring a capability you use is never wrong; run"
+    echo "   'python3 scripts/verify-pack-claims.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
+  fi
 fi
 
 # ── Summary ──────────────────────────────────────────────────────────────────

@@ -11,6 +11,15 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`validate-pack` checks declared capabilities against the code.** A new advisory step compares each
+  skill's declared `capabilities[]` to what its files are observed to do (outbound calls, HTTP writes,
+  on-chain signing, agent messaging, notifications) and warns when a skill uses a capability it did not
+  declare, with the file and line to look at. Declaring a capability you do not use is never flagged, and
+  the step only ever warns — capabilities are documentation, not a gate (docs/CAPABILITIES.md), so it
+  complements `skill-scan` (dangerous text) and the integrity workflow (content/egress drift) with a third
+  angle: claim vs. code. The detector is a self-contained, offline stdlib script
+  (`scripts/verify-pack-claims.py`, usable on its own) with unit tests. (#PR)
+
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
