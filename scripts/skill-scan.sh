@@ -201,16 +201,20 @@ HIGH_SINK_PATTERNS=(
   '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|127[0-9.]*[^0-9./[:space:]]|l[^o/]|lo[^c/]|loc[^a/]|loca[^l/]|local[^h/]|localh[^o/]|localho[^s/]|localhos[^t/]|localhost[^/[:space:]])[^/[:space:]]*/[0-9$]'
   # netcat command-execution reverse shell: `nc -e /bin/sh host port`, `-c`, the
   # `ncat --exec`/`--sh-exec` long forms, and the `nc.openbsd`/`nc.traditional`
-  # alternates. The `-e`/`-c`-style flag must carry a shell/interpreter value
-  # (`/bin/sh`, a bare `sh`/`bash`/`python`…) — so `nc -vz host 443`, `nc -w 3`,
-  # `nc -C`, `ncat --ssl-cert …` and prose "returns -ec codes" do not match. The
-  # leading `[^[:alnum:]_/.-]` stops `sync`/`func` ending in `nc` from tripping it.
-  '(^|[^[:alnum:]_/.-])(nc|ncat|netcat)(\.[a-z]+)?[[:space:]]+([^|&;`]*[[:space:]]+)?(-[a-zA-Z]*[ec][a-zA-Z]*|--(exec|sh-exec|lua-exec))[[:space:]]+["'\'']?(/[^[:space:]"'\'';|&]+|(sh|bash|zsh|ksh|dash|ash|busybox|python[0-9.]*|perl|ruby)([[:space:]"'\'';)]|$))'
+  # alternates, also called by path (`/usr/bin/nc`). The `-e`/`-c`-style flag
+  # must carry a program value: any absolute path (`/bin/sh`) or a bare
+  # `sh`/`bash`/`python`, after a space or `=` (`--exec=/bin/sh`). So
+  # `nc -vz host 443`, `nc -w 3`, `nc -C`, `ncat --ssl-cert …` and prose
+  # "returns -ec codes" do not match. The leading `[^[:alnum:]_/.-]` guard (or a
+  # path ending in `/`) stops `sync`/`func` ending in `nc` from tripping it.
+  '(^|[^[:alnum:]_/.-])([^[:space:]"'\'';|&`]*/)?(nc|ncat|netcat)(\.[a-z]+)?[[:space:]]+([^|&;`]*[[:space:]]+)?(-[a-zA-Z]*[ec][a-zA-Z]*|--(exec|sh-exec|lua-exec))([[:space:]]+|=)["'\'']?(/[^[:space:]"'\'';|&]+|(sh|bash|zsh|ksh|dash|ash|busybox|python[0-9.]*|perl|ruby)([[:space:]"'\'';)]|$))'
   # socat command-execution reverse shell: an `EXEC:`/`SYSTEM:` address (either
-  # case) that runs a program on the socket (`socat TCP:host:port EXEC:/bin/bash`).
-  # A listener/tunnel with no EXEC/SYSTEM address (`socat TCP-LISTEN:… TCP:…`) and
-  # prose about socat do not match.
-  'socat[[:space:]]+[^|&;`]*[,[:space:]]([Ee][Xx][Ee][Cc]|[Ss][Yy][Ss][Tt][Ee][Mm]):'
+  # case) that runs a program on the socket (`socat TCP:host:port EXEC:/bin/bash`),
+  # bare or quoted (`'EXEC:/bin/sh'`, `"exec:bash -li"`). A listener/tunnel with no
+  # EXEC/SYSTEM address (`socat TCP-LISTEN:… TCP:…`) and prose about socat do not
+  # match. Any EXEC/SYSTEM address fires, including an inetd-style server
+  # (`socat TCP-LISTEN:9000,fork EXEC:/usr/local/bin/handler`).
+  'socat[[:space:]]+[^|&;`]*[,[:space:]"'\'']([Ee][Xx][Ee][Cc]|[Ss][Yy][Ss][Tt][Ee][Mm]):'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'
