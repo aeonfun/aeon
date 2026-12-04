@@ -11,6 +11,12 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`skill-scan` catches interpreter reverse shells.** A new HIGH rule flags a python, perl, ruby or php
+  one-liner that opens a socket (`socket.socket`, `SOCK_STREAM`, `TCPSocket`, `IO::Socket::INET`,
+  `fsockopen`) and, on the same line, hands it to a shell via `dup2`/`pty.spawn`, `subprocess`, or an
+  `exec()`/`system()` call on `/bin/sh`. It sits beside the `/dev/tcp` and netcat/socat reverse-shell rules
+  and needs both halves, so a lone socket server, a lone `subprocess.run([...])` build step and prose about
+  `TCPSocket` stay clean. First-party skills keep their verdicts. (#1423)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
