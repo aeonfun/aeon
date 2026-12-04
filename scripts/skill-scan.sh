@@ -9,6 +9,7 @@ set -euo pipefail
 #   ./scripts/skill-scan.sh skills/my-skill    # SKILL.md + every .md/.txt it ships
 #   ./scripts/skill-scan.sh --all              # Scan all skills
 #   ./scripts/skill-scan.sh --all --json        # JSON output
+#   ./scripts/skill-scan.sh --all --sarif       # SARIF 2.1.0 (GitHub code scanning)
 #
 # Exit codes:
 #   0 = PASS (no HIGH findings)
@@ -27,6 +28,7 @@ else
 fi
 
 JSON_OUTPUT=false
+SARIF_OUTPUT=false
 SCAN_ALL=false
 DIR_MODE=false
 FILES=()
@@ -47,8 +49,8 @@ is_media() {
 }
 
 usage() {
-  echo "Usage: $0 <SKILL.md path | skill dir> [--json]"
-  echo "       $0 --all [--json]"
+  echo "Usage: $0 <SKILL.md path | skill dir> [--json | --sarif]"
+  echo "       $0 --all [--json | --sarif]"
   exit 2
 }
 
@@ -57,6 +59,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --all) SCAN_ALL=true; shift ;;
     --json) JSON_OUTPUT=true; shift ;;
+    --sarif) SARIF_OUTPUT=true; shift ;;
     --help|-h) usage ;;
     -*) echo "Unknown option: $1" >&2; usage ;;
     *)
@@ -85,6 +88,11 @@ while [[ $# -gt 0 ]]; do
       shift ;;
   esac
 done
+
+if [[ "$JSON_OUTPUT" == "true" && "$SARIF_OUTPUT" == "true" ]]; then
+  echo "Choose one of --json or --sarif, not both." >&2
+  usage
+fi
 
 if [[ "$SCAN_ALL" == "true" ]]; then
   while IFS= read -r f; do
@@ -376,6 +384,7 @@ TOTAL_PASS=0
 TOTAL_WARN=0
 TOTAL_FAIL=0
 JSON_RESULTS=""
+SARIF_RESULTS=""
 
 # The NUL-stripped temp copy scan_file is working on, removed on any exit (Ctrl-C included).
 SCAN_TMP=""
@@ -613,6 +622,27 @@ scan_file() {
     else
       JSON_RESULTS="${entry}"
     fi
+  elif [[ "$SARIF_OUTPUT" == "true" ]]; then
+    # One SARIF result per finding, repo-relative URI, tier -> level.
+    local rel="${real#"$REPO_ROOT/"}"; rel="${rel#./}"
+    local _f _ln _lvl _rid _obj _tier
+    for _tier in "error:skill-scan/high" "warning:skill-scan/medium" "note:skill-scan/low"; do
+      _lvl="${_tier%%:*}"; _rid="${_tier#*:}"
+      case "$_rid" in
+        */high)   [[ ${#highs[@]}   -gt 0 ]] || continue; set -- "${highs[@]}" ;;
+        */medium) [[ ${#mediums[@]} -gt 0 ]] || continue; set -- "${mediums[@]}" ;;
+        */low)    [[ ${#lows[@]}    -gt 0 ]] || continue; set -- "${lows[@]}" ;;
+      esac
+      for _f in "$@"; do
+        [[ -z "$_f" ]] && continue
+        # Findings start "L<n>: ..."; L0 / non-numeric map to line 1 (SARIF needs >= 1).
+        _ln="${_f#L}"; _ln="${_ln%%:*}"
+        [[ "$_ln" =~ ^[0-9]+$ ]] || _ln=1
+        [[ "$_ln" -lt 1 ]] && _ln=1
+        _obj=$(jq -cn --arg rule "$_rid" --arg level "$_lvl" --arg msg "$_f" --arg uri "$rel" --argjson line "$_ln" '{ruleId:$rule,level:$level,message:{text:$msg},locations:[{physicalLocation:{artifactLocation:{uri:$uri},region:{startLine:$line}}}]}')
+        if [[ -n "$SARIF_RESULTS" ]]; then SARIF_RESULTS="${SARIF_RESULTS},${_obj}"; else SARIF_RESULTS="${_obj}"; fi
+      done
+    done
   else
     case "$status" in
       FAIL) echo -e "${RED}[FAIL]${NC} $skill_name ($real)" ;;
@@ -640,26 +670,51 @@ scan_file() {
   fi
 }
 
+# In --sarif mode stdout carries only the SARIF document, so progress and the
+# summary go to stderr; every other mode keeps them on stdout as before.
+log() { if [[ "$SARIF_OUTPUT" == "true" ]]; then echo "$@" >&2; else echo "$@"; fi; }
+
 # Run scans
-echo "Aeon Skill Security Scanner"
-echo "==========================="
-echo "Scanning ${#FILES[@]} file(s)..."
-echo ""
+log "Aeon Skill Security Scanner"
+log "==========================="
+log "Scanning ${#FILES[@]} file(s)..."
+log ""
 
 for file in "${FILES[@]}"; do
   scan_file "$file"
 done
 
 # Summary
-echo ""
-echo "==========================="
+log ""
+log "==========================="
 TOTAL=$((TOTAL_PASS + TOTAL_WARN + TOTAL_FAIL))
-echo "Scanned: $TOTAL | Pass: $TOTAL_PASS | Warn: $TOTAL_WARN | Fail: $TOTAL_FAIL"
+log "Scanned: $TOTAL | Pass: $TOTAL_PASS | Warn: $TOTAL_WARN | Fail: $TOTAL_FAIL"
 
 if [[ "$JSON_OUTPUT" == "true" ]]; then
   echo ""
   echo "--- JSON ---"
   echo "[${JSON_RESULTS}]" | jq .
+fi
+
+if [[ "$SARIF_OUTPUT" == "true" ]]; then
+  jq -n --argjson results "[${SARIF_RESULTS}]" '{
+    "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [{
+      tool: {
+        driver: {
+          name: "skill-scan",
+          informationUri: "https://github.com/aeonfun/aeon/blob/main/scripts/skill-scan.sh",
+          rules: [
+            { id: "skill-scan/high",   name: "HighSeverityFinding",   shortDescription: { text: "Operational sink or prompt injection (HIGH)" }, defaultConfiguration: { level: "error" } },
+            { id: "skill-scan/medium", name: "MediumSeverityFinding", shortDescription: { text: "Suspicious pattern worth review (MEDIUM)" },   defaultConfiguration: { level: "warning" } },
+            { id: "skill-scan/low",    name: "LowSeverityFinding",    shortDescription: { text: "Low-signal pattern (LOW)" },                    defaultConfiguration: { level: "note" } }
+          ]
+        }
+      },
+      results: $results
+    }]
+  }'
 fi
 
 # Exit code reflects worst finding

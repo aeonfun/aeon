@@ -1,0 +1,79 @@
+name: ci-skill-scan
+
+# scripts/skill-scan.sh is the repo's own security scanner for skills: it reads
+# every SKILL.md and the files a skill ships, and flags operational sinks
+# (reverse shells, rm -rf, curl|sh, exfil), prompt injection, and hidden-Unicode
+# payloads. It is fully tested (scripts/tests/test_skill_scan_*.sh) but until now
+# nothing ran it in CI and its findings never reached a reviewer — the skill
+# integrity gate uses a third-party action, not this scanner.
+#
+# This workflow runs the scanner in its SARIF mode and uploads the result to the
+# code-scanning API, so findings show up as inline annotations on the PR diff and
+# in the repo Security tab, attributed to file + line. Only HIGH findings (SARIF
+# level `error`) are uploaded: MEDIUM and LOW are review hints that fire on many
+# first-party skills, and would fill the Security tab with noise.
+#
+# Advisory, not a gate: exit 1 (HIGH findings) never fails a PR. A scanner crash
+# (any other non-zero exit) or an invalid SARIF document does fail the job, so a
+# broken scan is not uploaded as a clean one. skill-scan's own correctness is
+# already gated by ci-tests.yml (lane 4). The point here is visibility for
+# reviewers, not a second blocking check.
+#
+# Runs on fork PRs too: no secrets, read-only checkout. `security-events: write`
+# is the one extra permission upload-sarif needs; GitHub scopes it to this repo.
+#
+# Run locally: `./scripts/skill-scan.sh --all --sarif > skill-scan.sarif`.
+
+on:
+  pull_request:
+    paths:
+      - 'skills/**'
+      - 'scripts/skill-scan.sh'
+      - '.github/workflows/ci-skill-scan.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**'
+      - 'scripts/skill-scan.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Required by github/codeql-action/upload-sarif to post results to the
+  # code-scanning API. Scoped to this repository.
+  security-events: write
+
+# Cancel a superseded run on a PR/branch; never on main, so every merged commit
+# keeps a complete result.
+concurrency:
+  group: ci-skill-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  skill-scan:
+    timeout-minutes: 5
+    name: skill-scan (advisory SARIF)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: scan skills, emit SARIF
+        # Advisory: never fail the PR on findings (exit 1), but fail on a crash
+        # (exit 2+). jq ships on ubuntu-24.04, so no install step is needed.
+        # --all scans every skill on the tree; the SARIF goes to stdout while the
+        # human-readable summary goes to stderr. The jq filter keeps HIGH
+        # (level error) results only, and fails the step on an invalid document.
+        run: |
+          rc=0
+          ./scripts/skill-scan.sh --all --sarif > skill-scan.all.sarif || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::skill-scan crashed (exit $rc)"
+            exit "$rc"
+          fi
+          jq -e '.runs[].results |= map(select(.level == "error"))' skill-scan.all.sarif > skill-scan.sarif
+      - name: upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: skill-scan.sarif
+          category: skill-scan
