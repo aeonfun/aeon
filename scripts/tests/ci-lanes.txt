@@ -95,6 +95,7 @@
 6 | dev-loop verify-run proof gate tests | bash scripts/tests/test_dev_loop_proof_verify_run.sh
 4 | feature open-PR and closing-issue checks | bash scripts/tests/test_feature_open_pr.sh
 4 | skill-scan calibration (fires on sinks, not benign syntax) | bash scripts/tests/test_skill_scan_calibration.sh
+4 | skill-scan SARIF output (valid 2.1.0, error-level on sinks) | bash scripts/tests/test_skill_scan_sarif.sh
 1 | audit-log redaction tests | bash scripts/tests/test_audit.sh
 4 | dry-run gate (synthetic secrets, no real leak, pass criteria) | bash scripts/tests/test_dry_run.sh
 5 | dry-run harness/model dispatch boundary tests | bash scripts/tests/test_dry_run_dispatch.sh

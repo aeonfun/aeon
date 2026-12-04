@@ -216,3 +216,24 @@ auth *headers* out of the HIGH tier. It only fires on an underscore-prefixed sec
 name (`…_TOKEN`/`_KEY`/`_SECRET`/`_PASSWORD`), so public identifiers (`$TOKEN_ID`,
 a `${TOKEN}` address) don't trip it; and the correct `secretcurl` `{KEY}` placeholder
 form (no `$`) isn't matched at all — only the runtime-blocked `${KEY}` expansion is.
+
+## SARIF output and the Security tab
+
+`skill-scan.sh --sarif` prints a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/)
+report to stdout instead of the human-readable listing (the scan summary still
+goes to stderr, so `--sarif > out.sarif` captures only the document). Each
+finding becomes one SARIF result: HIGH maps to `error`, MEDIUM to `warning`, LOW
+to `note`, and every result carries a repo-relative `artifactLocation.uri` and
+the `startLine` parsed from the finding's `L<n>:` prefix. `--sarif` and `--json`
+are mutually exclusive.
+
+The `ci-skill-scan` workflow runs `./scripts/skill-scan.sh --all --sarif` on any
+PR that touches `skills/**` or the scanner itself and uploads the result with
+`github/codeql-action/upload-sarif`. Findings then appear as inline annotations
+on the PR diff and in the repo's Security tab, attributed to file and line,
+rather than only in a job log.
+
+It is advisory, not a gate: the scan step ends in `|| true` and the job never
+fails a PR. The scanner's own correctness is already gated by the calibration
+lane in `ci-tests`; this workflow exists for reviewer visibility. To make it
+blocking later, drop the `|| true`.

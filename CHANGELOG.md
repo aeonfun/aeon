@@ -62,6 +62,15 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Added
 
+- **Skill-scan findings surface in the Security tab and on the PR diff.** `scripts/skill-scan.sh` gains a
+  `--sarif` mode that emits a SARIF 2.1.0 report (each HIGH finding an `error`, MEDIUM a `warning`, LOW a
+  `note`, located by repo-relative file and line), and a new advisory `ci-skill-scan` workflow runs it on
+  every PR touching `skills/**` and uploads the result to GitHub code scanning. Findings now show as inline
+  annotations on the diff and in the Security tab instead of staying buried in a log. The scanner was fully
+  tested but never run in CI before; this is advisory only (`|| true`), so it never blocks a PR — its own
+  correctness stays gated by the `ci-tests` calibration lane. New test `test_skill_scan_sarif.sh` (ci-tests
+  lane 4). (#PRNUM)
+
 - **SpecStream Pack and Orric community packs listed.** The SpecStream Pack's `specstream-web-search` is a
   second web-search provider next to `you-web-search` and needs a paid `SPECSTREAM_API_KEY`. Orric, by
   Breakra, adds three API-contract checks that watch OpenAPI specs, comment on spec changes in your own repos
