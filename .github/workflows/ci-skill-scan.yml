@@ -9,12 +9,15 @@ name: ci-skill-scan
 #
 # This workflow runs the scanner in its SARIF mode and uploads the result to the
 # code-scanning API, so findings show up as inline annotations on the PR diff and
-# in the repo Security tab, attributed to file + line.
+# in the repo Security tab, attributed to file + line. Only HIGH findings (SARIF
+# level `error`) are uploaded: MEDIUM and LOW are review hints that fire on many
+# first-party skills, and would fill the Security tab with noise.
 #
-# Advisory, not a gate: the scan step is `|| true` and the job never fails a PR.
-# skill-scan's own correctness is already gated by ci-tests.yml (lane 4). The
-# point here is visibility for reviewers, not a second blocking check. Tighten to
-# a gate later by dropping the `|| true` if desired.
+# Advisory, not a gate: exit 1 (HIGH findings) never fails a PR. A scanner crash
+# (any other non-zero exit) or an invalid SARIF document does fail the job, so a
+# broken scan is not uploaded as a clean one. skill-scan's own correctness is
+# already gated by ci-tests.yml (lane 4). The point here is visibility for
+# reviewers, not a second blocking check.
 #
 # Runs on fork PRs too: no secrets, read-only checkout. `security-events: write`
 # is the one extra permission upload-sarif needs; GitHub scopes it to this repo.
@@ -53,13 +56,24 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: scan skills, emit SARIF
-        # Advisory: never fail the PR on findings. jq ships on ubuntu-latest, so
-        # no install step is needed. --all scans every skill on the tree; the
-        # SARIF goes to stdout while the human-readable summary goes to stderr.
-        run: ./scripts/skill-scan.sh --all --sarif > skill-scan.sarif || true
+        # Advisory: never fail the PR on findings (exit 1), but fail on a crash
+        # (exit 2+). jq ships on ubuntu-24.04, so no install step is needed.
+        # --all scans every skill on the tree; the SARIF goes to stdout while the
+        # human-readable summary goes to stderr. The jq filter keeps HIGH
+        # (level error) results only, and fails the step on an invalid document.
+        run: |
+          rc=0
+          ./scripts/skill-scan.sh --all --sarif > skill-scan.all.sarif || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::skill-scan crashed (exit $rc)"
+            exit "$rc"
+          fi
+          jq -e '.runs[].results |= map(select(.level == "error"))' skill-scan.all.sarif > skill-scan.sarif
       - name: upload SARIF to code scanning
-        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: skill-scan.sarif
           category: skill-scan

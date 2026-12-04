@@ -66,9 +66,10 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   `--sarif` mode that emits a SARIF 2.1.0 report (each HIGH finding an `error`, MEDIUM a `warning`, LOW a
   `note`, located by repo-relative file and line), and a new advisory `ci-skill-scan` workflow runs it on
   every PR touching `skills/**` and uploads the result to GitHub code scanning. Findings now show as inline
-  annotations on the diff and in the Security tab instead of staying buried in a log. The scanner was fully
-  tested but never run in CI before; this is advisory only (`|| true`), so it never blocks a PR — its own
-  correctness stays gated by the `ci-tests` calibration lane. New test `test_skill_scan_sarif.sh` (ci-tests
+  annotations on the diff and in the Security tab instead of staying buried in a log. Only HIGH findings are
+  uploaded, so MEDIUM and LOW review hints on first-party skills do not fill the Security tab. The scanner was
+  fully tested but never run in CI before; this is advisory only: findings never block a PR, though a scanner
+  crash fails the job. Its own correctness stays gated by the `ci-tests` calibration lane. New test `test_skill_scan_sarif.sh` (ci-tests
   lane 4). (#1424)
 
 - **SpecStream Pack and Orric community packs listed.** The SpecStream Pack's `specstream-web-search` is a

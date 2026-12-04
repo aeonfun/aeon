@@ -42,6 +42,7 @@ if echo "$out" | jq -e '
    | select(.level=="error")
    | .locations[0].physicalLocation
    | (.artifactLocation.uri | test("malicious-exfil/SKILL.md$"))
+     and (.artifactLocation.uri | startswith("/") | not)
      and (.region.startLine >= 1)] | any' >/dev/null 2>&1; then
   ok "malicious: error result has repo-relative uri + startLine >= 1"
 else

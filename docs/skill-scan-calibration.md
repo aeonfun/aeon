@@ -231,9 +231,12 @@ The `ci-skill-scan` workflow runs `./scripts/skill-scan.sh --all --sarif` on any
 PR that touches `skills/**` or the scanner itself and uploads the result with
 `github/codeql-action/upload-sarif`. Findings then appear as inline annotations
 on the PR diff and in the repo's Security tab, attributed to file and line,
-rather than only in a job log.
+rather than only in a job log. The workflow uploads HIGH (`error`) results only:
+MEDIUM and LOW are review hints that fire on many first-party skills, so they
+stay in `--sarif` output and the job log but not in the Security tab.
 
-It is advisory, not a gate: the scan step ends in `|| true` and the job never
-fails a PR. The scanner's own correctness is already gated by the calibration
-lane in `ci-tests`; this workflow exists for reviewer visibility. To make it
-blocking later, drop the `|| true`.
+It is advisory, not a gate: exit 1 (HIGH findings) never fails a PR. A scanner
+crash (exit 2 or more) or an invalid SARIF document fails the job, so a broken
+scan is never uploaded as a clean one. The scanner's own correctness is already
+gated by the calibration lane in `ci-tests`; this workflow exists for reviewer
+visibility. To make it blocking later, fail the step on exit 1 too.
