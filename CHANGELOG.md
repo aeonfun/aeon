@@ -69,7 +69,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   annotations on the diff and in the Security tab instead of staying buried in a log. The scanner was fully
   tested but never run in CI before; this is advisory only (`|| true`), so it never blocks a PR — its own
   correctness stays gated by the `ci-tests` calibration lane. New test `test_skill_scan_sarif.sh` (ci-tests
-  lane 4). (#PRNUM)
+  lane 4). (#1424)
 
 - **SpecStream Pack and Orric community packs listed.** The SpecStream Pack's `specstream-web-search` is a
   second web-search provider next to `you-web-search` and needs a paid `SPECSTREAM_API_KEY`. Orric, by
