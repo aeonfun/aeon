@@ -24,6 +24,14 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
   Forks can set `OPENROUTER_SESSION_ID`. (#1415)
+- **`skill-scan` catches netcat and socat reverse shells.** A new HIGH rule flags a netcat
+  command-execution shell (`nc -e /bin/sh host port`, `-c`, the `ncat --exec` / `--sh-exec`
+  long forms, the `nc.openbsd` / `nc.traditional` alternates, and a path form like `/usr/bin/nc`)
+  and a `socat` `EXEC:` / `SYSTEM:` address, bare or quoted, that runs a program on the socket.
+  These sit beside the existing `/dev/tcp` reverse-shell rule. The netcat flag needs a program
+  value (any absolute path, or a bare shell or interpreter), so port checks (`nc -vz`, `nc -w 3`),
+  TLS flags (`ncat --ssl-cert`) and a plain `socat` listener/tunnel stay clean. First-party skills
+  keep their verdicts. (#1422)
 - **Rebrand: "Multiply yourself" wording, glass README header and new logos.** The README hero and tagline
   now read "Multiply yourself. Give every idea its own swarm, 24/7. Outwork any company." and the retired
   taglines ("the most autonomous agent framework", "No approval loops. No babysitting.") and the hard-coded
