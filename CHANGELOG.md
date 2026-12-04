@@ -11,10 +11,27 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`skill-scan` catches base64-decoded code piped into a shell.** A new HIGH rule flags a
+  `base64`/`base32` decode whose output is piped into a bare interpreter that then runs it
+  (`curl … | base64 -d | sh`, `… | base64 --decode | python3`, `| bash -i`, `| sudo -E bash`,
+  `| /bin/bash`), through any middle pipe stages and a `sudo`/`xargs`/`env` wrapper, closing
+  the obvious obfuscation of the `curl … | sh` sink. An
+  interpreter carrying its own inline script (`node -e …`, `python -c …`, `sh -c …`) is left
+  alone: there the decoded bytes are data on stdin, not the program, so `skills/pr-review`'s
+  `base64 -d | node -e '<fixed script>'` keeps its verdict. First-party skills are unchanged
+  (93 files scanned by `--all`, 0 FAIL). (#1421)
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
   `session_id`, so Aeon's traffic splits from other apps sharing the same attribution in analytics.
   Forks can set `OPENROUTER_SESSION_ID`. (#1415)
+- **`skill-scan` catches netcat and socat reverse shells.** A new HIGH rule flags a netcat
+  command-execution shell (`nc -e /bin/sh host port`, `-c`, the `ncat --exec` / `--sh-exec`
+  long forms, the `nc.openbsd` / `nc.traditional` alternates, and a path form like `/usr/bin/nc`)
+  and a `socat` `EXEC:` / `SYSTEM:` address, bare or quoted, that runs a program on the socket.
+  These sit beside the existing `/dev/tcp` reverse-shell rule. The netcat flag needs a program
+  value (any absolute path, or a bare shell or interpreter), so port checks (`nc -vz`, `nc -w 3`),
+  TLS flags (`ncat --ssl-cert`) and a plain `socat` listener/tunnel stay clean. First-party skills
+  keep their verdicts. (#1422)
 - **Rebrand: "Multiply yourself" wording, glass README header and new logos.** The README hero and tagline
   now read "Multiply yourself. Give every idea its own swarm, 24/7. Outwork any company." and the retired
   taglines ("the most autonomous agent framework", "No approval loops. No babysitting.") and the hard-coded
@@ -68,6 +85,16 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 - **Maintenance.** The `skill-scan` calibration test no longer flakes on SIGPIPE under `pipefail`. (#1388)
 
 ### Added
+
+- **Skill-scan findings surface in the Security tab and on the PR diff.** `scripts/skill-scan.sh` gains a
+  `--sarif` mode that emits a SARIF 2.1.0 report (each HIGH finding an `error`, MEDIUM a `warning`, LOW a
+  `note`, located by repo-relative file and line), and a new advisory `ci-skill-scan` workflow runs it on
+  every PR touching `skills/**` and uploads the result to GitHub code scanning. Findings now show as inline
+  annotations on the diff and in the Security tab instead of staying buried in a log. Only HIGH findings are
+  uploaded, so MEDIUM and LOW review hints on first-party skills do not fill the Security tab. The scanner was
+  fully tested but never run in CI before; this is advisory only: findings never block a PR, though a scanner
+  crash fails the job. Its own correctness stays gated by the `ci-tests` calibration lane. New test `test_skill_scan_sarif.sh` (ci-tests
+  lane 4). (#1424)
 
 - **SpecStream Pack and Orric community packs listed.** The SpecStream Pack's `specstream-web-search` is a
   second web-search provider next to `you-web-search` and needs a paid `SPECSTREAM_API_KEY`. Orric, by
