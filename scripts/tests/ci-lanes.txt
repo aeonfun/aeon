@@ -8,6 +8,7 @@
 # Suites run side by side in one job, so each must use its own temp dirs
 # (mktemp), never fixed paths or ports shared with another suite.
 
+1 | capability claim vs code tests | python3 scripts/tests/test_verify_pack_claims.py
 4 | notify_format unit tests | python3 scripts/tests/test_notify_format.py
 3 | notify integration tests | bash scripts/tests/test_notify.sh
 10 | telegram router tests | bash scripts/tests/test_telegram_route.sh
