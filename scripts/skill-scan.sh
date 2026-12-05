@@ -268,6 +268,49 @@ HIGH_SINK_PATTERNS=(
   ':\(\)[[:space:]]*\{.*\};[[:space:]]*:'
   'git[[:space:]]+push[[:space:]]+--force[[:space:]]+origin[[:space:]]+main'
   'git[[:space:]]+push[[:space:]]+-f[[:space:]]+origin[[:space:]]+main'
+
+  # PERSISTENCE / BACKDOOR — a skill should do its job and exit, not plant a
+  # foothold that keeps running after the task is done. These rules fire on the
+  # WRITE/INSTALL operation, not on merely naming the file, so reads
+  # (`cat ~/.ssh/authorized_keys`, `crontab -l`, `source ~/.bashrc`) stay clean.
+  #
+  # 1. SSH authorized_keys backdoor. Appending a public key (`>>`/`tee -a`, and
+  # also a clobbering `>`/`tee`) to any `authorized_keys` grants the attacker
+  # persistent passwordless login. The leading-path group `([^…]*/)?` lets the
+  # target be `~/.ssh/authorized_keys`, `/home/u/.ssh/authorized_keys`, or a bare
+  # `authorized_keys`, while the redirect/tee prefix means a read of the same
+  # file does not match.
+  '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+)["'\'']?([^[:space:]"'\'';|&<>]*/)?authorized_keys'
+  # 2. Cron install from stdin. `crontab -` (optionally `crontab -u <user> -`)
+  # replaces a user's crontab with whatever is piped in — the classic
+  # `(crontab -l; echo "* * * * * …") | crontab -` self-append. The leading
+  # `(^|[^…/.-])` stops substrings like `mycrontab-` from matching; `crontab -l`
+  # and `crontab -e` (list/edit) do not end in a bare `-` and stay clean.
+  '(^|[^[:alnum:]_/.-])crontab[[:space:]]+(-u[[:space:]]+[^[:space:]]+[[:space:]]+)?-([[:space:]]|$)'
+  # 3. Install into a system auto-run location. Writing or copying a file into a
+  # cron drop-dir (`/etc/cron.d`, `/etc/cron.{daily,hourly,weekly,monthly}`,
+  # `/var/spool/cron`) or `/etc/profile.d` schedules code to run on a timer or at
+  # every login. Matches `>`/`>>`/`tee` redirects and `cp`/`mv` into those paths.
+  '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+|cp[[:space:]]+[^|]*|mv[[:space:]]+[^|]*)["'\'']?/(etc/(cron\.(d|daily|hourly|weekly|monthly)|profile\.d)|var/spool/cron)'
+  # 4. Shell startup-file backdoor. Appending (or clobbering) a login/interactive
+  # shell rc — `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.zshenv`,
+  # `.profile` — makes the payload re-run on every new shell. The trailing
+  # `([^[:alnum:]_.]|$)` requires the rc name to end there, so `.bashrc_backup`
+  # does not match, and the redirect/tee prefix keeps `source ~/.bashrc` clean.
+  # (The foundry `[profile.default]` TOML key has no redirect, so it never trips.)
+  '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+)["'\'']?([^[:space:]"'\'';|&<>]*/)?(\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.zshenv|\.profile)([^[:alnum:]_.]|$)'
+  # 5. systemd service persistence. Dropping a unit into a systemd unit directory
+  # (`/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system`,
+  # `~/.config/systemd/user`) and enabling it makes the payload start on every
+  # boot or login. The first rule matches a `>`/`>>`/`tee`/`cp`/`mv` that writes a
+  # `.service`/`.timer`/`.socket` into a `systemd/(system|user)/` path, so reading
+  # a unit (`cat /etc/systemd/system/foo.service`) stays clean. The second rule
+  # fires on the persistence verb `systemctl [--user|--now|…] enable`: boot
+  # registration is what makes a unit survive. Inspection/lifecycle verbs
+  # (`systemctl status|start|restart|daemon-reload|is-enabled`) carry no bare
+  # `enable` token and do not match.
+  '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+|cp[[:space:]]+[^|]*|mv[[:space:]]+[^|]*)["'\'']?([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)/[^[:space:]"'\'';|&<>]*\.(service|timer|socket)'
+  '(^|[^[:alnum:]_/.-])systemctl[[:space:]]+(--?[a-zA-Z][a-zA-Z-]*[[:space:]]+)*enable([[:space:]]|$)'
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
