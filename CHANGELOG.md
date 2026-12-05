@@ -18,7 +18,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   `nc host port < /tmp/f | /bin/sh > /tmp/f`). An interpreter handed a script file or an inline
   `-c` program (`nc … | python3 parse.py`, `… | sh -c '<fixed>'`), a plain upload
   (`cat log | nc host 9000`) and a port check piped to a non-shell (`nc -vz host 443 | grep open`)
-  stay clean. First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL). (#1425)
+  stay clean. First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL). (#1426)
 - **`skill-scan` catches base64-decoded code piped into a shell.** A new HIGH rule flags a
   `base64`/`base32` decode whose output is piped into a bare interpreter that then runs it
   (`curl … | base64 -d | sh`, `… | base64 --decode | python3`, `| bash -i`, `| sudo -E bash`,
