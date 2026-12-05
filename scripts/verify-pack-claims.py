@@ -47,7 +47,11 @@ from pathlib import Path
 
 # ── Taxonomy ──────────────────────────────────────────────────────────────────
 # Locked to docs/CAPABILITIES.md, ordered from least to most blast radius.
-CAPABILITIES: tuple[str, ...] = (
+# Read from bin/install-skill-pack's ALLOWED_CAPABILITIES array — the single
+# source check-capabilities-parity.sh asserts against docs — so this module
+# cannot silently drift from the installer. A literal fallback keeps the pure
+# functions working offline / when the module is vendored away from bin/.
+_FALLBACK_CAPABILITIES: tuple[str, ...] = (
     "read_only",
     "external_api",
     "writes_external_host",
@@ -56,14 +60,42 @@ CAPABILITIES: tuple[str, ...] = (
     "sends_notifications",
 )
 
+
+def _load_allowed_capabilities() -> tuple[str, ...]:
+    install = Path(__file__).resolve().parent.parent / "bin" / "install-skill-pack"
+    try:
+        lines = install.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return _FALLBACK_CAPABILITIES
+    caps: list[str] = []
+    in_array = False
+    for line in lines:
+        if re.match(r"^ALLOWED_CAPABILITIES=\(", line):
+            in_array = True
+            continue
+        if in_array:
+            if re.match(r"^\)", line):
+                break
+            tok = re.sub(r"#.*$", "", line).strip()
+            if tok:
+                caps.append(tok)
+    return tuple(caps) if caps else _FALLBACK_CAPABILITIES
+
+
+CAPABILITIES: tuple[str, ...] = _load_allowed_capabilities()
+
 # A declared capability that covers (implies) another observed one. Declaring
 # the broader risk satisfies the narrower observation — a skill that declares it
 # writes to an external host has already owned that it makes outbound calls, so
 # observing `external_api` is not an undeclared risk. Mirrors the "subset of
 # external_api" notes in docs/CAPABILITIES.md.
+#
+# sends_notifications deliberately does NOT imply external_api: `./notify` pings
+# the operator's own channel, so declaring it says nothing about whether the
+# skill also makes paid third-party calls. Covering external_api from it would
+# hide exactly those calls, which is the opposite of what this check is for.
 IMPLIES: dict[str, frozenset[str]] = {
     "writes_external_host": frozenset({"external_api"}),
-    "sends_notifications": frozenset({"external_api"}),
     "agent_messaging": frozenset({"external_api"}),
 }
 
@@ -82,20 +114,28 @@ def _rx(pattern: str) -> re.Pattern[str]:
 # Ordering is from most to least specific so that, when de-duplicating per line,
 # the strongest applicable finding is shown first.
 RULES: tuple[Rule, ...] = (
-    # ── sends_notifications ──
-    Rule("sends_notifications", "Telegram sendMessage",
+    # ── agent_messaging ── posting / messaging that speaks for the operator on
+    # a public or third-party channel (docs/CAPABILITIES.md: X / Farcaster /
+    # Discord / Slack / Telegram). Hitting these host APIs directly is the main
+    # case the taxonomy calls out; `./notify` (operator's own channel) stays
+    # under sends_notifications below.
+    Rule("agent_messaging", "post to X / Twitter",
+         _rx(r"api\.(?:twitter|x)\.com/(?:2/tweets|1\.1/statuses/update)")),
+    Rule("agent_messaging", "post to Farcaster",
+         _rx(r"api\.(?:neynar\.com|warpcast\.com)/[^\s\"']*cast|\bpublishCast\b")),
+    Rule("agent_messaging", "Telegram sendMessage",
          _rx(r"api\.telegram\.org/bot[^/\s]*/send\w+")),
-    Rule("sends_notifications", "Discord webhook",
-         _rx(r"discord(?:app)?\.com/api/webhooks/")),
-    Rule("sends_notifications", "Slack webhook / postMessage",
+    Rule("agent_messaging", "Discord webhook / message",
+         _rx(r"discord(?:app)?\.com/api/(?:webhooks/|v\d+/channels/[^/\s]+/messages)")),
+    Rule("agent_messaging", "Slack webhook / postMessage",
          _rx(r"hooks\.slack\.com/services/|slack\.com/api/chat\.postMessage")),
+    Rule("agent_messaging", "A2A / agent-to-agent send",
+         _rx(r"\ba2a\b|agent[-_]?to[-_]?agent|/agents?/[^/\s]+/messages?\b|agent[-_]?message\b")),
+    # ── sends_notifications ── operator-alert path, lower blast radius.
     Rule("sends_notifications", "email send (SMTP / API)",
          _rx(r"\bsmtplib\b|\bsmtp\.send|sendgrid|mailgun\.net|resend\.com/emails|/v3/mail/send")),
     Rule("sends_notifications", "aeon notify helper",
          _rx(r"(?:^|[\s./])notify\b(?!\s*[=:])|\bsend[-_]?notification\b")),
-    # ── agent_messaging ──
-    Rule("agent_messaging", "A2A / agent-to-agent send",
-         _rx(r"\ba2a\b|agent[-_]?to[-_]?agent|/agents?/[^/\s]+/messages?\b|agent[-_]?message\b")),
     # ── onchain_writes ──
     Rule("onchain_writes", "viem/ethers write (sendTransaction / writeContract)",
          _rx(r"\b(sendTransaction|writeContract|sendRawTransaction|signTransaction|signTypedData|signMessage)\b")),
@@ -123,9 +163,102 @@ RULES: tuple[Rule, ...] = (
          _rx(r"\bfetch\s*\(\s*[\"'`]https?://(?!localhost|127\.0\.0\.1|0\.0\.0\.0)")),
     Rule("external_api", "urllib / http.client",
          _rx(r"urllib\.request\.urlopen|urlopen\s*\(|http\.client\.HTTP")),
-    Rule("external_api", "literal http(s) URL to a host",
-         _rx(r"https?://(?!localhost|127\.0\.0\.1|0\.0\.0\.0|example\.(?:com|org))[a-z0-9.-]+\.[a-z]{2,}")),
+    # NOTE: there is deliberately no "bare http(s) URL" rule. A URL on its own is
+    # just a string (a docs link, an --img-link argument, an API base assigned to
+    # a variable) and does not prove a network call is made. Real calls are caught
+    # by the curl/wget, requests/httpx, fetch() and urllib rules above, so a
+    # standalone URL would only add false positives (e.g. a URL passed to a local
+    # renderer) without catching anything those rules miss.
 )
+
+_WRITE_CAP = "writes_external_host"
+
+# Carve-outs that keep a write *method* from being counted as an external-host
+# write. These mirror the localhost exclusion the read rules already have and
+# the JSON-RPC read case the reviewer flagged (eth_call over `curl -X POST` is a
+# read, not a state change). They look at the whole logical command (a curl can
+# span several backslash-continued lines) so a body on the next line still
+# counts.
+_LOCALHOST_URL = _rx(r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0)")
+_EXTERNAL_URL = _rx(r"https?://(?!localhost|127\.0\.0\.1|0\.0\.0\.0)[a-z0-9.-]+\.[a-z]{2,}")
+# A JSON-RPC body. Every standard method is a read EXCEPT the two that submit a
+# signed transaction, so "has a jsonrpc body and is not eth_send*" is a more
+# robust read test than enumerating read methods (covers eth_call, eth_getLogs,
+# alchemy_*, trace_*, etc. without listing each).
+_JSONRPC_BODY = _rx(r"[\"']jsonrpc[\"']\s*:\s*[\"']2\.0[\"']")
+_JSONRPC_WRITE = _rx(r"[\"']method[\"']\s*:\s*[\"']eth_send(?:Raw)?Transaction\b")
+
+
+def _write_is_benign(command: str) -> bool:
+    """True when a write-method match is a local write or a read-only RPC call.
+
+    - A JSON-RPC call sent with `curl -X POST` returns data without changing
+      state unless it submits a transaction (eth_sendTransaction /
+      eth_sendRawTransaction) — so a non-tx RPC body is not a write.
+    - A write whose only URL is localhost/127.0.0.1 mirrors the read rules'
+      localhost exclusion (e.g. driving a local devtools endpoint).
+    """
+    if _JSONRPC_BODY.search(command) and not _JSONRPC_WRITE.search(command):
+        return True
+    if _LOCALHOST_URL.search(command) and not _EXTERNAL_URL.search(command):
+        return True
+    return False
+
+
+def _logical_command(lines: list[str], index: int, max_join: int = 10) -> str:
+    """The line at `index` plus the lines that continue the same command.
+
+    A shell command continues onto the next line when it ends with a backslash
+    or when it has opened a single-quoted string that is still unclosed (an odd
+    number of `'`), e.g. a `curl ... -d '{` whose JSON body spans lines. Joining
+    these lets the carve-outs see the request body even when `-X POST` and the
+    `-d` payload sit on different physical lines.
+    """
+    parts = [lines[index]]
+    j = index
+    while j < len(lines) - 1 and len(parts) < max_join:
+        joined = "\n".join(parts)
+        cont = parts[-1].rstrip().endswith("\\")
+        open_quote = joined.count("'") % 2 == 1
+        if not (cont or open_quote):
+            break
+        j += 1
+        parts.append(lines[j])
+    return "\n".join(parts)
+
+
+def _scan_lines(text: str, is_markdown: bool) -> list[tuple[int, str, str, str]]:
+    """Scan text, honoring rules and carve-outs.
+
+    Returns (line_no, snippet, capability, label). For Markdown only fenced
+    code blocks are scanned — prose that merely mentions "notify" or
+    "PRIVATE_KEY" is documentation, not behavior, and was the bulk of the
+    false positives on first-party skills.
+    """
+    lines = text.splitlines()
+    out: list[tuple[int, str, str, str]] = []
+    in_fence = False
+    for i, raw in enumerate(lines):
+        if is_markdown:
+            stripped_fence = raw.lstrip()
+            if stripped_fence.startswith("```") or stripped_fence.startswith("~~~"):
+                in_fence = not in_fence
+                continue
+            if not in_fence:
+                continue
+        if not raw.strip():
+            continue
+        command: str | None = None
+        for rule in RULES:
+            if not rule.pattern.search(raw):
+                continue
+            if rule.capability == _WRITE_CAP:
+                if command is None:
+                    command = _logical_command(lines, i)
+                if _write_is_benign(command):
+                    continue
+            out.append((i + 1, raw.strip()[:200], rule.capability, rule.label))
+    return out
 
 
 # ── Pack loading ────────────────────────────────────────────────────────────
@@ -253,6 +386,9 @@ def load_pack(target: str | Path, subpath: str | None = None) -> Pack:
         manifest_path = base / "skills-pack.json"
         if manifest_path.is_file():
             return _load_from_manifest(root, base, manifest_path)
+        if (base / "SKILL.md").is_file():
+            skill = _load_skill(base.name, base, set())
+            return Pack(name=base.name, root=root, skills=[skill], has_manifest=False)
         return _load_fallback(root, base)
 
     for base in (root, root / "aeon"):
@@ -288,7 +424,7 @@ def _load_from_manifest(root: Path, base: Path, manifest_path: Path) -> Pack:
         rel = entry.get("path") or f"skills/{slug}"
         if rel.endswith("/SKILL.md"):
             rel = rel[: -len("/SKILL.md")]
-        if ".." in Path(rel).parts:
+        if ".." in Path(rel).parts or Path(rel).is_absolute():
             raise PackError(f"skill {slug!r} path escapes the pack: {rel}")
         directory = (base / rel).resolve()
         declared = {c for c in (entry.get("capabilities") or []) if isinstance(c, str)}
@@ -349,10 +485,13 @@ class PackResult:
         return self.mismatch_count == 0
 
 
-def observe_text(text: str) -> set[str]:
-    """Capabilities observable in a blob of text (used by the unit tests)."""
-    return {rule.capability for line in text.splitlines() if line.strip()
-            for rule in RULES if rule.pattern.search(line)}
+def observe_text(text: str, *, is_markdown: bool = False) -> set[str]:
+    """Capabilities observable in a blob of text (used by the unit tests).
+
+    `is_markdown=True` restricts scanning to fenced code blocks, matching how
+    `.md` files are scanned on disk.
+    """
+    return {cap for _, _, cap, _ in _scan_lines(text, is_markdown)}
 
 
 def _scan_skill(skill: Skill) -> list[Evidence]:
@@ -362,13 +501,9 @@ def _scan_skill(skill: Skill) -> list[Evidence]:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        for line_no, line in enumerate(text.splitlines(), start=1):
-            if not line.strip():
-                continue
-            for rule in RULES:
-                if rule.pattern.search(line):
-                    found.append(Evidence(rule.capability, rule.label, path,
-                                          line_no, line.strip()[:200]))
+        is_markdown = path.suffix.lower() == ".md"
+        for line_no, snippet, cap, label in _scan_lines(text, is_markdown):
+            found.append(Evidence(cap, label, path, line_no, snippet))
     return found
 
 

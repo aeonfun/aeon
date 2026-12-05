@@ -318,14 +318,23 @@ elif [[ ! -f "$CLAIM_CHECK" ]]; then
   echo "  (skipped — verify-pack-claims.py not found)"
 else
   claim_lines=0
-  while IFS=$'\t' read -r slug caps locs; do
-    [[ -n "$slug" ]] || continue
-    warn "skill '$slug' is observed to use [$caps] but does not declare it — $locs"
-    claim_lines=$((claim_lines + 1))
-  done < <(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain 2>/dev/null)
-  if [[ "$claim_lines" == "0" ]]; then
-    ok "declared capabilities cover the observed behavior"
+  # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  claim_rc=0
+  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || claim_rc=$?
+  if [[ "$claim_rc" -ne 0 ]]; then
+    # rc 2 = the checker could not load the pack (missing path, bad manifest).
+    # Don't let that print a green OK — say we skipped so it's visible.
+    echo "  (skipped — verify-pack-claims.py exited $claim_rc; run it directly to see why)"
   else
+    while IFS=$'\t' read -r slug caps locs; do
+      [[ -n "$slug" ]] || continue
+      warn "skill '$slug' is observed to use [$caps] but does not declare it — $locs"
+      claim_lines=$((claim_lines + 1))
+    done <<< "$claim_out"
+  fi
+  if [[ "$claim_rc" -eq 0 && "$claim_lines" == "0" ]]; then
+    ok "declared capabilities cover the observed behavior"
+  elif [[ "$claim_lines" != "0" ]]; then
     echo "  (declaring a capability you use is never wrong; run"
     echo "   'python3 scripts/verify-pack-claims.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
   fi

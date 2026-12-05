@@ -18,7 +18,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   the step only ever warns — capabilities are documentation, not a gate (docs/CAPABILITIES.md), so it
   complements `skill-scan` (dangerous text) and the integrity workflow (content/egress drift) with a third
   angle: claim vs. code. The detector is a self-contained, offline stdlib script
-  (`scripts/verify-pack-claims.py`, usable on its own) with unit tests. (#PR)
+  (`scripts/verify-pack-claims.py`, usable on its own) with unit tests. (#1425)
 
 - **OpenRouter session tag for Aeon's own runs.** Every OpenRouter request also sends
   `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which OpenRouter records as
