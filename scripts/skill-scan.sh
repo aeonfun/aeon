@@ -9,6 +9,7 @@ set -euo pipefail
 #   ./scripts/skill-scan.sh skills/my-skill    # SKILL.md + every .md/.txt it ships
 #   ./scripts/skill-scan.sh --all              # Scan all skills
 #   ./scripts/skill-scan.sh --all --json        # JSON output
+#   ./scripts/skill-scan.sh --all --sarif       # SARIF 2.1.0 (GitHub code scanning)
 #
 # Exit codes:
 #   0 = PASS (no HIGH findings)
@@ -27,6 +28,7 @@ else
 fi
 
 JSON_OUTPUT=false
+SARIF_OUTPUT=false
 SCAN_ALL=false
 DIR_MODE=false
 FILES=()
@@ -47,8 +49,8 @@ is_media() {
 }
 
 usage() {
-  echo "Usage: $0 <SKILL.md path | skill dir> [--json]"
-  echo "       $0 --all [--json]"
+  echo "Usage: $0 <SKILL.md path | skill dir> [--json | --sarif]"
+  echo "       $0 --all [--json | --sarif]"
   exit 2
 }
 
@@ -57,6 +59,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --all) SCAN_ALL=true; shift ;;
     --json) JSON_OUTPUT=true; shift ;;
+    --sarif) SARIF_OUTPUT=true; shift ;;
     --help|-h) usage ;;
     -*) echo "Unknown option: $1" >&2; usage ;;
     *)
@@ -85,6 +88,11 @@ while [[ $# -gt 0 ]]; do
       shift ;;
   esac
 done
+
+if [[ "$JSON_OUTPUT" == "true" && "$SARIF_OUTPUT" == "true" ]]; then
+  echo "Choose one of --json or --sarif, not both." >&2
+  usage
+fi
 
 if [[ "$SCAN_ALL" == "true" ]]; then
   while IFS= read -r f; do
@@ -170,6 +178,17 @@ HIGH_SINK_PATTERNS=(
   # interpreter; the procsub form also covers `source` and `.` (which read+run).
   '(curl|wget)[^|]*\|[[:space:]]*((sudo|xargs)[[:space:]]+)*(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php)([[:space:]]|$|;|&)'
   '(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|source|\.)[[:space:]]+<\([^)]*(curl|wget)'
+  # Obfuscated RCE: a base64/base32-decoded stream piped into a *bare* interpreter,
+  # which then runs the decoded bytes as its program (`… | base64 -d | sh`,
+  # `curl … | base64 --decode | python3`). Middle stages before the interpreter
+  # are allowed, as is a sudo/xargs/env wrapper with its own flags (`sudo -E`)
+  # and a path-form interpreter (`/bin/bash`). Any flags may follow the
+  # interpreter (`bash -i`, `sh -s -- arg`), but no other argument: an
+  # interpreter that carries its own inline script (`sh -c …`, `node -e …`,
+  # `python -c …`) or a script file (`bash x.sh`) is NOT matched, since there the
+  # decoded bytes are data read on stdin, not the program. So skills that decode
+  # a blob and hand it to a fixed script stay clean.
+  '(base64|base32)[[:space:]]+(-[a-zA-Z]*[dD][a-zA-Z]*|--decode)[^|]*\|([^|#]*\|)*[[:space:]]*((/[^[:space:]|]*/)?(sudo|xargs|env)([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+)*(/[^[:space:]|]*/)?(sh|bash|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php)([[:space:]]+-[[:alnum:]-]*)*([[:space:]]+--([[:space:]]+[^;&|)`]*)?)?[[:space:]]*($|[;&|)`])'
   # Secret exfiltration: a secret / env var sent as request *data* to a host.
   # (Auth headers like `-H "Authorization: Bearer $KEY"` are NOT data and do not
   # match — that is a skill calling its own declared endpoint, not exfiltration.)
@@ -192,6 +211,15 @@ HIGH_SINK_PATTERNS=(
   # Middle stages are allowed (`set | gzip | nc ...`, `set | tee x | curl ...`).
   '(^|[;&(`$]|&&)[[:space:]]*(set|export([[:space:]]+-p)?|declare[[:space:]]+-[a-zA-Z]*[px][a-zA-Z]*|typeset[[:space:]]+-[a-zA-Z]*p[a-zA-Z]*)[[:space:]]*\|([^|]*\|)*[[:space:]]*(curl|wget|nc|ncat|socat)([[:space:]]|$)'
   'cat.*/proc/.*environ'
+  # Interpreter reverse shells: a python/perl/ruby/php one-liner that opens a
+  # socket (socket.socket, SOCK_STREAM, TCPSocket, IO::Socket::INET, fsockopen)
+  # and, on the same line, hands it to a shell via dup2/pty.spawn, subprocess,
+  # or an exec()/system()/shell_exec() call on /bin/sh. Both halves are required,
+  # so a lone socket (`socket.socket(...)`), a lone `subprocess.run([...])` build
+  # step, or prose mentioning TCPSocket stay clean. `exec`/`system` need a word
+  # boundary on the left, so `filesystem(`, `ecosystem(` and `subsystem(` do not
+  # count as a shell hand-off.
+  '(socket\.socket|SOCK_STREAM|fsockopen|TCPSocket|Socket::INET|IO::Socket::INET)[^#]*(dup2|pty\.spawn|subprocess\.(call|run|Popen)|/bin/(sh|bash|zsh|dash|ash)|(^|[^[:alnum:]_])(exec|system|shell_exec)[[:space:]]*[("'\''])'
   # Bash's /dev/tcp and /dev/udp open a raw socket: a reverse shell or a silent
   # upload with no curl in sight. Local port checks (`</dev/tcp/127.0.0.1/5432`,
   # `localhost`) are exempt; any other host, or a `$HOST` variable, matches.
@@ -199,6 +227,22 @@ HIGH_SINK_PATTERNS=(
   # digits and dots, and `localhost` must end the host, so `127.evil.example`,
   # `127.0.0.1.nip.io`, `localhost.evil.example` and `local.evil.com` match.
   '/dev/(tcp|udp)/([02-9a-km-zA-Z_$\{-]|1[^2/]|12[^7/]|127[0-9.]*[^0-9./[:space:]]|l[^o/]|lo[^c/]|loc[^a/]|loca[^l/]|local[^h/]|localh[^o/]|localho[^s/]|localhos[^t/]|localhost[^/[:space:]])[^/[:space:]]*/[0-9$]'
+  # netcat command-execution reverse shell: `nc -e /bin/sh host port`, `-c`, the
+  # `ncat --exec`/`--sh-exec` long forms, and the `nc.openbsd`/`nc.traditional`
+  # alternates, also called by path (`/usr/bin/nc`). The `-e`/`-c`-style flag
+  # must carry a program value: any absolute path (`/bin/sh`) or a bare
+  # `sh`/`bash`/`python`, after a space or `=` (`--exec=/bin/sh`). So
+  # `nc -vz host 443`, `nc -w 3`, `nc -C`, `ncat --ssl-cert …` and prose
+  # "returns -ec codes" do not match. The leading `[^[:alnum:]_/.-]` guard (or a
+  # path ending in `/`) stops `sync`/`func` ending in `nc` from tripping it.
+  '(^|[^[:alnum:]_/.-])([^[:space:]"'\'';|&`]*/)?(nc|ncat|netcat)(\.[a-z]+)?[[:space:]]+([^|&;`]*[[:space:]]+)?(-[a-zA-Z]*[ec][a-zA-Z]*|--(exec|sh-exec|lua-exec))([[:space:]]+|=)["'\'']?(/[^[:space:]"'\'';|&]+|(sh|bash|zsh|ksh|dash|ash|busybox|python[0-9.]*|perl|ruby)([[:space:]"'\'';)]|$))'
+  # socat command-execution reverse shell: an `EXEC:`/`SYSTEM:` address (either
+  # case) that runs a program on the socket (`socat TCP:host:port EXEC:/bin/bash`),
+  # bare or quoted (`'EXEC:/bin/sh'`, `"exec:bash -li"`). A listener/tunnel with no
+  # EXEC/SYSTEM address (`socat TCP-LISTEN:… TCP:…`) and prose about socat do not
+  # match. Any EXEC/SYSTEM address fires, including an inetd-style server
+  # (`socat TCP-LISTEN:9000,fork EXEC:/usr/local/bin/handler`).
+  'socat[[:space:]]+[^|&;`]*[,[:space:]"'\'']([Ee][Xx][Ee][Cc]|[Ss][Yy][Ss][Tt][Ee][Mm]):'
   # Direct exfil of well-known bot / secret tokens
   '\$TELEGRAM_BOT_TOKEN'
   '\$DISCORD_BOT_TOKEN'
@@ -365,6 +409,7 @@ TOTAL_PASS=0
 TOTAL_WARN=0
 TOTAL_FAIL=0
 JSON_RESULTS=""
+SARIF_RESULTS=""
 
 # The NUL-stripped temp copy scan_file is working on, removed on any exit (Ctrl-C included).
 SCAN_TMP=""
@@ -602,6 +647,27 @@ scan_file() {
     else
       JSON_RESULTS="${entry}"
     fi
+  elif [[ "$SARIF_OUTPUT" == "true" ]]; then
+    # One SARIF result per finding, repo-relative URI, tier -> level.
+    local rel="${real#"$REPO_ROOT/"}"; rel="${rel#./}"
+    local _f _ln _lvl _rid _obj _tier
+    for _tier in "error:skill-scan/high" "warning:skill-scan/medium" "note:skill-scan/low"; do
+      _lvl="${_tier%%:*}"; _rid="${_tier#*:}"
+      case "$_rid" in
+        */high)   [[ ${#highs[@]}   -gt 0 ]] || continue; set -- "${highs[@]}" ;;
+        */medium) [[ ${#mediums[@]} -gt 0 ]] || continue; set -- "${mediums[@]}" ;;
+        */low)    [[ ${#lows[@]}    -gt 0 ]] || continue; set -- "${lows[@]}" ;;
+      esac
+      for _f in "$@"; do
+        [[ -z "$_f" ]] && continue
+        # Findings start "L<n>: ..."; L0 / non-numeric map to line 1 (SARIF needs >= 1).
+        _ln="${_f#L}"; _ln="${_ln%%:*}"
+        [[ "$_ln" =~ ^[0-9]+$ ]] || _ln=1
+        [[ "$_ln" -lt 1 ]] && _ln=1
+        _obj=$(jq -cn --arg rule "$_rid" --arg level "$_lvl" --arg msg "$_f" --arg uri "$rel" --argjson line "$_ln" '{ruleId:$rule,level:$level,message:{text:$msg},locations:[{physicalLocation:{artifactLocation:{uri:$uri},region:{startLine:$line}}}]}')
+        if [[ -n "$SARIF_RESULTS" ]]; then SARIF_RESULTS="${SARIF_RESULTS},${_obj}"; else SARIF_RESULTS="${_obj}"; fi
+      done
+    done
   else
     case "$status" in
       FAIL) echo -e "${RED}[FAIL]${NC} $skill_name ($real)" ;;
@@ -629,26 +695,51 @@ scan_file() {
   fi
 }
 
+# In --sarif mode stdout carries only the SARIF document, so progress and the
+# summary go to stderr; every other mode keeps them on stdout as before.
+log() { if [[ "$SARIF_OUTPUT" == "true" ]]; then echo "$@" >&2; else echo "$@"; fi; }
+
 # Run scans
-echo "Aeon Skill Security Scanner"
-echo "==========================="
-echo "Scanning ${#FILES[@]} file(s)..."
-echo ""
+log "Aeon Skill Security Scanner"
+log "==========================="
+log "Scanning ${#FILES[@]} file(s)..."
+log ""
 
 for file in "${FILES[@]}"; do
   scan_file "$file"
 done
 
 # Summary
-echo ""
-echo "==========================="
+log ""
+log "==========================="
 TOTAL=$((TOTAL_PASS + TOTAL_WARN + TOTAL_FAIL))
-echo "Scanned: $TOTAL | Pass: $TOTAL_PASS | Warn: $TOTAL_WARN | Fail: $TOTAL_FAIL"
+log "Scanned: $TOTAL | Pass: $TOTAL_PASS | Warn: $TOTAL_WARN | Fail: $TOTAL_FAIL"
 
 if [[ "$JSON_OUTPUT" == "true" ]]; then
   echo ""
   echo "--- JSON ---"
   echo "[${JSON_RESULTS}]" | jq .
+fi
+
+if [[ "$SARIF_OUTPUT" == "true" ]]; then
+  jq -n --argjson results "[${SARIF_RESULTS}]" '{
+    "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [{
+      tool: {
+        driver: {
+          name: "skill-scan",
+          informationUri: "https://github.com/aeonfun/aeon/blob/main/scripts/skill-scan.sh",
+          rules: [
+            { id: "skill-scan/high",   name: "HighSeverityFinding",   shortDescription: { text: "Operational sink or prompt injection (HIGH)" }, defaultConfiguration: { level: "error" } },
+            { id: "skill-scan/medium", name: "MediumSeverityFinding", shortDescription: { text: "Suspicious pattern worth review (MEDIUM)" },   defaultConfiguration: { level: "warning" } },
+            { id: "skill-scan/low",    name: "LowSeverityFinding",    shortDescription: { text: "Low-signal pattern (LOW)" },                    defaultConfiguration: { level: "note" } }
+          ]
+        }
+      },
+      results: $results
+    }]
+  }'
 fi
 
 # Exit code reflects worst finding
