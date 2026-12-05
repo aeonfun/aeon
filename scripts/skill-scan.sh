@@ -299,6 +299,18 @@ HIGH_SINK_PATTERNS=(
   # does not match, and the redirect/tee prefix keeps `source ~/.bashrc` clean.
   # (The foundry `[profile.default]` TOML key has no redirect, so it never trips.)
   '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+)["'\'']?([^[:space:]"'\'';|&<>]*/)?(\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.zshenv|\.profile)([^[:alnum:]_.]|$)'
+  # 5. systemd service persistence. Dropping a unit into a systemd unit directory
+  # (`/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system`,
+  # `~/.config/systemd/user`) and enabling it makes the payload start on every
+  # boot or login. The first rule matches a `>`/`>>`/`tee`/`cp`/`mv` that writes a
+  # `.service`/`.timer`/`.socket` into a `systemd/(system|user)/` path, so reading
+  # a unit (`cat /etc/systemd/system/foo.service`) stays clean. The second rule
+  # fires on the persistence verb `systemctl [--user|--now|…] enable`: boot
+  # registration is what makes a unit survive. Inspection/lifecycle verbs
+  # (`systemctl status|start|restart|daemon-reload|is-enabled`) carry no bare
+  # `enable` token and do not match.
+  '(>>?[[:space:]]*|tee([[:space:]]+-[a-zA-Z]+)*[[:space:]]+|cp[[:space:]]+[^|]*|mv[[:space:]]+[^|]*)["'\'']?([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)/[^[:space:]"'\'';|&<>]*\.(service|timer|socket)'
+  '(^|[^[:alnum:]_/.-])systemctl[[:space:]]+(--?[a-zA-Z][a-zA-Z-]*[[:space:]]+)*enable([[:space:]]|$)'
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
