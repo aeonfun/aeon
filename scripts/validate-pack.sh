@@ -335,7 +335,9 @@ else
   if [[ "$claim_rc" -eq 0 && "$claim_lines" == "0" ]]; then
     ok "declared capabilities cover the observed behavior"
   elif [[ "$claim_lines" != "0" ]]; then
-    echo "  (declaring a capability you use is never wrong; run"
+    echo "  (declaring a capability you use is never wrong; a POST to a read-only API"
+    echo "   such as LLM inference or search still counts as writes_external_host, per"
+    echo "   docs/CAPABILITIES.md; run"
     echo "   'python3 scripts/verify-pack-claims.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
   fi
 fi

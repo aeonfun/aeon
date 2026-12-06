@@ -105,6 +105,9 @@ class Rule:
     capability: str
     label: str
     pattern: re.Pattern[str]
+    # Stricter pattern used in non-shell code files (.js/.py/...), where a bare
+    # word like `curl` is more often a variable than a command.
+    code_pattern: re.Pattern[str] | None = None
 
 
 def _rx(pattern: str) -> re.Pattern[str]:
@@ -137,8 +140,12 @@ RULES: tuple[Rule, ...] = (
     Rule("sends_notifications", "aeon notify helper",
          _rx(r"(?:^|[\s./])notify\b(?!\s*[=:])|\bsend[-_]?notification\b")),
     # ── onchain_writes ──
+    # signMessage / signTypedData are deliberately absent: they sign off-chain
+    # payloads (SIWE login, EIP-712 permits shown to a server) and broadcast
+    # nothing, while docs/CAPABILITIES.md defines onchain_writes as signing AND
+    # broadcasting transactions.
     Rule("onchain_writes", "viem/ethers write (sendTransaction / writeContract)",
-         _rx(r"\b(sendTransaction|writeContract|sendRawTransaction|signTransaction|signTypedData|signMessage)\b")),
+         _rx(r"\b(sendTransaction|writeContract|sendRawTransaction|signTransaction)\b")),
     Rule("onchain_writes", "wallet client / signer",
          _rx(r"createWalletClient|new\s+ethers\.Wallet|Wallet\.fromPrivateKey|account\s*=\s*privateKeyToAccount")),
     Rule("onchain_writes", "foundry cast send",
@@ -155,8 +162,12 @@ RULES: tuple[Rule, ...] = (
     Rule("writes_external_host", "httpx/axios write method",
          _rx(r"\b(?:httpx|axios)\.(?:post|put|patch|delete)\s*\(")),
     # ── external_api (read) ──
+    # In code files curl/wget must look like a command: followed by a flag, a
+    # quote, a $var or a URL (`'curl -s ...'`, `["curl", url]`), not a variable
+    # named `curl` (`const curl = ...`).
     Rule("external_api", "curl / wget",
-         _rx(r"\b(?:curl|wget)\b")),
+         _rx(r"\b(?:curl|wget)\b"),
+         _rx(r"\b(?:curl|wget)\b(?:\s+(?:-|[\"'`$]|https?://)|[\"'`]\s*[,\]])")),
     Rule("external_api", "requests/httpx get",
          _rx(r"\b(?:requests|httpx)\.(?:get|head|request)\s*\(|httpx\.(?:Client|AsyncClient)\b")),
     Rule("external_api", "fetch() call",
@@ -179,26 +190,48 @@ _WRITE_CAP = "writes_external_host"
 # read, not a state change). They look at the whole logical command (a curl can
 # span several backslash-continued lines) so a body on the next line still
 # counts.
-_LOCALHOST_URL = _rx(r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0)")
-_EXTERNAL_URL = _rx(r"https?://(?!localhost|127\.0\.0\.1|0\.0\.0\.0)[a-z0-9.-]+\.[a-z]{2,}")
-# A JSON-RPC body. Every standard method is a read EXCEPT the two that submit a
-# signed transaction, so "has a jsonrpc body and is not eth_send*" is a more
-# robust read test than enumerating read methods (covers eth_call, eth_getLogs,
-# alchemy_*, trace_*, etc. without listing each).
+# The host is matched after an optional `user:pass@` and must END there (at a
+# port, path, quote, whitespace or end of text), so neither
+# `http://127.0.0.1@evil.com/` (userinfo, real host evil.com) nor
+# `http://localhost.evil.com/` passes as local.
+_LOCAL_HOST = r"(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?=[:/\s\"'`?#]|$)"
+_USERINFO = r"(?:[^\s/@\"'`]*@)?"
+_LOCALHOST_URL = _rx(rf"https?://{_USERINFO}{_LOCAL_HOST}")
+_EXTERNAL_URL = _rx(rf"https?://{_USERINFO}(?!{_LOCAL_HOST})[a-z0-9.-]+\.[a-z]{{2,}}")
+# A JSON-RPC body counts as a read only when EVERY method it names is on a
+# read allowlist. A denylist of eth_send* missed eth_sendUserOperation (4337),
+# eth_sendBundle (Flashbots), wallet_sendCalls and MCP `tools/call`; an
+# allowlist fails closed on any method it does not know.
 _JSONRPC_BODY = _rx(r"[\"']jsonrpc[\"']\s*:\s*[\"']2\.0[\"']")
-_JSONRPC_WRITE = _rx(r"[\"']method[\"']\s*:\s*[\"']eth_send(?:Raw)?Transaction\b")
+_JSONRPC_METHOD = _rx(r"[\"']method[\"']\s*:\s*[\"']([^\"']*)[\"']")
+_JSONRPC_READ = _rx(
+    r"eth_call|eth_get\w+|eth_blockNumber|eth_chainId|eth_estimateGas|eth_gasPrice"
+    r"|eth_maxPriorityFeePerGas|eth_feeHistory|eth_syncing|eth_accounts"
+    r"|\w+_getLogs|alchemy_get\w+|trace_\w+|debug_trace\w+"
+    r"|net_version|net_listening|net_peerCount|web3_clientVersion"
+    r"|getAccountInfo|getBalance|getBlock\w*|getSlot|getSignaturesForAddress"
+    r"|getTransaction|getTokenAccount\w*|getProgramAccounts|getLatestBlockhash"
+    r"|getMultipleAccounts|getTokenSupply|getTokenLargestAccounts|tools/list")
+
+
+def _jsonrpc_is_read(command: str) -> bool:
+    if not _JSONRPC_BODY.search(command):
+        return False
+    methods = _JSONRPC_METHOD.findall(command)
+    return bool(methods) and all(_JSONRPC_READ.fullmatch(m) for m in methods)
 
 
 def _write_is_benign(command: str) -> bool:
     """True when a write-method match is a local write or a read-only RPC call.
 
     - A JSON-RPC call sent with `curl -X POST` returns data without changing
-      state unless it submits a transaction (eth_sendTransaction /
-      eth_sendRawTransaction) — so a non-tx RPC body is not a write.
+      state when every method in it is a known read (eth_call, eth_get*,
+      *_getLogs, trace_*, ...). Any other method — eth_send*, wallet_send*,
+      MCP tools/call — still counts as a write.
     - A write whose only URL is localhost/127.0.0.1 mirrors the read rules'
       localhost exclusion (e.g. driving a local devtools endpoint).
     """
-    if _JSONRPC_BODY.search(command) and not _JSONRPC_WRITE.search(command):
+    if _jsonrpc_is_read(command):
         return True
     if _LOCALHOST_URL.search(command) and not _EXTERNAL_URL.search(command):
         return True
@@ -213,44 +246,98 @@ def _logical_command(lines: list[str], index: int, max_join: int = 10) -> str:
     number of `'`), e.g. a `curl ... -d '{` whose JSON body spans lines. Joining
     these lets the carve-outs see the request body even when `-X POST` and the
     `-d` payload sit on different physical lines.
+
+    Quotes are counted shell-style (an apostrophe inside a `# don't` comment
+    or a double-quoted string does not open anything), and joining stops at a
+    blank line or a fence marker, so a stray apostrophe cannot pull an
+    unrelated later body or URL into the command.
     """
     parts = [lines[index]]
     j = index
     while j < len(lines) - 1 and len(parts) < max_join:
-        joined = "\n".join(parts)
         cont = parts[-1].rstrip().endswith("\\")
-        open_quote = joined.count("'") % 2 == 1
-        if not (cont or open_quote):
+        if not (cont or _single_quote_open("\n".join(parts))):
+            break
+        nxt = lines[j + 1]
+        if not nxt.strip() or nxt.lstrip().startswith(("```", "~~~")):
             break
         j += 1
-        parts.append(lines[j])
+        parts.append(nxt)
     return "\n".join(parts)
 
 
-def _scan_lines(text: str, is_markdown: bool) -> list[tuple[int, str, str, str]]:
+def _single_quote_open(text: str) -> bool:
+    """True when `text` ends inside an unclosed shell single-quoted string."""
+    in_single = in_double = in_comment = False
+    prev = "\n"
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_comment:
+            if ch == "\n":
+                in_comment = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        elif ch == "\\":
+            i += 1  # escaped char (outside single quotes)
+        elif in_double:
+            if ch == '"':
+                in_double = False
+        elif ch == "'":
+            in_single = True
+        elif ch == '"':
+            in_double = True
+        elif ch == "#" and prev.isspace():
+            in_comment = True
+        prev = ch
+        i += 1
+    return in_single
+
+
+# Fences tagged as prose (a template, an example message, a table) document
+# output rather than run anything, so they are skipped like plain prose.
+_PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
+# Any indent: skill docs put fences inside numbered / bulleted list items.
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
+
+
+def _scan_lines(text: str, is_markdown: bool,
+                code_file: bool = False) -> list[tuple[int, str, str, str]]:
     """Scan text, honoring rules and carve-outs.
 
     Returns (line_no, snippet, capability, label). For Markdown only fenced
     code blocks are scanned — prose that merely mentions "notify" or
     "PRIVATE_KEY" is documentation, not behavior, and was the bulk of the
-    false positives on first-party skills.
+    false positives on first-party skills. Fences tagged markdown/md/text/txt
+    are prose too. `code_file` selects each rule's stricter `code_pattern`
+    for non-shell source files.
     """
     lines = text.splitlines()
     out: list[tuple[int, str, str, str]] = []
-    in_fence = False
+    # Open fences as a stack of "is prose" flags. Skill docs nest a tagged
+    # fence inside a ```markdown template (a ```diff example in a PR body), so
+    # a tagged marker always opens a new level and a bare marker closes the
+    # innermost one; anything under a prose-tagged level is skipped.
+    fences: list[bool] = []
     for i, raw in enumerate(lines):
         if is_markdown:
-            stripped_fence = raw.lstrip()
-            if stripped_fence.startswith("```") or stripped_fence.startswith("~~~"):
-                in_fence = not in_fence
+            m = _FENCE.match(raw)
+            if m:
+                tag = m.group(2).lower()
+                if fences and not tag:
+                    fences.pop()
+                else:
+                    fences.append(tag in _PROSE_FENCE_TAGS)
                 continue
-            if not in_fence:
+            if not fences or any(fences):
                 continue
         if not raw.strip():
             continue
         command: str | None = None
         for rule in RULES:
-            if not rule.pattern.search(raw):
+            pattern = rule.code_pattern if code_file and rule.code_pattern else rule.pattern
+            if not pattern.search(raw):
                 continue
             if rule.capability == _WRITE_CAP:
                 if command is None:
@@ -266,6 +353,11 @@ TEXT_SUFFIXES = {
     ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg",
     ".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx",
     ".rb", ".pl", ".php", ".go", ".rs", ".sol", ".env", ".example", "",
+}
+# Non-shell source files, scanned with each rule's stricter code_pattern.
+CODE_SUFFIXES = {
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".rb", ".pl", ".php", ".go",
+    ".rs", ".sol",
 }
 MAX_FILE_BYTES = 1024 * 1024  # 1 MiB, matching the installer's per-file cap.
 
@@ -387,7 +479,7 @@ def load_pack(target: str | Path, subpath: str | None = None) -> Pack:
         if manifest_path.is_file():
             return _load_from_manifest(root, base, manifest_path)
         if (base / "SKILL.md").is_file():
-            skill = _load_skill(base.name, base, set())
+            skill = _load_skill(base.name, base, _root_manifest_caps(root, base))
             return Pack(name=base.name, root=root, skills=[skill], has_manifest=False)
         return _load_fallback(root, base)
 
@@ -404,6 +496,34 @@ def load_pack(target: str | Path, subpath: str | None = None) -> Pack:
             return _load_fallback(root, base)
 
     return _load_fallback(root, root)
+
+
+def _root_manifest_caps(root: Path, skill_dir: Path) -> set[str]:
+    """Capabilities a pack-root manifest declares for `skill_dir`, if any.
+
+    Lets `--path skills/foo` honor the root skills-pack.json entry for that
+    skill instead of seeing only its SKILL.md frontmatter.
+    """
+    target = skill_dir.resolve()
+    for base in (root, root / "aeon"):
+        manifest_path = base / "skills-pack.json"
+        if not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return set()
+        entries = manifest.get("skills") if isinstance(manifest, dict) else None
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict) or not entry.get("slug"):
+                continue
+            rel = entry.get("path") or f"skills/{entry['slug']}"
+            if rel.endswith("/SKILL.md"):
+                rel = rel[: -len("/SKILL.md")]
+            if (base / rel).resolve() == target:
+                return {c for c in (entry.get("capabilities") or []) if isinstance(c, str)}
+        return set()
+    return set()
 
 
 def _load_from_manifest(root: Path, base: Path, manifest_path: Path) -> Pack:
@@ -485,13 +605,15 @@ class PackResult:
         return self.mismatch_count == 0
 
 
-def observe_text(text: str, *, is_markdown: bool = False) -> set[str]:
+def observe_text(text: str, *, is_markdown: bool = False,
+                 code_file: bool = False) -> set[str]:
     """Capabilities observable in a blob of text (used by the unit tests).
 
     `is_markdown=True` restricts scanning to fenced code blocks, matching how
-    `.md` files are scanned on disk.
+    `.md` files are scanned on disk; `code_file=True` scans like a non-shell
+    source file (.js/.py/...).
     """
-    return {cap for _, _, cap, _ in _scan_lines(text, is_markdown)}
+    return {cap for _, _, cap, _ in _scan_lines(text, is_markdown, code_file)}
 
 
 def _scan_skill(skill: Skill) -> list[Evidence]:
@@ -501,8 +623,10 @@ def _scan_skill(skill: Skill) -> list[Evidence]:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        is_markdown = path.suffix.lower() == ".md"
-        for line_no, snippet, cap, label in _scan_lines(text, is_markdown):
+        suffix = path.suffix.lower()
+        is_markdown = suffix == ".md"
+        code_file = suffix in CODE_SUFFIXES
+        for line_no, snippet, cap, label in _scan_lines(text, is_markdown, code_file):
             found.append(Evidence(cap, label, path, line_no, snippet))
     return found
 
