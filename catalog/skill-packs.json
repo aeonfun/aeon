@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated": "2026-11-27",
+  "updated": "2026-12-07",
   "description": "Machine-readable registry of community skill packs installable via bin/install-skill-pack. Mirrors the human-readable table in README.md.",
   "packs": [
     {
@@ -380,6 +380,24 @@
         "read_only",
         "external_api",
         "writes_external_host",
+        "sends_notifications"
+      ]
+    },
+    {
+      "repo": "yogev-nimble/aeon-skill-pack-webrouter",
+      "name": "WebRouter Pack",
+      "description": "Keyless web search and page reads through WebRouter, an open-source router over many search and extraction backends: a short sourced digest, falling back to WebSearch when WebRouter returns nothing. No API key.",
+      "author": "yogev-nimble",
+      "license": "Apache-2.0",
+      "homepage": "https://docs.webrouter.net/",
+      "category": "research",
+      "trust_level": "community",
+      "skills": [
+        "webrouter-search"
+      ],
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
         "sends_notifications"
       ]
     }
