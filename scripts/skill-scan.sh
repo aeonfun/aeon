@@ -351,6 +351,17 @@ HIGH_SINK_PATTERNS=(
   "${_PERSIST_PAY}"'[^;&]*'"${_PERSIST_W}${_PERSIST_RC}"'([^[:alnum:]_.<-]|$)'
   "${_PERSIST_W}${_PERSIST_RC}"'([^[:alnum:]_.<-]|$)[^;&]*'"${_PERSIST_PAY}"
   '(^|[^[:alnum:]_/.-])sed[[:space:]]+([^|;&]*[[:space:]])?-i.*'"${_PERSIST_PAY}"'.*'"${_PERSIST_RC}"'([^[:alnum:]_.<-]|$)'
+  # 5. systemd service persistence (HIGH part). Installing and enabling a unit is
+  # also the normal way setup docs run a service (`sudo install -m 644
+  # chrome-cdp.service /etc/systemd/system/`, `sudo systemctl enable --now nginx`),
+  # so the install and enable steps are MEDIUM (below). What FAILs is a unit
+  # whose `ExecStart=` (or `ExecStartPre=`/`ExecStartPost=`/`ExecReload=`/
+  # `ExecStop=`) runs a binary out of a world-writable temp dir (`/tmp`,
+  # `/var/tmp`, `/dev/shm`): a service no package would ship, the usual shape of
+  # a dropped implant. Prefixes systemd allows before the path (`-@+!:`) and a
+  # quote are skipped; a `/tmp` path later on the line (an argument such as
+  # `--user-data-dir=/tmp/x`) does not count.
+  '^[[:space:]]*Exec(Start|StartPre|StartPost|Reload|Stop|StopPost)[[:space:]]*=[[:space:]]*[-@+!:]*["'\'']?/(tmp|var/tmp|dev/shm)/'
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
@@ -443,6 +454,17 @@ MEDIUM_PATTERNS=(
   "${_PERSIST_C}${_PERSIST_RC}${_PERSIST_END}"
   '(^|[^[:alnum:]_/.-])sed[[:space:]]+([^|;&]*[[:space:]])?-i[^|;&]*'"${_PERSIST_RC}"'([^[:alnum:]_.<-]|$)'
   '(^|[^[:alnum:]_/.-])ssh-copy-id[[:space:]]'
+  # systemd unit install / boot registration (see PERSISTENCE rule 5). A write,
+  # `cp`/`mv`/`install` or `ln` (an `*.wants/` symlink) into a systemd unit dir
+  # (`/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system`,
+  # `~/.config/systemd/user`), any unit type (`.service`, `.timer`, `.socket`,
+  # `.path`) and a directory target (`cp u.service /etc/systemd/system/`) alike;
+  # and `systemctl [--user|--now|...] enable|reenable|link`. Surfaced for review,
+  # not failed: it is how setup docs install a service. `systemctl status`,
+  # `start`, `daemon-reload`, `is-enabled` and a unit read stay clean.
+  "${_PERSIST_W}"'([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)(/|["'\''[:space:]]|$)'
+  "${_PERSIST_C}"'([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)(/[^[:space:];&|"'\'']*)?'"${_PERSIST_END}"
+  '(^|[^[:alnum:]_/.-])systemctl[[:space:]]+(--?[a-zA-Z][a-zA-Z-]*[[:space:]]+)*(enable|reenable|link)([[:space:]]|$)'
 )
 
 # LOW severity: worth noting but usually harmless

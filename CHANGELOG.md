@@ -11,6 +11,15 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **`skill-scan` catches systemd service persistence.** A new HIGH rule flags a systemd unit
+  whose `ExecStart=` (or `ExecStartPre`/`ExecStartPost`/`ExecReload`/`ExecStop`) runs a binary
+  straight out of `/tmp`, `/var/tmp` or `/dev/shm`, the shape of a dropped implant. Installing
+  a unit (a redirect, `tee`, `cp`/`mv`/`install` or an `*.wants/` `ln` into
+  `/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system` or
+  `~/.config/systemd/user`, directory targets and `.path` units included) and
+  `systemctl enable`/`reenable`/`link` are MEDIUM, since that is how setup docs run a service.
+  `systemctl status`/`start`/`restart`/`daemon-reload`/`is-enabled` and a unit read stay clean.
+  First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL). (#1428)
 - **`skill-scan` catches persistence and backdoor installs.** New HIGH rules flag a skill
   planting a foothold that outlives the task: a redirect, `tee` or `cp`/`mv`/`install` onto an
   `authorized_keys` (SSH key backdoor), a `crontab -` / `crontab -u <user> -` stdin install or a
