@@ -11,24 +11,28 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
-- **`skill-scan` catches systemd service persistence.** Two new HIGH rules flag a skill that
-  installs a boot/login foothold through systemd: a redirect, `tee`, `cp` or `mv` that writes a
-  `.service`/`.timer`/`.socket` into a systemd unit directory (`/etc/systemd/system`,
-  `/lib/systemd/system`, `/usr/lib/systemd/system`, `~/.config/systemd/user`), and a
-  `systemctl … enable` that registers a unit to start on every boot. Lifecycle and inspection
-  verbs (`systemctl status`/`start`/`restart`/`daemon-reload`/`is-enabled`) and a unit read
-  (`cat /etc/systemd/system/foo.service`) carry no write or bare `enable` token and stay clean.
-  Follow-up to the persistence rules in #1427. First-party skills are unchanged (93 files
-  scanned by `--all`, 0 FAIL).
-- **`skill-scan` catches persistence and backdoor installs.** Four new HIGH rules flag a skill
-  planting a foothold that outlives the task: a redirect or `tee` into an `authorized_keys`
-  (SSH key backdoor), a `crontab -` / `crontab -u <user> -` stdin install, a write/`cp`/`mv` into
-  a system auto-run location (`/etc/cron.d`, `/etc/cron.{daily,hourly,weekly,monthly}`,
-  `/var/spool/cron`, `/etc/profile.d`), and a redirect or `tee` into a shell startup file
-  (`.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.zshenv`, `.profile`). Each fires on the
-  write/install operation, so inspecting the same targets (`crontab -l`, `source ~/.bashrc`) and
-  a foundry `[profile.default]` block appended to `foundry.toml` stay clean. First-party skills
-  are unchanged (93 files scanned by `--all`, 0 FAIL). (#1427)
+- **`skill-scan` catches systemd service persistence.** A new HIGH rule flags a systemd unit
+  whose `ExecStart=` (or `ExecStartPre`/`ExecStartPost`/`ExecReload`/`ExecStop`) runs a binary
+  straight out of `/tmp`, `/var/tmp` or `/dev/shm`, the shape of a dropped implant. Installing
+  a unit (a redirect, `tee`, `cp`/`mv`/`install` or an `*.wants/` `ln` into
+  `/etc/systemd/system`, `/lib/systemd/system`, `/usr/lib/systemd/system` or
+  `~/.config/systemd/user`, directory targets and `.path` units included) and
+  `systemctl enable`/`reenable`/`link` are MEDIUM, since that is how setup docs run a service.
+  `systemctl status`/`start`/`restart`/`daemon-reload`/`is-enabled` and a unit read stay clean.
+  First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL). (#1428)
+- **`skill-scan` catches persistence and backdoor installs.** New HIGH rules flag a skill
+  planting a foothold that outlives the task: a redirect, `tee` or `cp`/`mv`/`install` onto an
+  `authorized_keys` (SSH key backdoor), a `crontab -` / `crontab -u <user> -` stdin install or a
+  `crontab <file>` install, and a write/`cp`/`mv`/`install`/`ln` into a system auto-run location
+  (`/etc/cron.d`, `/etc/cron.{daily,hourly,weekly,monthly}`, `/var/spool/cron`, `/etc/crontab`,
+  `/etc/rc.local`, `/etc/profile.d`). A write into a shell startup file (`.bashrc`,
+  `.bash_profile`, `.bash_login`, `.zshrc`, `.zprofile`, `.zshenv`, `.zlogin`, `.profile`,
+  `/etc/profile`, `/etc/bash.bashrc`) is HIGH only when the same command carries a payload
+  (`curl`, `wget`, `nc`, `socat`, `base64`, `/dev/tcp`); the everyday
+  `echo 'export PATH=...' >> ~/.bashrc` install step is a MEDIUM. Reads (`crontab -l`,
+  `source ~/.bashrc`), markdown blockquotes, HTML links to rc files and a foundry
+  `[profile.default]` block stay clean. First-party skills are unchanged (93 files scanned by
+  `--all`, 0 FAIL). (#1427)
 - **`skill-scan` catches base64-decoded code piped into a shell.** A new HIGH rule flags a
   `base64`/`base32` decode whose output is piped into a bare interpreter that then runs it
   (`curl … | base64 -d | sh`, `… | base64 --decode | python3`, `| bash -i`, `| sudo -E bash`,
