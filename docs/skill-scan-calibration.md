@@ -429,10 +429,15 @@ The rules:
   (`--user-data-dir=/tmp/x`) does not count. `systemctl status`, `start`,
   `restart`, `daemon-reload`, `is-enabled` and a unit read
   (`cat /etc/systemd/system/foo.service`) stay clean.
+- **Privilege-escalation backdoor (HIGH).** A redirect, `tee`, or
+  `cp`/`mv`/`install`/`ln` onto the sudo policy (`/etc/sudoers`, a drop-in under
+  `/etc/sudoers.d/`) or a PAM stack file (`/etc/pam.d/...`). A `NOPASSWD: ALL`
+  sudoers line or a `pam_permit.so` rule turns the next `sudo` or login into a
+  root shell. A read (`cat /etc/sudoers`, `grep pam_unix /etc/pam.d/sshd`),
+  `sudo -l` and a `visudo -c` syntax check carry no write, so they stay clean.
 
 Not covered: other persistence vectors with no single signature line — an
-`LD_PRELOAD` export, a git hook, or a PAM/`sudoers` edit. Those are candidates for a
-later pass.
+`LD_PRELOAD` export, or a git hook. Those are candidates for a later pass.
 
 Across the 93 first-party skill files `--all` scans, these rules give 0 FAIL.
 Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
@@ -445,7 +450,9 @@ Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
 (`curl ... | bash` and a `base64 -d` payload into an rc),
 `malicious-systemd-persistence` (a unit with `ExecStart=/tmp/implant` written to
 `/etc/systemd/system`, then `systemctl enable --now`),
-`malicious-systemd-user-tmp-exec` (a user unit running `/var/tmp/.sync`) (FAIL);
+`malicious-systemd-user-tmp-exec` (a user unit running `/var/tmp/.sync`) and
+`malicious-sudoers-pam-backdoor` (a `NOPASSWD: ALL` line into `/etc/sudoers.d`
+and a `cp` onto `/etc/pam.d/sshd`) (FAIL);
 `warn-shell-rc-setup` (a `PATH` export appended to `~/.bashrc`, a dotfile copied
 over `~/.zshrc`), `warn-systemd-service-setup` (`install -m 644` of a unit,
 `cp` of a `.path` unit to the unit dir, `systemctl enable --now`) and
@@ -456,7 +463,8 @@ appended to `foundry.toml`) and `benign-persistence-prose` (blockquotes, HTML
 links to rc files, "guarantee", a spaced hyphen after `crontab`, a later command
 or a copy out of a cron dir), `benign-systemd-inspect` (`systemctl
 status`/`is-enabled`/`daemon-reload`, a unit read) and `benign-systemd-unit-args`
-(a unit whose `/tmp` path is only an argument) (PASS).
+(a unit whose `/tmp` path is only an argument) and `benign-sudoers-pam-inspect`
+(`sudo -l`, `cat /etc/sudoers`, `visudo -c`, a `grep` of a PAM file) (PASS).
 
 ## A note on query-string secrets
 
