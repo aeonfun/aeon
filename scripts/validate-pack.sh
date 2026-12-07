@@ -318,9 +318,17 @@ elif [[ ! -f "$CLAIM_CHECK" ]]; then
   echo "  (skipped — verify-pack-claims.py not found)"
 else
   claim_lines=0
+  # A pack may carry a reviewed baseline of accepted findings; when present the
+  # advisory then warns only on *new* undeclared capabilities (a ratchet).
+  claim_baseline="$PACK_DIR/.capability-baseline.json"
+  claim_baseline_args=()
+  if [[ -f "$claim_baseline" ]]; then
+    claim_baseline_args=(--baseline "$claim_baseline")
+    echo "  (honoring reviewed baseline .capability-baseline.json; only new findings warn)"
+  fi
   # `set -e` is on; capture rc without aborting if the checker exits non-zero.
   claim_rc=0
-  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || claim_rc=$?
+  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} "${claim_baseline_args[@]}" --porcelain) || claim_rc=$?
   if [[ "$claim_rc" -ne 0 ]]; then
     # rc 2 = the checker could not load the pack (missing path, bad manifest).
     # Don't let that print a green OK — say we skipped so it's visible.
