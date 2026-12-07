@@ -18,6 +18,13 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   (`cat /etc/sudoers`), `sudo -l` and a `visudo -c` syntax check carry no write and stay clean.
   Follow-up to the persistence rules in #1427 and #1428. First-party skills are unchanged
   (93 files scanned by `--all`, 0 FAIL).
+- **`skill-scan` catches dynamic-linker preload backdoors.** A new HIGH rule flags a
+  redirect, `tee`, or `cp`/`mv`/`install`/`ln` onto `/etc/ld.so.preload` (shared objects
+  the loader injects into every dynamically linked process, a system-wide rootkit hook),
+  and a second flags an `LD_PRELOAD=<lib>.so` assignment (the per-process form of the same
+  library injection). A read (`cat /etc/ld.so.preload`), `ldconfig -p` and `$LD_LIBRARY_PATH`
+  name no payload `.so` and stay clean. Follow-up to the persistence rules in #1427 and
+  #1428. First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL).
 - **`validate-pack` checks declared capabilities against the code.** A new advisory step compares each
   skill's declared `capabilities[]` to what its files are observed to do (outbound calls, HTTP writes,
   on-chain signing, agent messaging, notifications) and warns when a skill uses a capability it did not

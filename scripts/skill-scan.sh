@@ -372,6 +372,16 @@ HIGH_SINK_PATTERNS=(
   # is not read as the bare `/etc/sudoers` file.
   "${_PERSIST_W}"'/etc/(sudoers\.d|sudoers|pam\.d)([^[:alnum:]_.<-]|$)'
   "${_PERSIST_C}"'/etc/(sudoers\.d|sudoers|pam\.d)(/[^[:space:];&|"'\'']*)?'"${_PERSIST_END}"
+  # 7. Dynamic-linker preload backdoor. `/etc/ld.so.preload` lists shared
+  # objects the loader injects into *every* dynamically linked process on the
+  # host, so a write here is a system-wide, boot-surviving rootkit hook.
+  # $_PERSIST_W / $_PERSIST_C keep a read (`cat /etc/ld.so.preload`) from
+  # matching. The second rule flags an `LD_PRELOAD=<lib>.so` assignment, the
+  # per-process form of the same trick (a payload `.so` forced into a target
+  # binary); `$LD_LIBRARY_PATH` and `ldconfig -p` name no `.so` and stay clean.
+  "${_PERSIST_W}"'/etc/ld\.so\.preload([^[:alnum:]_.<-]|$)'
+  "${_PERSIST_C}"'/etc/ld\.so\.preload'"${_PERSIST_END}"
+  '(^|[^[:alnum:]_])LD_PRELOAD=["'\'']?([^[:space:]"'\'';|&<>]*/)?[^[:space:]"'\'';|&<>]*\.so'
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
