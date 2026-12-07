@@ -75,6 +75,8 @@ See [community-skill-packs.md](community-skill-packs.md) for the full schema ref
 
 No runtime gating — the install proceeds for any allow-listed combination. Capabilities are documentation, not a sandbox.
 
+`scripts/validate-pack.sh` also runs an advisory check, `scripts/verify-pack-claims.py`, that compares each skill's declared `capabilities` with what its files are observed to do (outbound calls, HTTP writes, on-chain signing, agent messaging, notifications). It warns, with the file and line, when a skill uses a capability it did not declare. Declaring a capability you do not use is never flagged, and the check never fails a run: it is a review hint, not a gate.
+
 ---
 
 ## Runtime enforcement: the `mode:` write tier
