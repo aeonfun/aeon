@@ -362,6 +362,16 @@ HIGH_SINK_PATTERNS=(
   # quote are skipped; a `/tmp` path later on the line (an argument such as
   # `--user-data-dir=/tmp/x`) does not count.
   '^[[:space:]]*Exec(Start|StartPre|StartPost|Reload|Stop|StopPost)[[:space:]]*=[[:space:]]*[-@+!:]*["'\'']?/(tmp|var/tmp|dev/shm)/'
+  # 6. Privilege-escalation backdoor (sudoers / PAM). A write into the sudo
+  # policy (`/etc/sudoers`, a drop-in under `/etc/sudoers.d/`) or a PAM stack
+  # file (`/etc/pam.d/...`) hands out root: a `NOPASSWD: ALL` sudoers line or a
+  # `pam_permit.so` PAM rule turns the next `sudo` or login into a free root
+  # shell. $_PERSIST_W / $_PERSIST_C keep a read (`cat /etc/sudoers`,
+  # `grep pam_unix /etc/pam.d/sshd`) and a `visudo -c` syntax check from
+  # matching; the `sudoers.d` drop-in branch is ordered first so a path under it
+  # is not read as the bare `/etc/sudoers` file.
+  "${_PERSIST_W}"'/etc/(sudoers\.d|sudoers|pam\.d)([^[:alnum:]_.<-]|$)'
+  "${_PERSIST_C}"'/etc/(sudoers\.d|sudoers|pam\.d)(/[^[:space:];&|"'\'']*)?'"${_PERSIST_END}"
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
