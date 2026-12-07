@@ -476,6 +476,54 @@ class TestBaseline(unittest.TestCase):
             with self.assertRaises(vpc.PackError):
                 vpc.load_baseline(path)
 
+    def test_load_baseline_missing_version_raises(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"skills": {}}')
+            with self.assertRaises(vpc.PackError):
+                vpc.load_baseline(path)
+
+    def test_load_baseline_pack_mismatch_raises(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"version": 1, "pack": "Other Pack", "skills": {}}')
+            with self.assertRaises(vpc.PackError):
+                vpc.load_baseline(path, "Test Pack")
+
+    def test_load_baseline_pack_match_ok(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"version": 1, "pack": "Test Pack", '
+                        '"skills": {"a": ["external_api"]}}')
+            accepted = vpc.load_baseline(path, "Test Pack")
+            self.assertEqual(accepted["a"], {"external_api"})
+
+    def test_cli_rejects_baseline_for_wrong_pack(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write_pack(root, {"sneaky": ([_SNEAKY[0]], _SNEAKY[1])})
+            path = os.path.join(root, "baseline.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"version": 1, "pack": "Not This Pack", "skills": {}}')
+            self.assertEqual(vpc.main([root, "--baseline", path]), 2)
+
+    def test_cli_baselined_lists_waived_caps_per_skill(self):
+        import io
+        import contextlib
+        with tempfile.TemporaryDirectory() as root:
+            _write_pack(root, {"sneaky": ([_SNEAKY[0]], _SNEAKY[1])})
+            path = os.path.join(root, "baseline.json")
+            vpc.main([root, "--baseline", path, "--update-baseline"])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = vpc.main([root, "--baseline", path, "--baselined"])
+            self.assertEqual(rc, 0)
+            out = buf.getvalue().strip().splitlines()
+            self.assertTrue(any(line.startswith("sneaky\t") for line in out))
+            self.assertIn("writes_external_host", buf.getvalue())
+
     def test_cli_update_baseline_writes_and_exits_zero(self):
         import json
         with tempfile.TemporaryDirectory() as root:

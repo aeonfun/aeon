@@ -29,12 +29,14 @@ functions are unit-tested in scripts/tests/test_verify_pack_claims.py.
 Usage:
   python3 scripts/verify-pack-claims.py <pack-dir> [--path sub]
                                         [--json] [--evidence] [--strict]
-                                        [--porcelain]
+                                        [--porcelain] [--baselined]
                                         [--baseline FILE] [--update-baseline]
 
 A baseline (plain JSON) pins the undeclared findings a reviewer has already
 accepted, so --strict fails only on *new* ones — a ratchet rather than an
-all-or-nothing gate. --update-baseline writes today's findings and exits 0.
+all-or-nothing gate. It carries a required `version` and the `pack` name it
+was written for, so a baseline from one pack can't silently waive another's.
+--update-baseline writes today's findings and exits 0.
 
 Exit: 0 normally (advisory); 1 with --strict when any skill mismatches;
       2 on a load error (missing path / unparseable manifest / bad baseline).
@@ -687,8 +689,14 @@ def verify_pack(pack: Pack) -> PackResult:
 BASELINE_VERSION = 1
 
 
-def load_baseline(path: str | Path) -> dict[str, set[str]]:
-    """Read a baseline file into a {slug: {capability, ...}} mapping."""
+def load_baseline(path: str | Path, pack_name: str | None = None) -> dict[str, set[str]]:
+    """Read a baseline file into a {slug: {capability, ...}} mapping.
+
+    `version` is required and must equal BASELINE_VERSION. When `pack_name` is
+    given, the baseline's `pack` field must match it — a baseline is scoped to
+    the pack it accepts findings for, so applying one pack's waivers to another
+    is a mistake worth refusing rather than silently honoring.
+    """
     p = Path(path)
     try:
         raw = p.read_text(encoding="utf-8")
@@ -701,9 +709,17 @@ def load_baseline(path: str | Path) -> dict[str, set[str]]:
     if not isinstance(data, dict):
         raise PackError(f"baseline {p} must be a JSON object")
     version = data.get("version")
-    if version is not None and version != BASELINE_VERSION:
+    if version is None:
+        raise PackError(f"baseline {p} is missing a 'version' field "
+                        f"(expected {BASELINE_VERSION})")
+    if version != BASELINE_VERSION:
         raise PackError(f"baseline {p} has unsupported version {version!r} "
                         f"(expected {BASELINE_VERSION})")
+    if pack_name is not None:
+        baseline_pack = data.get("pack")
+        if baseline_pack is not None and baseline_pack != pack_name:
+            raise PackError(f"baseline {p} is for pack {baseline_pack!r}, "
+                            f"not {pack_name!r}")
     skills = data.get("skills", {})
     if not isinstance(skills, dict):
         raise PackError(f"baseline {p}: 'skills' must be an object")
@@ -848,6 +864,18 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
         print(f"{s.slug}\t{','.join(sorted(s.undeclared))}\t{' '.join(locs)}")
 
 
+def _print_baselined(result: PackResult) -> None:
+    """One TAB-separated line per skill a baseline is waiving: slug \t caps.
+
+    Lets validate-pack.sh list, per skill, which capabilities a reviewed
+    baseline accepts, instead of a single opaque "honoring baseline" line.
+    Only meaningful after a baseline has been applied.
+    """
+    for s in result.skills:
+        if s.baselined:
+            print(f"{s.slug}\t{','.join(sorted(s.baselined))}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="verify-pack-claims",
@@ -860,6 +888,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--porcelain", action="store_true",
                         help="one TAB-separated line per mismatch (for validate-pack.sh)")
+    parser.add_argument("--baselined", action="store_true",
+                        help="list, per skill, the capabilities a --baseline "
+                             "waives (TAB-separated: slug\\tcaps); for validate-pack.sh")
     parser.add_argument("--evidence", action="store_true",
                         help="show the matched source line for every finding")
     parser.add_argument("--strict", action="store_true",
@@ -892,7 +923,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.baseline:
         try:
-            apply_baseline(result, load_baseline(args.baseline))
+            apply_baseline(result, load_baseline(args.baseline, result.name))
         except PackError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
@@ -904,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
             "mismatch_count": result.mismatch_count,
             "skills": [_result_to_dict(s, pack.root) for s in result.skills],
         }, indent=2))
+    elif args.baselined:
+        _print_baselined(result)
     elif args.porcelain:
         _print_porcelain(result, pack.root)
     else:
