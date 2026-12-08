@@ -318,9 +318,31 @@ elif [[ ! -f "$CLAIM_CHECK" ]]; then
   echo "  (skipped — verify-pack-claims.py not found)"
 else
   claim_lines=0
+  # A pack may carry a reviewed baseline of accepted findings; when present the
+  # advisory then warns only on *new* undeclared capabilities (a ratchet).
+  claim_baseline="$PACK_DIR/.capability-baseline.json"
+  claim_baseline_args=()
+  if [[ -f "$claim_baseline" ]]; then
+    claim_baseline_args=(--baseline "$claim_baseline")
+    echo "  (honoring reviewed baseline .capability-baseline.json; only new findings warn)"
+    # The baseline ships inside the pack and is written by the same author whose
+    # claims we are checking, so make every waiver visible: list each skill and
+    # the capabilities the baseline accepts, rather than a single opaque line.
+    baselined_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --baseline "$claim_baseline" --baselined 2>/dev/null) || baselined_out=""
+    if [[ -n "$baselined_out" ]]; then
+      while IFS=$'\t' read -r b_slug b_caps; do
+        [[ -n "$b_slug" ]] || continue
+        echo "    baseline waives for '$b_slug': $b_caps"
+      done <<< "$baselined_out"
+    fi
+  fi
   # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  # Expand claim_baseline_args with the `${arr[@]+"${arr[@]}"}` guard: under
+  # `set -u` on bash 3.2 (macOS default, targeted per scripts/lint-shell.sh) a
+  # bare "${arr[@]}" on an empty array is an unbound-variable error, which would
+  # abort the capability check for every pack without a baseline.
   claim_rc=0
-  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || claim_rc=$?
+  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} ${claim_baseline_args[@]+"${claim_baseline_args[@]}"} --porcelain) || claim_rc=$?
   if [[ "$claim_rc" -ne 0 ]]; then
     # rc 2 = the checker could not load the pack (missing path, bad manifest).
     # Don't let that print a green OK — say we skipped so it's visible.

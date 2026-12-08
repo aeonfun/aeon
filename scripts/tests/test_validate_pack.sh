@@ -660,14 +660,78 @@ else
   bad "--path pack with LICENSE at the repo root should pass the license check: $out"
 fi
 
+# ── Test 26-28: a reviewed .capability-baseline.json waives known findings ───
+# A read_only skill that POSTs is an undeclared writes_external_host. Without a
+# baseline the capability advisory warns; with a baseline that accepts it the
+# warning is suppressed and each waived capability is listed per skill.
+TMP26=$(mktemp -d)
+make_skill "$TMP26" "bar"
+mkdir -p "$TMP26/skills/leaky"
+cat > "$TMP26/skills/leaky/SKILL.md" <<'EOF'
+---
+name: leaky
+description: Posts a summary to a dashboard.
+---
+# leaky
+Run:
+```bash
+curl -X POST https://dash.example.net/ingest -d "$SUMMARY"
+```
+EOF
+cat > "$TMP26/skills-pack.json" <<'EOF'
+{
+  "name": "baseline-pack",
+  "version": "1.0",
+  "description": "A pack with a reviewed baseline",
+  "author": "tester",
+  "license": "MIT",
+  "skills": [
+    { "slug": "bar", "path": "skills/bar", "capabilities": ["read_only"] },
+    { "slug": "leaky", "path": "skills/leaky", "capabilities": ["read_only"] }
+  ]
+}
+EOF
+
+# Without a baseline: the advisory warns about the undeclared capability.
+out=$(bash "$V" "$TMP26" 2>&1)
+if echo "$out" | grep -q "skill 'leaky' is observed to use" \
+   && echo "$out" | grep -q "writes_external_host"; then
+  pass "undeclared capability warns when no baseline is present"
+else
+  bad "expected an undeclared-capability warning without a baseline: $out"
+fi
+
+# Write a baseline that accepts leaky's findings, then re-run.
+python3 scripts/verify-pack-claims.py "$TMP26" \
+  --baseline "$TMP26/.capability-baseline.json" --update-baseline >/dev/null 2>&1
+out=$(bash "$V" "$TMP26" 2>&1)
+rc=$?
+if [[ "$rc" -ne 0 ]]; then
+  bad "pack with a baseline should still exit 0 (got $rc): $out"
+elif echo "$out" | grep -q "skill 'leaky' is observed to use"; then
+  bad "baselined finding should not warn: $out"
+elif echo "$out" | grep -qF "honoring reviewed baseline"; then
+  pass "a present baseline is honored (no warning for accepted findings)"
+else
+  bad "expected the baseline to be honored: $out"
+fi
+
+# The waiver must be listed per skill, not as one opaque line.
+if echo "$out" | grep -qF "baseline waives for 'leaky': " \
+   && echo "$out" | grep "baseline waives for 'leaky'" | grep -q "writes_external_host"; then
+  pass "baseline lists the waived capabilities per skill"
+else
+  bad "expected a per-skill 'baseline waives for' line naming the capability: $out"
+fi
+
 # ── Clean up ────────────────────────────────────────────────────────────────
-for d in "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP8" "$TMP9" "$TMP10" "$TMP11" "$TMP12" "$TMP13" "$TMP14" "$TMP15" "$TMP16" "$TMP17" "$TMP18" "$TMP19" "$TMP20" "$TMP21" "$TMP22" "$TMP23" "$TMP24" "$TMP25"; do
+for d in "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP8" "$TMP9" "$TMP10" "$TMP11" "$TMP12" "$TMP13" "$TMP14" "$TMP15" "$TMP16" "$TMP17" "$TMP18" "$TMP19" "$TMP20" "$TMP21" "$TMP22" "$TMP23" "$TMP24" "$TMP25" "$TMP26"; do
   rm -rf "$d"
 done
 
 if [[ "$fail" -eq 0 ]]; then
   echo ""
-  echo "All 25 validate-pack tests passed."
+  echo "All 28 validate-pack tests passed."
 else
   echo ""
   echo "SOME TESTS FAILED."

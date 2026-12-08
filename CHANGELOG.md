@@ -18,6 +18,15 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   (`cat /etc/sudoers`), `sudo -l` and a `visudo -c` syntax check carry no write and stay clean.
   Follow-up to the persistence rules in #1427 and #1428. First-party skills are unchanged
   (93 files scanned by `--all`, 0 FAIL).
+- **`validate-pack`'s capability check takes a reviewed baseline.** `verify-pack-claims.py` gains
+  `--baseline FILE` and `--update-baseline`: a baseline is a small, diff-friendly JSON file
+  (`{"version":1,"pack":...,"skills":{slug:[cap,...]}}`) pinning the undeclared findings a reviewer has
+  already accepted. With one in place the check warns (and `--strict`/`--porcelain` exit non-zero) only on
+  *new* undeclared capabilities — a ratchet instead of an all-or-nothing gate — while accepted findings are
+  still shown, marked `baselined`. Findings that disappear are ignored; a capability the code newly reaches
+  for still fails. `validate-pack.sh` automatically honors a `.capability-baseline.json` beside a pack,
+  listing each waived capability per skill (the baseline ships with the pack, so every waiver is visible),
+  and the step stays advisory. (#1431)
 - **`validate-pack` checks declared capabilities against the code.** A new advisory step compares each
   skill's declared `capabilities[]` to what its files are observed to do (outbound calls, HTTP writes,
   on-chain signing, agent messaging, notifications) and warns when a skill uses a capability it did not
