@@ -29,10 +29,17 @@ functions are unit-tested in scripts/tests/test_verify_pack_claims.py.
 Usage:
   python3 scripts/verify-pack-claims.py <pack-dir> [--path sub]
                                         [--json] [--evidence] [--strict]
-                                        [--porcelain]
+                                        [--porcelain] [--baselined]
+                                        [--baseline FILE] [--update-baseline]
+
+A baseline (plain JSON) pins the undeclared findings a reviewer has already
+accepted, so --strict fails only on *new* ones — a ratchet rather than an
+all-or-nothing gate. It carries a required `version` and the `pack` name it
+was written for, so a baseline from one pack can't silently waive another's.
+--update-baseline writes today's findings and exits 0.
 
 Exit: 0 normally (advisory); 1 with --strict when any skill mismatches;
-      2 on a load error (missing path / unparseable manifest).
+      2 on a load error (missing path / unparseable manifest / bad baseline).
 """
 
 from __future__ import annotations
@@ -585,6 +592,9 @@ class SkillResult:
     undeclared: set[str]
     over_declared: set[str]
     evidence: list[Evidence] = field(default_factory=list)
+    # Undeclared capabilities a reviewer has accepted via a baseline file:
+    # still reported, but no longer counted as a mismatch.
+    baselined: set[str] = field(default_factory=set)
 
     @property
     def mismatch(self) -> bool:
@@ -669,6 +679,90 @@ def verify_pack(pack: Pack) -> PackResult:
     return PackResult(name=pack.name, skills=[verify_skill(s) for s in pack.skills])
 
 
+# ── Baseline ──────────────────────────────────────────────────────────────────
+# A baseline records the undeclared capabilities already reviewed and accepted,
+# keyed by skill slug, as plain JSON that reviews cleanly in a diff:
+#   {"version": 1, "pack": ..., "skills": {"slug": ["cap", ...]}}
+# Applying it moves those findings out of `undeclared` into `baselined`, so a
+# skill whose every finding is accepted stops counting as a mismatch and only
+# genuinely new capabilities break --strict.
+BASELINE_VERSION = 1
+
+
+def load_baseline(path: str | Path, pack_name: str | None = None) -> dict[str, set[str]]:
+    """Read a baseline file into a {slug: {capability, ...}} mapping.
+
+    `version` is required and must equal BASELINE_VERSION. When `pack_name` is
+    given, the baseline's `pack` field must match it — a baseline is scoped to
+    the pack it accepts findings for, so applying one pack's waivers to another
+    is a mistake worth refusing rather than silently honoring.
+    """
+    p = Path(path)
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PackError(f"cannot read baseline {p}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise PackError(f"baseline {p} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PackError(f"baseline {p} must be a JSON object")
+    version = data.get("version")
+    if version is None:
+        raise PackError(f"baseline {p} is missing a 'version' field "
+                        f"(expected {BASELINE_VERSION})")
+    if version != BASELINE_VERSION:
+        raise PackError(f"baseline {p} has unsupported version {version!r} "
+                        f"(expected {BASELINE_VERSION})")
+    if pack_name is not None:
+        baseline_pack = data.get("pack")
+        if baseline_pack is not None and baseline_pack != pack_name:
+            raise PackError(f"baseline {p} is for pack {baseline_pack!r}, "
+                            f"not {pack_name!r}")
+    skills = data.get("skills", {})
+    if not isinstance(skills, dict):
+        raise PackError(f"baseline {p}: 'skills' must be an object")
+    accepted: dict[str, set[str]] = {}
+    for slug, caps in skills.items():
+        if not isinstance(caps, list) or not all(isinstance(c, str) for c in caps):
+            raise PackError(f"baseline {p}: skill {slug!r} must map to a list of strings")
+        accepted[slug] = set(caps)
+    return accepted
+
+
+def build_baseline(result: PackResult) -> dict:
+    """Produce a serialisable baseline of the current undeclared findings."""
+    skills = {s.slug: sorted(s.undeclared)
+              for s in sorted(result.skills, key=lambda r: r.slug)
+              if s.undeclared}
+    return {"version": BASELINE_VERSION, "pack": result.name, "skills": skills}
+
+
+def save_baseline(path: str | Path, result: PackResult) -> dict:
+    """Write a freshly built baseline for `result` to `path` and return it."""
+    data = build_baseline(result)
+    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return data
+
+
+def apply_baseline(result: PackResult, accepted: dict[str, set[str]]) -> None:
+    """Move accepted undeclared capabilities into `baselined`, in place.
+
+    Baseline entries for capabilities no longer observed are ignored (the risk
+    went away); capabilities observed but absent from the baseline stay a
+    mismatch (a new finding).
+    """
+    for skill in result.skills:
+        allowed = accepted.get(skill.slug)
+        if not allowed:
+            continue
+        suppressed = skill.undeclared & allowed
+        if suppressed:
+            skill.undeclared = skill.undeclared - suppressed
+            skill.baselined = skill.baselined | suppressed
+
+
 # ── Output ────────────────────────────────────────────────────────────────────
 def _supports_color() -> bool:
     return sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
@@ -697,6 +791,7 @@ def _result_to_dict(s: SkillResult, root: Path) -> dict:
         "declared": sorted(s.declared),
         "observed": sorted(s.observed),
         "undeclared": sorted(s.undeclared),
+        "baselined": sorted(s.baselined),
         "over_declared": sorted(s.over_declared),
         "mismatch": s.mismatch,
         "evidence": [
@@ -737,6 +832,10 @@ def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
                       f"{_rel(e.file, root)}:{e.line_no}  {e.label}")
                 if show_evidence:
                     print(f"          {c.dim}{e.line}{c.reset}")
+        if s.baselined:
+            print(f"      {c.dim}baselined:{c.reset} "
+                  f"{', '.join(sorted(s.baselined))} "
+                  f"{c.dim}(accepted via baseline){c.reset}")
         if s.over_declared:
             print(f"      {c.yellow}over-declared:{c.reset} "
                   f"{', '.join(sorted(s.over_declared))} "
@@ -765,6 +864,18 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
         print(f"{s.slug}\t{','.join(sorted(s.undeclared))}\t{' '.join(locs)}")
 
 
+def _print_baselined(result: PackResult) -> None:
+    """One TAB-separated line per skill a baseline is waiving: slug \t caps.
+
+    Lets validate-pack.sh list, per skill, which capabilities a reviewed
+    baseline accepts, instead of a single opaque "honoring baseline" line.
+    Only meaningful after a baseline has been applied.
+    """
+    for s in result.skills:
+        if s.baselined:
+            print(f"{s.slug}\t{','.join(sorted(s.baselined))}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="verify-pack-claims",
@@ -777,11 +888,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--porcelain", action="store_true",
                         help="one TAB-separated line per mismatch (for validate-pack.sh)")
+    parser.add_argument("--baselined", action="store_true",
+                        help="list, per skill, the capabilities a --baseline "
+                             "waives (TAB-separated: slug\\tcaps); for validate-pack.sh")
     parser.add_argument("--evidence", action="store_true",
                         help="show the matched source line for every finding")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when any skill mismatches")
+    parser.add_argument("--baseline", metavar="FILE", default=None,
+                        help="accept the findings recorded in FILE; only new "
+                             "undeclared capabilities then count as mismatches")
+    parser.add_argument("--update-baseline", action="store_true",
+                        help="write current findings to --baseline and exit 0 "
+                             "(pins today's findings as the accepted set)")
     args = parser.parse_args(argv)
+
+    if args.update_baseline and not args.baseline:
+        parser.error("--update-baseline requires --baseline FILE")
 
     try:
         pack = load_pack(args.target, args.subpath)
@@ -791,6 +914,20 @@ def main(argv: list[str] | None = None) -> int:
 
     result = verify_pack(pack)
 
+    if args.update_baseline:
+        data = save_baseline(args.baseline, result)
+        pinned = sum(len(c) for c in data["skills"].values())
+        print(f"wrote baseline {args.baseline}: {pinned} finding(s) "
+              f"across {len(data['skills'])} skill(s)", file=sys.stderr)
+        return 0
+
+    if args.baseline:
+        try:
+            apply_baseline(result, load_baseline(args.baseline, result.name))
+        except PackError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
     if args.json:
         print(json.dumps({
             "pack": result.name,
@@ -798,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
             "mismatch_count": result.mismatch_count,
             "skills": [_result_to_dict(s, pack.root) for s in result.skills],
         }, indent=2))
+    elif args.baselined:
+        _print_baselined(result)
     elif args.porcelain:
         _print_porcelain(result, pack.root)
     else:
