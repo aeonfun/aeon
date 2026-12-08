@@ -364,6 +364,46 @@ else
   fi
 fi
 
+# ── 7. Secret egress (advisory) ──────────────────────────────────────────────
+# §6 asks whether the code matches the declared capabilities; this asks the one
+# question a correct declaration cannot answer — does a secret VALUE leave the
+# box? A skill can honestly declare external_api, pass §6, and still ship a
+# signing key off-box (`curl https://x.net/?k=$PRIVATE_KEY`). This warns on that
+# shape, classified by where the secret sits. Scope is identity secrets only
+# (keys, mnemonics, passphrases); API keys sent to a skill's own provider are
+# §6's concern, not egress. Advisory, like every check above — never a gate.
+EGRESS_CHECK="$ROOT_DIR/scripts/verify-secret-egress.py"
+echo ""
+echo "Secret egress (advisory):"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "  (skipped — python3 not found)"
+elif [[ ! -f "$EGRESS_CHECK" ]]; then
+  echo "  (skipped — verify-secret-egress.py not found)"
+else
+  egress_lines=0
+  # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  egress_rc=0
+  egress_out=$(python3 "$EGRESS_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || egress_rc=$?
+  if [[ "$egress_rc" -ne 0 ]]; then
+    # rc 2 = could not load the pack (missing path, bad manifest); exit 1 only
+    # happens under --strict, which this advisory step never passes.
+    echo "  (skipped — verify-secret-egress.py exited $egress_rc; run it directly to see why)"
+  else
+    while IFS=$'\t' read -r slug vector loc secret; do
+      [[ -n "$slug" ]] || continue
+      warn "skill '$slug' may ship a secret off-box via $vector ($secret) — $loc"
+      egress_lines=$((egress_lines + 1))
+    done <<< "$egress_out"
+  fi
+  if [[ "$egress_rc" -eq 0 && "$egress_lines" == "0" ]]; then
+    ok "no secret-egress lines found"
+  elif [[ "$egress_lines" != "0" ]]; then
+    echo "  (this is advisory and can be a false positive — e.g. a key sent to its own"
+    echo "   host; confirm each line, and run"
+    echo "   'python3 scripts/verify-secret-egress.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
+  fi
+fi
+
 # ── Summary ──────────────────────────────────────────────────────────────────
 echo ""
 if [[ "$ERRORS" -eq 0 ]]; then
