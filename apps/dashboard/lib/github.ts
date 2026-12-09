@@ -26,7 +26,7 @@ export interface CommitResult {
 }
 
 export function isLocal() {
-  return !process.env.GITHUB_TOKEN || !process.env.GITHUB_REPO
+  return !process.env.GITHUB_TOKEN || !process.env.GITHUB_REPO?.trim()
 }
 
 // Per-path in-process mutex. Five independent call sites (skills PATCH/DELETE,
@@ -177,7 +177,8 @@ function contentsUrl(repo: string, path: string): string {
 
 function getConfig() {
   const token = process.env.GITHUB_TOKEN
-  const repo = process.env.GITHUB_REPO
+  // Trimmed: a pasted secret or .env value often ends in a newline.
+  const repo = process.env.GITHUB_REPO?.trim()
   if (!token || !repo) throw new Error('github.ts: getConfig() requires GITHUB_TOKEN and GITHUB_REPO (non-local mode)')
   if (!isValidRepoSlug(repo)) throw new Error('github.ts: GITHUB_REPO must be owner/name')
   return { token, repo }
@@ -260,9 +261,7 @@ export async function updateFile(path: string, content: string, sha: string, _me
 }
 
 export async function createFile(path: string, content: string, message: string): Promise<void> {
-  if (path.startsWith('/') || path.includes('..') || !isSafeRepoPath(path)) {
-    throw invalidPath(path)
-  }
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     const fullPath = join(REPO_ROOT, path)
     await mkdir(join(fullPath, '..'), { recursive: true })
@@ -346,15 +345,14 @@ export async function getRemoteDirectory(
   remoteRepo: string,
   path: string,
 ): Promise<Array<{ name: string; type: string }>> {
-  // Always uses GitHub API (remote repo). An empty path lists the repo root.
-  if (!isValidRepoSlug(remoteRepo)) throw new Error(`invalid repo: ${remoteRepo}`)
-  if (path && !isSafeRepoPath(path)) throw invalidPath(path)
+  // Always uses GitHub API (remote repo). An empty path lists the repo root;
+  // contentsUrl checks the repo slug and the path.
   const res = await fetch(contentsUrl(remoteRepo, path), { headers: remoteAuthHeaders(), cache: 'no-store' })
   return parseContentsList(res, path)
 }
 
 export async function getRemoteFileContent(remoteRepo: string, path: string): Promise<string | null> {
-  if (!isValidRepoSlug(remoteRepo)) throw new Error(`invalid repo: ${remoteRepo}`)
+  // Non-empty: contentsUrl would read an empty path as the repo root.
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   const res = await fetch(contentsUrl(remoteRepo, path), {
     headers: remoteAuthHeaders(),

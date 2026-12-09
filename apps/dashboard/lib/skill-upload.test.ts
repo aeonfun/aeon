@@ -6,7 +6,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { deriveSkillName } from "./skill-upload";
+import { assertSkillDestPath, deriveSkillName } from "./skill-upload";
 
 const file = (path: string, content = "---\nname: Fleet Scorecard\n---\n") => ({ path, content });
 
@@ -44,5 +44,26 @@ describe("deriveSkillName", () => {
 
   it("finds no name without a skill file", () => {
     assert.deepEqual(deriveSkillName([file("README.md")]), { name: "", prefix: "" });
+  });
+});
+
+describe("assertSkillDestPath", () => {
+  it("maps a relative upload path under skills/<name>/", () => {
+    assert.equal(assertSkillDestPath("demo", "SKILL.md"), "skills/demo/SKILL.md");
+    assert.equal(assertSkillDestPath("demo", "./refs/a b.md"), "skills/demo/refs/a b.md");
+  });
+
+  it("rejects traversal and absolute paths", () => {
+    for (const p of ["../x.md", "a/../../x.md", "/etc/passwd", ""]) {
+      assert.equal(assertSkillDestPath("demo", p), null, p);
+    }
+  });
+
+  // createFile rejects these too; the route checks every file with this before
+  // writing any, so one bad name can't leave a half-written skill folder.
+  it("rejects backslashes and control characters", () => {
+    for (const p of ["a\\b.md", "a\nb.md", "a\u0000b.md", "a\u001fb.md"]) {
+      assert.equal(assertSkillDestPath("demo", p), null, JSON.stringify(p));
+    }
   });
 });

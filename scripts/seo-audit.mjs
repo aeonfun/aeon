@@ -150,6 +150,26 @@ export function visibleText(html) {
   ).replace(/\s+/g, ' ').trim()
 }
 
+// Each `<script ...>body</script ...>` as [whole, attrs, body], like a regex
+// match. End tags match the way browsers parse them (`</script >` closes too).
+// A forward scan, not one regex: `<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>`
+// is cubic on pages full of unclosed `</script` fragments. The end-tag tail is
+// capped at 256 chars so each candidate costs a bounded amount.
+export function* scriptElements(html) {
+  const open = /<script\b/gi
+  const close = /<\/script\b[^>]{0,256}>/gi
+  let m
+  while ((m = open.exec(html))) {
+    const gt = html.indexOf('>', open.lastIndex)
+    if (gt === -1) return // no later start can close its open tag either
+    close.lastIndex = gt + 1
+    const c = close.exec(html)
+    if (!c) return
+    yield [html.slice(m.index, close.lastIndex), html.slice(open.lastIndex, gt), html.slice(gt + 1, c.index)]
+    open.lastIndex = close.lastIndex
+  }
+}
+
 // --- The checks ------------------------------------------------------------
 // Pure: HTML in, findings out. No network, so the tests can drive it directly.
 
@@ -329,7 +349,7 @@ export function analyze(html, { url, statusCode, finalUrl, elapsedMs, robotsHead
   // a rich result (headline, author, datePublished). Present-but-incomplete is a
   // warn: the schema is there but won't earn the rich result it was added for.
   const ldObjects = []
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
+  for (const m of scriptElements(html)) {
     const attrs = parseAttrs(m[1])
     if ((attrs.type || '').toLowerCase() !== 'application/ld+json') continue
     try {

@@ -7,7 +7,15 @@
  */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { isSafeRepoPath, isValidRepoSlug, getFileContent, getRemoteFileContent, updateFile } from "./github";
+import {
+  createFile,
+  getFileContent,
+  getRemoteDirectory,
+  getRemoteFileContent,
+  isSafeRepoPath,
+  isValidRepoSlug,
+  updateFile,
+} from "./github";
 
 const saved = { token: process.env.GITHUB_TOKEN, repo: process.env.GITHUB_REPO, fetch: globalThis.fetch };
 after(() => {
@@ -91,4 +99,28 @@ test("hosted reads and writes only hit the repo contents API on api.github.com",
   await assert.rejects(updateFile("/abs", "x", "s", "m"), /invalid path/);
   await assert.rejects(getRemoteFileContent("evil.com/x", "a"), /invalid repo/);
   assert.equal(urls.length, 3);
+});
+
+test("a GITHUB_REPO with a trailing newline still works; bad remote args are still rejected", async () => {
+  process.env.GITHUB_TOKEN = "t";
+  process.env.GITHUB_REPO = "owner/repo\n";
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string | URL) => {
+    urls.push(String(url));
+    return new Response(
+      JSON.stringify({ content: Buffer.from("hi").toString("base64"), sha: "s", encoding: "base64" }),
+      {
+        status: 200,
+      },
+    );
+  }) as typeof fetch;
+
+  assert.equal((await getFileContent("aeon.yml")).content, "hi");
+  assert.deepEqual(urls, ["https://api.github.com/repos/owner/repo/contents/aeon.yml"]);
+
+  await assert.rejects(getRemoteDirectory("evil.com/x", ""), /invalid repo/);
+  await assert.rejects(getRemoteDirectory("aeonfun/soul.md", "../x"), /invalid path/);
+  await assert.rejects(getRemoteFileContent("aeonfun/soul.md", ""), /invalid path/);
+  await assert.rejects(createFile("skills/a\\b.md", "x", "m"), /invalid path/);
+  assert.equal(urls.length, 1);
 });

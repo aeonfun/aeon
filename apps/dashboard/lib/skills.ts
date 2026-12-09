@@ -17,7 +17,8 @@ export interface SkillsData {
 // Resolve the managed repo's owner/name, preferring the explicit GITHUB_REPO
 // (hosted mode) and falling back to the origin remote (local mode).
 export function getRepoSlug(): string {
-  if (process.env.GITHUB_REPO) return process.env.GITHUB_REPO
+  const envRepo = process.env.GITHUB_REPO?.trim()
+  if (envRepo) return envRepo
   try {
     const url = execSync('git remote get-url origin', { stdio: 'pipe', cwd: REPO_ROOT }).toString().trim()
     const m = url.match(/github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
