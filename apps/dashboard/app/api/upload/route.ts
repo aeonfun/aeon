@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createFile, getFileContent, updateFile, commitAndPush, withFileLock } from '@/lib/github'
 import { errorResponse, syncFields } from '@/lib/http'
 import { isRecord, slugify } from '@/lib/utils'
-import { assertSkillDestPath, deriveSkillName } from '@/lib/skill-upload'
+import { assertSkillDestPath, deriveSkillName, isOsJunk } from '@/lib/skill-upload'
 import { addSkillToConfig } from '@/lib/config'
 import { setFrontmatterCategory, SKILL_CATEGORIES } from '@/lib/frontmatter'
 import type { UploadFile } from '@/lib/types'
@@ -86,6 +86,10 @@ export async function POST(request: Request) {
       // Skip empty paths or directory-only entries
       if (!relativePath || relativePath.endsWith('/')) continue
 
+      // Skip OS junk a folder picker sends along (macOS custom-icon file
+      // `Icon\r`, .DS_Store, __MACOSX/): it is not part of the skill.
+      if (isOsJunk(relativePath)) continue
+
       // Rename .skill files to SKILL.md so the system can find them
       if (relativePath.toLowerCase().endsWith('.skill')) {
         relativePath = 'SKILL.md'
@@ -93,7 +97,7 @@ export async function POST(request: Request) {
 
       const destPath = assertSkillDestPath(skillName, relativePath)
       if (!destPath) {
-        return NextResponse.json({ error: 'Invalid file path' }, { status: 400 })
+        return NextResponse.json({ error: `Invalid file path: ${JSON.stringify(relativePath)}` }, { status: 400 })
       }
 
       // Stamp the chosen category onto the skill's SKILL.md frontmatter.

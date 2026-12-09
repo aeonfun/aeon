@@ -6,7 +6,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { assertSkillDestPath, deriveSkillName } from "./skill-upload";
+import { assertSkillDestPath, deriveSkillName, isOsJunk } from "./skill-upload";
 
 const file = (path: string, content = "---\nname: Fleet Scorecard\n---\n") => ({ path, content });
 
@@ -64,6 +64,22 @@ describe("assertSkillDestPath", () => {
   it("rejects backslashes and control characters", () => {
     for (const p of ["a\\b.md", "a\nb.md", "a\u0000b.md", "a\u001fb.md"]) {
       assert.equal(assertSkillDestPath("demo", p), null, JSON.stringify(p));
+    }
+  });
+});
+
+// The route skips these before the path check, so a folder carrying the macOS
+// custom-icon file (`Icon\r`) still uploads.
+describe("isOsJunk", () => {
+  it("flags OS metadata files", () => {
+    for (const p of ["Icon\r", "refs/Icon\r", ".DS_Store", "a/._SKILL.md", "__MACOSX/x/SKILL.md", "Thumbs.db", "desktop.ini"]) {
+      assert.equal(isOsJunk(p), true, JSON.stringify(p));
+    }
+  });
+
+  it("keeps skill files", () => {
+    for (const p of ["SKILL.md", "Icon.png", "refs/.env.example", "scripts/run.sh"]) {
+      assert.equal(isOsJunk(p), false, p);
     }
   });
 });

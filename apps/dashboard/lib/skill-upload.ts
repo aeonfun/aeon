@@ -78,6 +78,22 @@ function sanitizeRelativePath(relativePath: string): string | null {
   return parts.join('/')
 }
 
+// OS metadata a folder upload carries that is never part of a skill: the
+// macOS custom-icon file `Icon\r`, .DS_Store, AppleDouble `._x` files and
+// zip `__MACOSX/` trees, and Windows Thumbs.db / desktop.ini.
+export function isOsJunk(relativePath: string): boolean {
+  const parts = relativePath.split('/')
+  const base = parts[parts.length - 1]
+  return (
+    parts.includes('__MACOSX') ||
+    base === 'Icon\r' ||
+    base === '.DS_Store' ||
+    base.startsWith('._') ||
+    base === 'Thumbs.db' ||
+    base === 'desktop.ini'
+  )
+}
+
 // The repo path an uploaded file lands at, or null if its name is unsafe.
 export function assertSkillDestPath(skillName: string, relativePath: string): string | null {
   const safe = sanitizeRelativePath(relativePath)
