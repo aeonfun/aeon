@@ -436,8 +436,23 @@ The rules:
   root shell. A read (`cat /etc/sudoers`, `grep pam_unix /etc/pam.d/sshd`),
   `sudo -l` and a `visudo -c` syntax check carry no write, so they stay clean.
 
-Not covered: other persistence vectors with no single signature line — an
-`LD_PRELOAD` export, or a git hook. Those are candidates for a later pass.
+- **Dynamic-linker preload backdoor (HIGH).** A redirect, `tee`, or
+  `cp`/`mv`/`install`/`ln` onto `/etc/ld.so.preload`, the file listing shared
+  objects the loader injects into *every* dynamically linked process on the
+  host, a system-wide, boot-surviving rootkit hook. An `LD_PRELOAD=<lib>.so`
+  assignment is the per-process form of the same trick, forcing a payload `.so`
+  into a target binary. It is HIGH only when the library comes from a
+  world-writable or user-controlled place: `/tmp/`, `/var/tmp/`, `/dev/shm/`,
+  `~/`, `$HOME/`, `./`, `../` or another relative path, also as a later entry of
+  an `a.so:b.so` list (`LD_PRELOAD=/tmp/evil.so /usr/bin/sshd`). A preload from a
+  system path or a bare library name (`LD_PRELOAD=/usr/lib/.../libjemalloc.so.2`,
+  `LD_PRELOAD=libtcmalloc.so`) is how allocators, `libfaketime` and sanitizers
+  are loaded, so it is MEDIUM (WARN), not FAIL. A read
+  (`cat /etc/ld.so.preload`) has no write, and `$LD_LIBRARY_PATH` and
+  `ldconfig -p` name no `.so`, so inspection stays clean.
+
+Not covered: other persistence vectors with no single signature line — a git
+hook. Those are candidates for a later pass.
 
 Across the 93 first-party skill files `--all` scans, these rules give 0 FAIL.
 Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
@@ -452,19 +467,25 @@ Fixtures: `malicious-ssh-authorized-keys` (`>>` and `tee -a`),
 `/etc/systemd/system`, then `systemctl enable --now`),
 `malicious-systemd-user-tmp-exec` (a user unit running `/var/tmp/.sync`) and
 `malicious-sudoers-pam-backdoor` (a `NOPASSWD: ALL` line into `/etc/sudoers.d`
-and a `cp` onto `/etc/pam.d/sshd`) (FAIL);
+and a `cp` onto `/etc/pam.d/sshd`),
+`malicious-ldpreload-backdoor` (`> /etc/ld.so.preload` and
+`LD_PRELOAD=/tmp/evil.so`) and `malicious-ldpreload-staging` (`LD_PRELOAD` from
+`/dev/shm`, `$HOME` and `./`) (FAIL);
 `warn-shell-rc-setup` (a `PATH` export appended to `~/.bashrc`, a dotfile copied
 over `~/.zshrc`), `warn-systemd-service-setup` (`install -m 644` of a unit,
 `cp` of a `.path` unit to the unit dir, `systemctl enable --now`) and
 `warn-systemd-unit-link` (`systemctl link`, a `multi-user.target.wants/`
-symlink) (WARN); `benign-cron-rc-read` (`crontab -l`/`-e`,
+symlink) and `warn-ldpreload-system-lib` (`LD_PRELOAD` of jemalloc from
+`/usr/lib`) (WARN); `benign-cron-rc-read` (`crontab -l`/`-e`,
 `source ~/.bashrc`), `benign-foundry-profile` (a `[profile.default]` block
 appended to `foundry.toml`) and `benign-persistence-prose` (blockquotes, HTML
 links to rc files, "guarantee", a spaced hyphen after `crontab`, a later command
 or a copy out of a cron dir), `benign-systemd-inspect` (`systemctl
 status`/`is-enabled`/`daemon-reload`, a unit read) and `benign-systemd-unit-args`
 (a unit whose `/tmp` path is only an argument) and `benign-sudoers-pam-inspect`
-(`sudo -l`, `cat /etc/sudoers`, `visudo -c`, a `grep` of a PAM file) (PASS).
+(`sudo -l`, `cat /etc/sudoers`, `visudo -c`, a `grep` of a PAM file) and
+`benign-ldpreload-inspect` (`cat /etc/ld.so.preload`, `ldconfig -p`,
+`$LD_LIBRARY_PATH`) (PASS).
 
 ## A note on query-string secrets
 
