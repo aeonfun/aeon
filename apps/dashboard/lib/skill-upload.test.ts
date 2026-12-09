@@ -72,7 +72,15 @@ describe("assertSkillDestPath", () => {
 // custom-icon file (`Icon\r`) still uploads.
 describe("isOsJunk", () => {
   it("flags OS metadata files", () => {
-    for (const p of ["Icon\r", "refs/Icon\r", ".DS_Store", "a/._SKILL.md", "__MACOSX/x/SKILL.md", "Thumbs.db", "desktop.ini"]) {
+    for (const p of [
+      "Icon\r",
+      "refs/Icon\r",
+      ".DS_Store",
+      "a/._SKILL.md",
+      "__MACOSX/x/SKILL.md",
+      "Thumbs.db",
+      "desktop.ini",
+    ]) {
       assert.equal(isOsJunk(p), true, JSON.stringify(p));
     }
   });
