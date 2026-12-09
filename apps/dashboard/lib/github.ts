@@ -1,6 +1,6 @@
 import { readFile, writeFile, readdir, mkdir, rm } from 'fs/promises'
 import { execFileSync } from 'child_process'
-import { join } from 'path'
+import { dirname, join, resolve, sep } from 'path'
 import { REPO_ROOT } from './gh'
 
 const GITHUB_API = 'https://api.github.com'
@@ -142,7 +142,7 @@ export function commitAndPush(paths: string[], message: string): CommitResult {
 // Every repo path the dashboard reads or writes is relative to the repo root:
 // slash-separated segments, none empty, `.` or `..`, no backslash or control
 // character, no leading slash. Checked before a path reaches the local
-// filesystem (join(REPO_ROOT, path)) or a GitHub API URL, so a crafted path
+// filesystem (localRepoPath) or a GitHub API URL, so a crafted path
 // can't escape the repo on disk or walk to another api.github.com endpoint
 // with the operator's token. The pattern is linear: segments can't overlap.
 const REPO_PATH_RE = /^[^/\\\x00-\x1f]+(?:\/[^/\\\x00-\x1f]+)*$/
@@ -160,6 +160,16 @@ export function isValidRepoSlug(repo: string): boolean {
 
 function invalidPath(path: string): Error {
   return new Error(`invalid path: ${path}`)
+}
+
+// The file on disk for a repo path already checked by isSafeRepoPath, resolved
+// and confirmed to sit inside REPO_ROOT, so no path (even one that slipped the
+// segment check) can read or write outside the checkout.
+function localRepoPath(path: string): string {
+  const root = resolve(REPO_ROOT)
+  const full = resolve(root, path)
+  if (!full.startsWith(root + sep)) throw invalidPath(path)
+  return full
 }
 
 // The contents-endpoint URL for `path` in `repo`, always on the fixed
@@ -218,7 +228,7 @@ async function parseContentsList(res: Response, path: string): Promise<GitHubCon
 export async function getFileContent(path: string): Promise<{ content: string; sha: string }> {
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
-    const content = await readFile(join(REPO_ROOT, path), 'utf-8')
+    const content = await readFile(localRepoPath(path), 'utf-8')
     return { content, sha: '' }
   }
   const res = await contentsGet(path)
@@ -243,7 +253,7 @@ export function isMissingFileError(e: unknown): boolean {
 export async function updateFile(path: string, content: string, sha: string, _message: string): Promise<void> {
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
-    await writeFile(join(REPO_ROOT, path), content, 'utf-8')
+    await writeFile(localRepoPath(path), content, 'utf-8')
     return
   }
   const { token, repo } = getConfig()
@@ -263,8 +273,8 @@ export async function updateFile(path: string, content: string, sha: string, _me
 export async function createFile(path: string, content: string, message: string): Promise<void> {
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
-    const fullPath = join(REPO_ROOT, path)
-    await mkdir(join(fullPath, '..'), { recursive: true })
+    const fullPath = localRepoPath(path)
+    await mkdir(dirname(fullPath), { recursive: true })
     await writeFile(fullPath, content, 'utf-8')
     return
   }
@@ -317,7 +327,7 @@ export async function saveFile(
 export async function getDirectory(path: string): Promise<Array<{ name: string; type: string; path: string }>> {
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
-    const fullPath = join(REPO_ROOT, path)
+    const fullPath = localRepoPath(path)
     try {
       const entries = await readdir(fullPath, { withFileTypes: true })
       return entries.map(e => ({
@@ -366,7 +376,7 @@ export async function getRemoteFileContent(remoteRepo: string, path: string): Pr
 export async function deleteDirectory(path: string, message: string): Promise<void> {
   if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
-    await rm(join(REPO_ROOT, path), { recursive: true, force: true })
+    await rm(localRepoPath(path), { recursive: true, force: true })
     return
   }
   const { token, repo } = getConfig()
