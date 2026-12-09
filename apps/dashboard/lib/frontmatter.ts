@@ -17,11 +17,17 @@ export interface Frontmatter {
 // author-selectable, so it's absent from both.
 export const SKILL_CATEGORIES: string[] = CATEGORIES.map(c => c.key)
 
+// The leading `--- ... ---` block. Only spaces, tabs or a CR may follow the
+// opening `---` on its line (`\s*` there could also eat newlines, which made the
+// lazy body scan quadratic on an unclosed block); blank lines after it now sit
+// at the top of the body, which every reader below already skips.
+const FRONTMATTER_RE = /^(---[ \t\r]*\n)([\s\S]*?)(\n---)/
+
 // Insert or replace the frontmatter `category:` line. Returns content unchanged
 // when there's no `--- ... ---` block. Mirrors the backfill: replace in place if
 // present, else add right after `name:` (or at the top of the block).
 export function setFrontmatterCategory(content: string, category: string): string {
-  const m = content.match(/^(---\s*\n)([\s\S]*?)(\n---)/)
+  const m = content.match(FRONTMATTER_RE)
   if (!m) return content
   const [, open, body, close] = m
   const lines = body.split('\n')
@@ -41,7 +47,7 @@ export function setFrontmatterCategory(content: string, category: string): strin
 // Parse a SKILL.md's leading `--- ... ---` block. When `description:` is absent,
 // fall back to the first non-heading line (truncated to 120 chars).
 export function parseFrontmatter(content: string): Frontmatter {
-  const block = content.match(/^---\s*\n([\s\S]*?)\n---/)?.[1] ?? ''
+  const block = content.match(FRONTMATTER_RE)?.[2] ?? ''
 
   // Display name: the Agent Skills spec form puts the human title under
   // `metadata: title:` (top-level `name:` is the lowercase slug identifier).
@@ -119,12 +125,49 @@ function extractList(block: string, key: string): string[] {
   if (idx === -1) return []
   const out: string[] = []
   for (let i = idx + 1; i < lines.length; i++) {
-    const m = lines[i].match(/^[ \t]*-\s*(.+?)\s*(?:#.*)?$/)
-    if (!m) break
-    const v = m[1].trim()
+    const v = listItem(lines[i])
+    if (v === null) break
     if (v) out.push(v)
   }
   return out
+}
+
+// One block-list line: `- value  # comment` -> `value`, `-   ` -> '' (the list
+// goes on), not a list item -> null (the list ends). Same result as the old
+// /^[ \t]*-\s*(.+?)\s*(?:#.*)?$/ (CRLF and other line breaks included), in one
+// pass: that regex's overlapping `\s*(.+?)\s*` was quadratic on a `-`
+// followed by many spaces.
+function listItem(line: string): string | null {
+  const m = /^[ \t]*-([\s\S]*)$/.exec(line)
+  if (!m) return null
+  const t = m[1]
+  const n = t.length
+  const isWs = (c: string) => /\s/.test(c)
+  const isBreak = (c: string) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029'
+  // tailOk[k]: t.slice(k) is whitespace, then optionally `#` and a comment with
+  // no line break (what `\s*(?:#.*)?$` accepts).
+  const tailOk: boolean[] = new Array(n + 1).fill(false)
+  tailOk[n] = true
+  let breakAfter = false
+  for (let k = n - 1; k >= 0; k--) {
+    const c = t[k]
+    tailOk[k] = (isWs(c) && tailOk[k + 1]) || (c === '#' && !breakAfter)
+    if (isBreak(c)) breakAfter = true
+  }
+  let i = 0
+  while (i < n && isWs(t[i])) i++
+  if (i === n) {
+    // Only whitespace after the dash: an empty item if any of it is not a line break.
+    for (let j = 0; j < n; j++) if (!isBreak(t[j])) return ''
+    return null
+  }
+  // The value is the shortest run from the first non-space that leaves an
+  // acceptable tail; `.` never crosses a line break.
+  for (let k = i + 1; k <= n; k++) {
+    if (isBreak(t[k - 1])) return null
+    if (tailOk[k]) return t.slice(i, k).trim()
+  }
+  return null
 }
 
 function unquote(value: string): string {

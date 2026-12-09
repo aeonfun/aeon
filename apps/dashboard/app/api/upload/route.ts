@@ -137,7 +137,7 @@ export async function POST(request: Request) {
         // but surface it instead of swallowing it silently.
         configUpdated = false
         configError = e instanceof Error ? e.message : 'Failed to update aeon.yml'
-        console.error(`upload: failed to add ${skillName} to aeon.yml:`, e)
+        console.error('upload: failed to add %s to aeon.yml:', skillName, e)
       }
       return commitAndPush(['aeon.yml', `skills/${skillName}`], `feat: upload ${skillName} skill`)
     })

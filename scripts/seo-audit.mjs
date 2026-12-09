@@ -329,7 +329,7 @@ export function analyze(html, { url, statusCode, finalUrl, elapsedMs, robotsHead
   // a rich result (headline, author, datePublished). Present-but-incomplete is a
   // warn: the schema is there but won't earn the rich result it was added for.
   const ldObjects = []
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     const attrs = parseAttrs(m[1])
     if ((attrs.type || '').toLowerCase() !== 'application/ld+json') continue
     try {
