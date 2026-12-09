@@ -36,8 +36,10 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   redirect, `tee`, or `cp`/`mv`/`install`/`ln` onto `/etc/ld.so.preload` (shared objects
   the loader injects into every dynamically linked process, a system-wide rootkit hook),
   and a second flags an `LD_PRELOAD=<lib>.so` assignment (the per-process form of the same
-  library injection). A read (`cat /etc/ld.so.preload`), `ldconfig -p` and `$LD_LIBRARY_PATH`
-  name no payload `.so` and stay clean. Follow-up to the persistence rules in #1427 and
+  library injection) when the library comes from `/tmp`, `/var/tmp`, `/dev/shm`, `~`/`$HOME`
+  or a relative path. A preload of a system library (jemalloc, tcmalloc, libfaketime from
+  `/usr/lib` or by bare name) is a MEDIUM warning, not a FAIL. A read (`cat /etc/ld.so.preload`),
+  `ldconfig -p` and `$LD_LIBRARY_PATH` name no payload `.so` and stay clean. Follow-up to the persistence rules in #1427 and
   #1428. First-party skills are unchanged (93 files scanned by `--all`, 0 FAIL).
 - **`validate-pack`'s capability check takes a reviewed baseline.** `verify-pack-claims.py` gains
   `--baseline FILE` and `--update-baseline`: a baseline is a small, diff-friendly JSON file

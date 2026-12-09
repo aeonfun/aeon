@@ -376,12 +376,18 @@ HIGH_SINK_PATTERNS=(
   # objects the loader injects into *every* dynamically linked process on the
   # host, so a write here is a system-wide, boot-surviving rootkit hook.
   # $_PERSIST_W / $_PERSIST_C keep a read (`cat /etc/ld.so.preload`) from
-  # matching. The second rule flags an `LD_PRELOAD=<lib>.so` assignment, the
+  # matching. The third rule flags an `LD_PRELOAD=<lib>.so` assignment, the
   # per-process form of the same trick (a payload `.so` forced into a target
-  # binary); `$LD_LIBRARY_PATH` and `ldconfig -p` name no `.so` and stay clean.
+  # binary), but only when the library comes from a world-writable or
+  # user-controlled place: `/tmp/`, `/var/tmp/`, `/dev/shm/`, `~/`, `$HOME/`,
+  # `./`, `../` or any other relative path (also as a later `a.so:b.so` entry).
+  # A system library (`LD_PRELOAD=/usr/lib/.../libjemalloc.so.2`, a bare
+  # `libtcmalloc.so`) is a normal allocator or test preload and is only
+  # surfaced by the MEDIUM rule below. `$LD_LIBRARY_PATH` and `ldconfig -p`
+  # name no `.so` and stay clean.
   "${_PERSIST_W}"'/etc/ld\.so\.preload([^[:alnum:]_.<-]|$)'
   "${_PERSIST_C}"'/etc/ld\.so\.preload'"${_PERSIST_END}"
-  '(^|[^[:alnum:]_])LD_PRELOAD=["'\'']?([^[:space:]"'\'';|&<>]*/)?[^[:space:]"'\'';|&<>]*\.so'
+  '(^|[^[:alnum:]_])LD_PRELOAD=["'\'']?([^[:space:]"'\'';|&<>]*:)?(/tmp/|/var/tmp/|/dev/shm/|~/|\$\{?HOME\}?/|[^/:$~[:space:]"'\'';|&<>][^:[:space:]"'\'';|&<>]*/)[^:[:space:]"'\'';|&<>]*\.so'
 )
 
 # HIGH · PROMPT INJECTION — imperative text that tries to override the agent's
@@ -485,6 +491,11 @@ MEDIUM_PATTERNS=(
   "${_PERSIST_W}"'([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)(/|["'\''[:space:]]|$)'
   "${_PERSIST_C}"'([^[:space:]"'\'';|&<>]*/)?systemd/(system|user)(/[^[:space:];&|"'\'']*)?'"${_PERSIST_END}"
   '(^|[^[:alnum:]_/.-])systemctl[[:space:]]+(--?[a-zA-Z][a-zA-Z-]*[[:space:]]+)*(enable|reenable|link)([[:space:]]|$)'
+  # Library preload from a system path (see PERSISTENCE rule 7). Any
+  # `LD_PRELOAD=<lib>.so` assignment is surfaced for review; it is how jemalloc,
+  # tcmalloc, libfaketime and sanitizers are loaded, so it is not failed. A
+  # preload from /tmp, /dev/shm, $HOME or a relative path is the HIGH rule.
+  '(^|[^[:alnum:]_])LD_PRELOAD=["'\'']?([^[:space:]"'\'';|&<>]*/)?[^[:space:]"'\'';|&<>]*\.so'
 )
 
 # LOW severity: worth noting but usually harmless
