@@ -26,7 +26,7 @@ export interface CommitResult {
 }
 
 export function isLocal() {
-  return !process.env.GITHUB_TOKEN || !process.env.GITHUB_REPO
+  return !process.env.GITHUB_TOKEN || !process.env.GITHUB_REPO?.trim()
 }
 
 // Per-path in-process mutex. Five independent call sites (skills PATCH/DELETE,
@@ -139,10 +139,48 @@ export function commitAndPush(paths: string[], message: string): CommitResult {
   }
 }
 
+// Every repo path the dashboard reads or writes is relative to the repo root:
+// slash-separated segments, none empty, `.` or `..`, no backslash or control
+// character, no leading slash. Checked before a path reaches the local
+// filesystem (join(REPO_ROOT, path)) or a GitHub API URL, so a crafted path
+// can't escape the repo on disk or walk to another api.github.com endpoint
+// with the operator's token. The pattern is linear: segments can't overlap.
+const REPO_PATH_RE = /^[^/\\\x00-\x1f]+(?:\/[^/\\\x00-\x1f]+)*$/
+export function isSafeRepoPath(path: string): boolean {
+  if (typeof path !== 'string' || !REPO_PATH_RE.test(path)) return false
+  return path.split('/').every(seg => seg !== '.' && seg !== '..')
+}
+
+// owner/name as GitHub allows them (owner: letters, digits, hyphen; repo:
+// plus `.` and `_`), and never `.` or `..` as the repo name.
+const REPO_SLUG_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
+export function isValidRepoSlug(repo: string): boolean {
+  return typeof repo === 'string' && REPO_SLUG_RE.test(repo) && !/\/\.\.?$/.test(repo)
+}
+
+function invalidPath(path: string): Error {
+  return new Error(`invalid path: ${path}`)
+}
+
+// The contents-endpoint URL for `path` in `repo`, always on the fixed
+// api.github.com host. Each segment is percent-encoded, so a `?` or `#` in a
+// file name stays part of the path. An empty path is the repo root.
+function contentsUrl(repo: string, path: string): string {
+  if (!isValidRepoSlug(repo)) throw new Error(`invalid repo: ${repo}`)
+  const url = new URL(`/repos/${repo}/contents`, GITHUB_API)
+  if (path) {
+    if (!isSafeRepoPath(path)) throw invalidPath(path)
+    url.pathname += `/${path.split('/').map(encodeURIComponent).join('/')}`
+  }
+  return url.toString()
+}
+
 function getConfig() {
   const token = process.env.GITHUB_TOKEN
-  const repo = process.env.GITHUB_REPO
+  // Trimmed: a pasted secret or .env value often ends in a newline.
+  const repo = process.env.GITHUB_REPO?.trim()
   if (!token || !repo) throw new Error('github.ts: getConfig() requires GITHUB_TOKEN and GITHUB_REPO (non-local mode)')
+  if (!isValidRepoSlug(repo)) throw new Error('github.ts: GITHUB_REPO must be owner/name')
   return { token, repo }
 }
 
@@ -157,8 +195,9 @@ function authHeaders(token: string) {
 // Authenticated GET against the repo's "contents" endpoint. Uncached: the
 // dashboard reads config it may have just written.
 function contentsGet(path: string): Promise<Response> {
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   const { token, repo } = getConfig()
-  return fetch(`${GITHUB_API}/repos/${repo}/contents/${path}`, {
+  return fetch(contentsUrl(repo, path), {
     headers: authHeaders(token),
     cache: 'no-store',
   })
@@ -177,6 +216,7 @@ async function parseContentsList(res: Response, path: string): Promise<GitHubCon
 // --- Unified interface: local filesystem or GitHub API ---
 
 export async function getFileContent(path: string): Promise<{ content: string; sha: string }> {
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     const content = await readFile(join(REPO_ROOT, path), 'utf-8')
     return { content, sha: '' }
@@ -201,12 +241,13 @@ export function isMissingFileError(e: unknown): boolean {
 }
 
 export async function updateFile(path: string, content: string, sha: string, _message: string): Promise<void> {
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     await writeFile(join(REPO_ROOT, path), content, 'utf-8')
     return
   }
   const { token, repo } = getConfig()
-  const res = await fetch(`${GITHUB_API}/repos/${repo}/contents/${path}`, {
+  const res = await fetch(contentsUrl(repo, path), {
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify({
@@ -220,9 +261,7 @@ export async function updateFile(path: string, content: string, sha: string, _me
 }
 
 export async function createFile(path: string, content: string, message: string): Promise<void> {
-  if (path.startsWith('/') || path.includes('..')) {
-    throw new Error(`invalid path: ${path}`)
-  }
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     const fullPath = join(REPO_ROOT, path)
     await mkdir(join(fullPath, '..'), { recursive: true })
@@ -236,7 +275,7 @@ export async function createFile(path: string, content: string, message: string)
   } catch {
     // File doesn't exist - create it
   }
-  const res = await fetch(`${GITHUB_API}/repos/${repo}/contents/${path}`, {
+  const res = await fetch(contentsUrl(repo, path), {
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify({
@@ -276,6 +315,7 @@ export async function saveFile(
 }
 
 export async function getDirectory(path: string): Promise<Array<{ name: string; type: string; path: string }>> {
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     const fullPath = join(REPO_ROOT, path)
     try {
@@ -305,14 +345,16 @@ export async function getRemoteDirectory(
   remoteRepo: string,
   path: string,
 ): Promise<Array<{ name: string; type: string }>> {
-  // Always uses GitHub API (remote repo)
-  const url = path ? `${GITHUB_API}/repos/${remoteRepo}/contents/${path}` : `${GITHUB_API}/repos/${remoteRepo}/contents`
-  const res = await fetch(url, { headers: remoteAuthHeaders(), cache: 'no-store' })
+  // Always uses GitHub API (remote repo). An empty path lists the repo root;
+  // contentsUrl checks the repo slug and the path.
+  const res = await fetch(contentsUrl(remoteRepo, path), { headers: remoteAuthHeaders(), cache: 'no-store' })
   return parseContentsList(res, path)
 }
 
 export async function getRemoteFileContent(remoteRepo: string, path: string): Promise<string | null> {
-  const res = await fetch(`${GITHUB_API}/repos/${remoteRepo}/contents/${path}`, {
+  // Non-empty: contentsUrl would read an empty path as the repo root.
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
+  const res = await fetch(contentsUrl(remoteRepo, path), {
     headers: remoteAuthHeaders(),
     cache: 'no-store',
   })
@@ -322,6 +364,7 @@ export async function getRemoteFileContent(remoteRepo: string, path: string): Pr
 }
 
 export async function deleteDirectory(path: string, message: string): Promise<void> {
+  if (!isSafeRepoPath(path)) throw invalidPath(path)
   if (isLocal()) {
     await rm(join(REPO_ROOT, path), { recursive: true, force: true })
     return
@@ -333,8 +376,11 @@ export async function deleteDirectory(path: string, message: string): Promise<vo
     if (file.type === 'dir') {
       await deleteDirectory(`${path}/${file.name}`, message)
     } else {
-      const { sha } = await getFileContent(`${path}/${file.name}`)
-      const res = await fetch(`${GITHUB_API}/repos/${repo}/contents/${path}/${file.name}`, {
+      // file.name comes from the API listing: check the joined path too.
+      const filePath = `${path}/${file.name}`
+      if (!isSafeRepoPath(filePath)) throw invalidPath(filePath)
+      const { sha } = await getFileContent(filePath)
+      const res = await fetch(contentsUrl(repo, filePath), {
         method: 'DELETE',
         headers: authHeaders(token),
         body: JSON.stringify({ message, sha }),

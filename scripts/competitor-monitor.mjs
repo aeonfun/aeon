@@ -56,13 +56,33 @@ function stripTags(html) {
   return decodeEntities(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
 }
 
+// Replace each `<tag ...>...</tag ...>` element with a space. End tags match
+// the way browsers parse them: `</script >` and `</script foo>` close the
+// element too. This is a forward scan, not one regex over the whole body:
+// `<script\b[\s\S]*?<\/script\b[^>]*>` is cubic on hostile pages full of
+// unclosed `</script` fragments, and these pages are third-party HTML. Each
+// end-tag tail is capped at 256 chars so a candidate costs a bounded amount.
+function stripElement(html, tag) {
+  const open = new RegExp(`<${tag}\\b`, 'gi')
+  const close = new RegExp(`</${tag}\\b[^>]{0,256}>`, 'gi')
+  let out = ''
+  let last = 0
+  let m
+  while ((m = open.exec(html))) {
+    close.lastIndex = open.lastIndex
+    const c = close.exec(html)
+    if (!c) break // no end tag after this start, so none after any later start either
+    out += `${html.slice(last, m.index)} `
+    last = close.lastIndex
+    open.lastIndex = last
+  }
+  return out + html.slice(last)
+}
+
 function stripNoise(html) {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
-    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+  let s = html.replace(/<!--[\s\S]*?-->/g, ' ')
+  for (const tag of ['script', 'style', 'svg', 'noscript']) s = stripElement(s, tag)
+  return s
 }
 
 function attr(tag, name) {

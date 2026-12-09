@@ -25,9 +25,16 @@ function normRepo(raw: unknown): string {
 
 function normGoal(raw: unknown): string {
   if (typeof raw !== 'string') return ''
-  return raw
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/\s*\|\s*/g, ' / ')
+  // `|` becomes ' / ' with the whitespace around it dropped. Done by split
+  // rather than /\s*\|\s*/g, which is quadratic on long runs of spaces.
+  const parts = raw.replace(/[\r\n\t]+/g, ' ').split('|')
+  return parts
+    .map((p, i) => {
+      let s = i > 0 ? p.trimStart() : p
+      if (i < parts.length - 1) s = s.trimEnd()
+      return s
+    })
+    .join(' / ')
     .replace(/\s{2,}/g, ' ')
     .trim()
     .slice(0, 600)
@@ -35,11 +42,15 @@ function normGoal(raw: unknown): string {
 
 function normHandle(raw: unknown): string {
   if (typeof raw !== 'string') return ''
-  const h = raw
+  let h = raw
     .trim()
     .replace(/^@/, '')
     .replace(/^https?:\/\/(x|twitter)\.com\//i, '')
-    .replace(/\/.*$/, '')
+  // Drop everything from the first `/` (a profile URL's trailing path). A line
+  // break anywhere already fails HANDLE_RE, so reject it before cutting.
+  if (/[\n\r\u2028\u2029]/.test(h)) return ''
+  const slash = h.indexOf('/')
+  if (slash !== -1) h = h.slice(0, slash)
   return HANDLE_RE.test(h) ? h : ''
 }
 

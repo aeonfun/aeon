@@ -1,4 +1,5 @@
 import { parseFrontmatter } from './frontmatter'
+import { isSafeRepoPath } from './github'
 import type { UploadFile } from './types'
 import { slugify } from './utils'
 
@@ -65,4 +66,42 @@ export function deriveSkillName(files: UploadFile[]): { name: string; prefix: st
   // Case 3: Just "SKILL.md" (no folder) → extract name from frontmatter
   const fmName = extractSkillName(skillFile.content)
   return { name: fmName, prefix: '' }
+}
+
+/** Reject path traversal in untrusted upload paths. */
+function sanitizeRelativePath(relativePath: string): string | null {
+  if (!relativePath || relativePath.startsWith('/') || relativePath.includes('..')) {
+    return null
+  }
+  const parts = relativePath.split('/').filter(p => p && p !== '.')
+  if (parts.some(p => p === '..')) return null
+  return parts.join('/')
+}
+
+// OS metadata a folder upload carries that is never part of a skill: the
+// macOS custom-icon file `Icon\r`, .DS_Store, AppleDouble `._x` files and
+// zip `__MACOSX/` trees, and Windows Thumbs.db / desktop.ini.
+export function isOsJunk(relativePath: string): boolean {
+  const parts = relativePath.split('/')
+  const base = parts[parts.length - 1]
+  return (
+    parts.includes('__MACOSX') ||
+    base === 'Icon\r' ||
+    base === '.DS_Store' ||
+    base.startsWith('._') ||
+    base === 'Thumbs.db' ||
+    base === 'desktop.ini'
+  )
+}
+
+// The repo path an uploaded file lands at, or null if its name is unsafe.
+export function assertSkillDestPath(skillName: string, relativePath: string): string | null {
+  const safe = sanitizeRelativePath(relativePath)
+  if (!safe) return null
+  const dest = `skills/${skillName}/${safe}`
+  if (!dest.startsWith(`skills/${skillName}/`)) return null
+  // The same rule createFile enforces (no backslash or control character),
+  // checked here so a bad name is a 400 before any file is written.
+  if (!isSafeRepoPath(dest)) return null
+  return dest
 }

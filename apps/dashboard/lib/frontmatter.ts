@@ -17,13 +17,42 @@ export interface Frontmatter {
 // author-selectable, so it's absent from both.
 export const SKILL_CATEGORIES: string[] = CATEGORIES.map(c => c.key)
 
+// The leading `--- ... ---` block. Like the old /^---\s*\n/, the opening takes
+// `---` plus every blank line after it, but atomically: the lookahead grabs the
+// whole blank run and the backreference consumes it, so on an unclosed block the
+// regex can't give blank lines back one at a time and rescan the body for each
+// (the old `\s*` made that quadratic). Groups: 1 open, 3 body, 4 close.
+const FRONTMATTER_RE = /^(---[^\S\n]*\n(?=((?:[^\S\n]*\n)*))\2)([\s\S]*?)(\n---)/
+const OPEN_RE = /^---[^\S\n]*\n(?=((?:[^\S\n]*\n)*))\1/
+
+interface FrontmatterMatch {
+  open: string
+  body: string
+  close: string
+  end: number
+}
+
+// The one case the old regex reached by backtracking: no `\n---` after the
+// blank run, but its last newline starts one (`---\n\n---`, an empty block
+// with a blank line). The opening then stops at the newline before it.
+function matchFrontmatter(content: string): FrontmatterMatch | null {
+  const m = FRONTMATTER_RE.exec(content)
+  if (m) return { open: m[1], body: m[3], close: m[4], end: m[0].length }
+  const o = OPEN_RE.exec(content)
+  if (!o) return null
+  const last = o[0].length - 1
+  const prev = o[0].lastIndexOf('\n', last - 1)
+  if (prev === -1 || !content.startsWith('\n---', last)) return null
+  return { open: content.slice(0, prev + 1), body: content.slice(prev + 1, last), close: '\n---', end: last + 4 }
+}
+
 // Insert or replace the frontmatter `category:` line. Returns content unchanged
 // when there's no `--- ... ---` block. Mirrors the backfill: replace in place if
 // present, else add right after `name:` (or at the top of the block).
 export function setFrontmatterCategory(content: string, category: string): string {
-  const m = content.match(/^(---\s*\n)([\s\S]*?)(\n---)/)
+  const m = matchFrontmatter(content)
   if (!m) return content
-  const [, open, body, close] = m
+  const { open, body, close } = m
   const lines = body.split('\n')
   // Match `category:` whether top-level (legacy) or indented under `metadata:`
   // (spec form); preserve its existing indentation on replace.
@@ -35,13 +64,13 @@ export function setFrontmatterCategory(content: string, category: string): strin
     const ni = lines.findIndex(l => /^name:/.test(l))
     lines.splice(ni === -1 ? 0 : ni + 1, 0, `category: ${category}`)
   }
-  return open + lines.join('\n') + close + content.slice(m[0].length)
+  return open + lines.join('\n') + close + content.slice(m.end)
 }
 
 // Parse a SKILL.md's leading `--- ... ---` block. When `description:` is absent,
 // fall back to the first non-heading line (truncated to 120 chars).
 export function parseFrontmatter(content: string): Frontmatter {
-  const block = content.match(/^---\s*\n([\s\S]*?)\n---/)?.[1] ?? ''
+  const block = matchFrontmatter(content)?.body ?? ''
 
   // Display name: the Agent Skills spec form puts the human title under
   // `metadata: title:` (top-level `name:` is the lowercase slug identifier).
@@ -119,12 +148,49 @@ function extractList(block: string, key: string): string[] {
   if (idx === -1) return []
   const out: string[] = []
   for (let i = idx + 1; i < lines.length; i++) {
-    const m = lines[i].match(/^[ \t]*-\s*(.+?)\s*(?:#.*)?$/)
-    if (!m) break
-    const v = m[1].trim()
+    const v = listItem(lines[i])
+    if (v === null) break
     if (v) out.push(v)
   }
   return out
+}
+
+// One block-list line: `- value  # comment` -> `value`, `-   ` -> '' (the list
+// goes on), not a list item -> null (the list ends). Same result as the old
+// /^[ \t]*-\s*(.+?)\s*(?:#.*)?$/ (CRLF and other line breaks included), in one
+// pass: that regex's overlapping `\s*(.+?)\s*` was quadratic on a `-`
+// followed by many spaces.
+function listItem(line: string): string | null {
+  const m = /^[ \t]*-([\s\S]*)$/.exec(line)
+  if (!m) return null
+  const t = m[1]
+  const n = t.length
+  const isWs = (c: string) => /\s/.test(c)
+  const isBreak = (c: string) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029'
+  // tailOk[k]: t.slice(k) is whitespace, then optionally `#` and a comment with
+  // no line break (what `\s*(?:#.*)?$` accepts).
+  const tailOk: boolean[] = new Array(n + 1).fill(false)
+  tailOk[n] = true
+  let breakAfter = false
+  for (let k = n - 1; k >= 0; k--) {
+    const c = t[k]
+    tailOk[k] = (isWs(c) && tailOk[k + 1]) || (c === '#' && !breakAfter)
+    if (isBreak(c)) breakAfter = true
+  }
+  let i = 0
+  while (i < n && isWs(t[i])) i++
+  if (i === n) {
+    // Only whitespace after the dash: an empty item if any of it is not a line break.
+    for (let j = 0; j < n; j++) if (!isBreak(t[j])) return ''
+    return null
+  }
+  // The value is the shortest run from the first non-space that leaves an
+  // acceptable tail; `.` never crosses a line break.
+  for (let k = i + 1; k <= n; k++) {
+    if (isBreak(t[k - 1])) return null
+    if (tailOk[k]) return t.slice(i, k).trim()
+  }
+  return null
 }
 
 function unquote(value: string): string {

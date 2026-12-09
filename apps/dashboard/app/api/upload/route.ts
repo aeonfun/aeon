@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createFile, getFileContent, updateFile, commitAndPush, withFileLock } from '@/lib/github'
 import { errorResponse, syncFields } from '@/lib/http'
 import { isRecord, slugify } from '@/lib/utils'
-import { deriveSkillName } from '@/lib/skill-upload'
+import { assertSkillDestPath, deriveSkillName, isOsJunk } from '@/lib/skill-upload'
 import { addSkillToConfig } from '@/lib/config'
 import { setFrontmatterCategory, SKILL_CATEGORIES } from '@/lib/frontmatter'
 import type { UploadFile } from '@/lib/types'
@@ -30,24 +30,6 @@ function isUploadFile(v: unknown): v is UploadFile {
 function isSkillFile(path: string): boolean {
   const lower = path.toLowerCase()
   return lower === 'skill.md' || lower.endsWith('/skill.md') || lower.endsWith('.skill')
-}
-
-/** Reject path traversal in untrusted upload paths. */
-function sanitizeRelativePath(relativePath: string): string | null {
-  if (!relativePath || relativePath.startsWith('/') || relativePath.includes('..')) {
-    return null
-  }
-  const parts = relativePath.split('/').filter(p => p && p !== '.')
-  if (parts.some(p => p === '..')) return null
-  return parts.join('/')
-}
-
-function assertSkillDestPath(skillName: string, relativePath: string): string | null {
-  const safe = sanitizeRelativePath(relativePath)
-  if (!safe) return null
-  const dest = `skills/${skillName}/${safe}`
-  if (!dest.startsWith(`skills/${skillName}/`)) return null
-  return dest
 }
 
 export async function POST(request: Request) {
@@ -91,7 +73,9 @@ export async function POST(request: Request) {
       )
     }
 
-    let filesWritten = 0
+    // Work out and check every destination first, so one bad file name rejects
+    // the upload before anything is written (no half-written skill folder).
+    const writes: Array<{ destPath: string; content: string }> = []
     for (const file of files) {
       // Strip the common prefix (folder containing SKILL.md) from paths
       let relativePath = file.path
@@ -102,6 +86,10 @@ export async function POST(request: Request) {
       // Skip empty paths or directory-only entries
       if (!relativePath || relativePath.endsWith('/')) continue
 
+      // Skip OS junk a folder picker sends along (macOS custom-icon file
+      // `Icon\r`, .DS_Store, __MACOSX/): it is not part of the skill.
+      if (isOsJunk(relativePath)) continue
+
       // Rename .skill files to SKILL.md so the system can find them
       if (relativePath.toLowerCase().endsWith('.skill')) {
         relativePath = 'SKILL.md'
@@ -109,13 +97,18 @@ export async function POST(request: Request) {
 
       const destPath = assertSkillDestPath(skillName, relativePath)
       if (!destPath) {
-        return NextResponse.json({ error: 'Invalid file path' }, { status: 400 })
+        return NextResponse.json({ error: `Invalid file path: ${JSON.stringify(relativePath)}` }, { status: 400 })
       }
 
       // Stamp the chosen category onto the skill's SKILL.md frontmatter.
       const content =
         category && relativePath === 'SKILL.md' ? setFrontmatterCategory(file.content, category) : file.content
 
+      writes.push({ destPath, content })
+    }
+
+    let filesWritten = 0
+    for (const { destPath, content } of writes) {
       await createFile(destPath, content, `feat: upload ${skillName} skill`)
       filesWritten++
     }
@@ -137,7 +130,7 @@ export async function POST(request: Request) {
         // but surface it instead of swallowing it silently.
         configUpdated = false
         configError = e instanceof Error ? e.message : 'Failed to update aeon.yml'
-        console.error(`upload: failed to add ${skillName} to aeon.yml:`, e)
+        console.error('upload: failed to add %s to aeon.yml:', skillName, e)
       }
       return commitAndPush(['aeon.yml', `skills/${skillName}`], `feat: upload ${skillName} skill`)
     })

@@ -279,3 +279,50 @@ describe("setFrontmatterCategory", () => {
     assert.equal(setFrontmatterCategory(content, "dev"), content);
   });
 });
+
+describe("frontmatter parsing on hostile input", () => {
+  it("an unclosed block with many blank lines parses fast", () => {
+    const start = Date.now();
+    const result = parseFrontmatter("---\n" + "\n ".repeat(50_000));
+    assert.equal(result.name, "");
+    assert.equal(setFrontmatterCategory("---\n" + "\n ".repeat(50_000), "dev").length, 4 + 100_000);
+    assert.ok(Date.now() - start < 500);
+  });
+
+  it("a list item of a dash and many spaces parses fast", () => {
+    const start = Date.now();
+    const result = parseFrontmatter(
+      `---\nname: x\ntags:\n  -${" ".repeat(50_000)}\n  - a#${"a#".repeat(20_000)}\n---\n`,
+    );
+    assert.deepEqual(result.tags, ["a"]);
+    assert.ok(Date.now() - start < 500);
+  });
+
+  it("blank lines after the opening --- read the same as before", () => {
+    // The opening takes the blank run, so a later --- closes the block.
+    assert.equal(parseFrontmatter("---\n\n---\nname: x\n---\n").name, "x");
+    // An empty block with a blank line inside is still a block.
+    assert.equal(setFrontmatterCategory("---\n\n---\nbody", "dev"), "---\ncategory: dev\n\n---\nbody");
+    // No name: category goes below the blank lines, at the top of the block.
+    assert.equal(
+      setFrontmatterCategory("---\n\n\ndescription: d\n---\n", "dev"),
+      "---\n\n\ncategory: dev\ndescription: d\n---\n",
+    );
+  });
+
+  it("many blank lines then an unclosed block parses fast", () => {
+    const start = Date.now();
+    assert.equal(parseFrontmatter("---\n" + "\n".repeat(100_000) + "x").name, "");
+    assert.ok(Date.now() - start < 500);
+  });
+
+  it("block lists keep their comment and CRLF handling", () => {
+    const crlf = "---\r\nname: x\r\nrequires:\r\n  - XAI_API_KEY\r\n  - COINGECKO_API_KEY?\r\n---\r\nbody";
+    const lf = "---\nname: x\nrequires:\n  - XAI_API_KEY  # key\n  - COINGECKO_API_KEY? #opt\n---\nbody";
+    assert.deepEqual(parseFrontmatter(lf).requires, parseFrontmatter(crlf).requires);
+    assert.deepEqual(parseFrontmatter(crlf).requires, [
+      { key: "XAI_API_KEY", optional: false },
+      { key: "COINGECKO_API_KEY", optional: true },
+    ]);
+  });
+});
