@@ -223,6 +223,29 @@ export const MCP_CATALOG: McpCatalogEntry[] = [
     // needed. Keyless limits: 30 requests a minute, 100 credits a day, 24 hours of
     // history; an operator who wants more adds a free key as an Authorization header.
   },
+  {
+    slug: 'floo',
+    name: 'Floo',
+    url: 'https://api.getfloo.com/mcp',
+    logo: 'https://getfloo.com/brand/floo-icon.png',
+    description:
+      'Floo - build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP. 40 tools over remote Streamable HTTP; a Floo API key (FLOO_KEY) also works as a Bearer token. Floo offers a 7-day free trial.',
+    // Standard OAuth, probed live 2026-12-10: PRM at /.well-known/oauth-protected-
+    // resource/mcp names AS https://api.getfloo.com (RFC 8414 metadata at the
+    // origin well-known): authorization_code only, PKCE S256, DCR
+    // registration_endpoint /oauth/register, public client via auth method
+    // "none". The PRM advertises scopes read/write/admin; the AS metadata lists
+    // only "admin", so request that. No refresh_token grant is advertised, so
+    // storeSecrets() keeps the access token as MCP_FLOO_TOKEN with no
+    // MCP_FLOO_OAUTH and runs use it until it expires; then reconnect (same
+    // shape as ICP). The server also accepts a Floo API key directly as
+    // Authorization: Bearer <FLOO_KEY> for non-dashboard wiring.
+    // Companion skill: floo.
+    oauth: true,
+    oauthScopes: ['admin'],
+    oauthSession:
+      'Floo sessions have no refresh token: this one lasts until the access token expires. Reconnect here when it does.',
+  },
 ]
 
 export const MCP_BY_SLUG: Record<string, McpCatalogEntry> = Object.fromEntries(MCP_CATALOG.map(e => [e.slug, e]))
