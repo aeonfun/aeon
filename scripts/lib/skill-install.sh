@@ -173,6 +173,24 @@ skill_replace_refused() {
   echo "    Installing would delete it. Remove it yourself first if that is what you want."
 }
 
+# skill_slug_reserved <slug>
+#   Return 0 when <slug> names a directory under skills/ that holds installer
+#   config, not a skill. skills/security/trusted-sources.txt lists the sources
+#   that skip the security scan, so no install may create or replace that
+#   directory: skill_may_replace alone would let a pack plant it on an instance
+#   where it is missing. Compared case-insensitively, since macOS and Windows
+#   checkouts treat skills/Security as the same directory.
+skill_slug_reserved() {
+  [[ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" == "security" ]]
+}
+
+# skill_slug_reserved_msg <slug>
+#   Echo the message both installers print when skill_slug_reserved says yes.
+skill_slug_reserved_msg() {
+  echo "  ✗ refused: '$1' is a reserved name. skills/security holds the installer's"
+  echo "    trusted-sources list, so no skill can be installed there."
+}
+
 # skill_normalize_schedule <schedule> <fallback>
 #   Echo a schedule the scheduler can actually fire. scripts/cron-due.sh only
 #   matches 5 numeric cron fields (plus the "workflow_dispatch" / "reactive"
