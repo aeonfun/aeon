@@ -164,6 +164,12 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Added
 
+- **`sc-audit` on-chain mode reads Robinhood Chain (4663).** `robinhood:0x<address>` (or `rhc:`) now maps
+  to chain id 4663 in the §S1 table instead of exiting `unknown-chain`. The chain is on Etherscan V2 and
+  Sourcify, so the existing source fetch covers it with no new host: Sourcify alone, keyless, materialized
+  a 87-file verified contract on 4663 through the unchanged §S2b steps. §S2b notes why the chain gets no
+  `BLOCKSCOUT` host: its public explorer answers a keyless `curl` with a bot challenge.
+
 - **Skill-scan findings surface in the Security tab and on the PR diff.** `scripts/skill-scan.sh` gains a
   `--sarif` mode that emits a SARIF 2.1.0 report (each HIGH finding an `error`, MEDIUM a `warning`, LOW a
   `note`, located by repo-relative file and line), and a new advisory `ci-skill-scan` workflow runs it on
