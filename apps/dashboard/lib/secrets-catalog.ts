@@ -83,6 +83,12 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
       'Z.AI GLM Coding Plan API key - routes Claude Code at api.z.ai/api/anthropic (the glm gateway). Pick GLM in Authenticate, or set GLM_API_KEY (alias: ZAI_API_KEY). Pin with gateway.provider: glm or GLM_MODEL. Create one in the Z.AI Coding Plan console.',
   },
   {
+    name: 'ATLASCLOUD_API_KEY',
+    group: 'Core',
+    description:
+      'Atlas Cloud API key - routes Claude Code at api.atlascloud.ai (the atlascloud gateway, Anthropic-compatible). Pick Atlas Cloud in Authenticate, or set it here. Pin with gateway.provider: atlascloud; repo variables ATLASCLOUD_MODEL (+ _OPUS / _SONNET / _HAIKU) override the default open-weight models. Create one at atlascloud.ai/console',
+  },
+  {
     name: 'HIVEMINDOS_CREDIT_TOKEN',
     group: 'Core',
     description:

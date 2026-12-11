@@ -6,7 +6,7 @@
 # call in the same shell. Place at: scripts/llm-gateway.sh
 #
 # Inputs already present in the step environment:
-#   $GATEWAY                    auto | direct | bankr | openrouter | usepod | surplus | venice | grok | glm | hivemindos
+#   $GATEWAY                    auto | direct | bankr | openrouter | usepod | surplus | venice | grok | glm | atlascloud | hivemindos
 #                               (auto = resolve at run time from which secrets are set)
 #   $MODEL                      aeon's resolved model id (may be rewritten here)
 #   <PROVIDER> secret           the secret for the selected gateway (see below)
@@ -17,7 +17,7 @@
 #                               credit-billed endpoint holds against what a call asks for
 #
 # Two routing tiers:
-#   NATIVE (no proxy): bankr, openrouter, usepod, grok, glm  -> set base URL + auth, done.
+#   NATIVE (no proxy): bankr, openrouter, usepod, grok, glm, atlascloud  -> set base URL + auth, done.
 #   SIDECAR (wrapper): surplus, venice, hivemindos -> start claude-code-router on
 #                                                    127.0.0.1 to translate
 #                                                    Anthropic <-> OpenAI.
@@ -208,6 +208,7 @@ aeon_present() {  # is the secret for provider $1 set?
     surplus)    [ -n "${SURPLUS_API_KEY:-}" ] ;;
     grok)       [ -n "${XAI_API_KEY:-}" ] ;;
     glm)        [ -n "${GLM_API_KEY:-${ZAI_API_KEY:-}}" ] ;;
+    atlascloud) [ -n "${ATLASCLOUD_API_KEY:-}" ] ;;
     hivemindos) [ -n "${HIVEMINDOS_CREDIT_TOKEN:-}" ] ;;
     *) false ;;
   esac
@@ -215,7 +216,7 @@ aeon_present() {  # is the secret for provider $1 set?
 if [ -z "${GATEWAY:-}" ] || [ "${GATEWAY}" = "auto" ]; then
   # Ordered list of every provider whose secret is set (priority via GATEWAY_ORDER).
   AEON_CANDIDATES=""
-  for provider in ${GATEWAY_ORDER:-claude anthropic openrouter bankr usepod venice surplus grok glm hivemindos}; do
+  for provider in ${GATEWAY_ORDER:-claude anthropic openrouter bankr usepod venice surplus grok glm atlascloud hivemindos}; do
     if aeon_present "$provider"; then AEON_CANDIDATES="${AEON_CANDIDATES:+$AEON_CANDIDATES }$provider"; fi
   done
   [ -z "$AEON_CANDIDATES" ] && AEON_CANDIDATES="direct"
@@ -353,6 +354,30 @@ case "${GATEWAY:-direct}" in
     export ANTHROPIC_DEFAULT_HAIKU_MODEL="$glm_model"
     MODEL="$glm_model"
     gw_notice "Routing through Z.AI (Anthropic-compatible) as ${glm_model} @ ${ANTHROPIC_BASE_URL}"
+    ;;
+
+  atlascloud)  # NATIVE — Atlas Cloud's Anthropic-compatible API (Claude Code → api.atlascloud.ai)
+    require_secret ATLASCLOUD_API_KEY
+    # Claude Code appends /v1/messages to ANTHROPIC_BASE_URL. Override the base
+    # with the repo var ATLASCLOUD_ANTHROPIC_BASE_URL if the endpoint moves.
+    export ANTHROPIC_BASE_URL="${ATLASCLOUD_ANTHROPIC_BASE_URL:-https://api.atlascloud.ai}"
+    export ANTHROPIC_AUTH_TOKEN="$ATLASCLOUD_API_KEY"   # Bearer; API_KEY must be blank
+    unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+    export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    # Tiered mapping, same precedence as the glm arm: the run's resolved model id
+    # picks the Atlas id. Defaults are open-weight DeepSeek models (opus/sonnet
+    # tiers deepseek-v4-pro, haiku tier - the scorer - deepseek-v4-flash); the
+    # per-tier vars win over ATLASCLOUD_MODEL, which pins every tier when set alone.
+    case "${MODEL:-}" in
+      *opus*)  atlas_model="${ATLASCLOUD_MODEL_OPUS:-${ATLASCLOUD_MODEL:-deepseek-ai/deepseek-v4-pro}}" ;;
+      *haiku*) atlas_model="${ATLASCLOUD_MODEL_HAIKU:-${ATLASCLOUD_MODEL:-deepseek-ai/deepseek-v4-flash}}" ;;
+      *)       atlas_model="${ATLASCLOUD_MODEL_SONNET:-${ATLASCLOUD_MODEL:-deepseek-ai/deepseek-v4-pro}}" ;;
+    esac
+    export ANTHROPIC_DEFAULT_OPUS_MODEL="$atlas_model"
+    export ANTHROPIC_DEFAULT_SONNET_MODEL="$atlas_model"
+    export ANTHROPIC_DEFAULT_HAIKU_MODEL="$atlas_model"
+    MODEL="$atlas_model"
+    gw_notice "Routing through Atlas Cloud (Anthropic-compatible) as ${atlas_model} @ ${ANTHROPIC_BASE_URL}"
     ;;
 
   surplus)  # SIDECAR — OpenAI-compatible (dot-form ids); carries the full catalog

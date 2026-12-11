@@ -30,6 +30,9 @@ export const GATEWAY_REGISTRY = {
   // endpoint. No distinctive key prefix (dropdown-only, like UsePod/Venice).
   // Not a harness - there is no glm CLI; harness: glm is a dead name.
   glm: { label: 'GLM (Z.AI)', secretName: 'GLM_API_KEY', prefixes: [], domain: 'z.ai' },
+  // Atlas Cloud: Claude Code routed at Atlas Cloud's Anthropic-compatible
+  // /v1/messages endpoint. No distinctive key prefix (dropdown-only).
+  atlascloud: { label: 'Atlas Cloud', secretName: 'ATLASCLOUD_API_KEY', prefixes: [], domain: 'atlascloud.ai' },
   // HivemindOS Models: OpenAI-compatible, billed to a credit balance, bridged
   // by the claude-code-router sidecar (scripts/llm-gateway.sh). No key prefix,
   // so it is dropdown-only like UsePod/Venice. Last in the auto cascade.

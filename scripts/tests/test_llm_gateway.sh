@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the glm, openrouter, grok, surplus, venice and hivemindos arms of scripts/llm-gateway.sh.
+# Tests for the glm, atlascloud, openrouter, grok, surplus, venice and hivemindos arms of scripts/llm-gateway.sh.
 # The shim is SOURCED by the workflow, so these tests source it too. Each case
 # runs in a subshell so exported CLAUDE_CODE_* / ANTHROPIC_* vars don't leak.
 # Run: bash scripts/tests/test_llm_gateway.sh
@@ -84,6 +84,40 @@ glm_tier() {  # $1 = run model id; prints the GLM id the arm resolves
   source "$GW" >/dev/null
   [ "$MODEL" = "glm-x" ]
 ) && pass "glm: GLM_MODEL alone pins every tier" || bad "glm: GLM_MODEL alone pins every tier"
+
+# --- atlascloud arm (native; never talks to the network) -------------------
+atlas_tier() {  # $1 = run model id; prints "<MODEL>|<base url>|<auth token>"
+  ( unset ATLASCLOUD_MODEL ATLASCLOUD_MODEL_OPUS ATLASCLOUD_MODEL_SONNET ATLASCLOUD_MODEL_HAIKU ATLASCLOUD_ANTHROPIC_BASE_URL
+    export GATEWAY=atlascloud ATLASCLOUD_API_KEY=test-key MODEL="$1"
+    # shellcheck disable=SC1090
+    source "$GW" >/dev/null
+    echo "$MODEL|$ANTHROPIC_BASE_URL|$ANTHROPIC_AUTH_TOKEN" )
+}
+[ "$(atlas_tier claude-opus-5-5)" = "deepseek-ai/deepseek-v4-pro|https://api.atlascloud.ai|test-key" ] \
+  && pass "atlascloud: opus tier → deepseek-v4-pro @ api.atlascloud.ai" \
+  || bad "atlascloud: opus tier → deepseek-v4-pro (got $(atlas_tier claude-opus-5-5))"
+[ "$(atlas_tier claude-sonnet-5-5)" = "deepseek-ai/deepseek-v4-pro|https://api.atlascloud.ai|test-key" ] \
+  && pass "atlascloud: sonnet tier → deepseek-v4-pro" \
+  || bad "atlascloud: sonnet tier → deepseek-v4-pro (got $(atlas_tier claude-sonnet-5-5))"
+[ "$(atlas_tier claude-haiku-4-5-20251001)" = "deepseek-ai/deepseek-v4-flash|https://api.atlascloud.ai|test-key" ] \
+  && pass "atlascloud: haiku tier → deepseek-v4-flash" \
+  || bad "atlascloud: haiku tier → deepseek-v4-flash (got $(atlas_tier claude-haiku-4-5-20251001))"
+( export GATEWAY=atlascloud ATLASCLOUD_API_KEY=test-key MODEL=claude-haiku-4-5-20251001 ATLASCLOUD_MODEL=qwen/qwen3.7-plus
+  unset ATLASCLOUD_MODEL_HAIKU
+  # shellcheck disable=SC1090
+  source "$GW" >/dev/null
+  [ "$MODEL" = "qwen/qwen3.7-plus" ] && [ "$ANTHROPIC_DEFAULT_HAIKU_MODEL" = "qwen/qwen3.7-plus" ] && [ -z "${ANTHROPIC_API_KEY:-}" ]
+) && pass "atlascloud: ATLASCLOUD_MODEL alone pins every tier" || bad "atlascloud: ATLASCLOUD_MODEL alone pins every tier"
+( export GATEWAY=atlascloud MODEL=claude-sonnet-5
+  unset ATLASCLOUD_API_KEY
+  # shellcheck disable=SC1090
+  source "$GW" >/dev/null 2>&1
+) && bad "atlascloud: no ATLASCLOUD_API_KEY → refuse" || pass "atlascloud: no ATLASCLOUD_API_KEY → refuse"
+( export GATEWAY=auto AEON_LIST_CANDIDATES=1 ATLASCLOUD_API_KEY=test-key HIVEMINDOS_CREDIT_TOKEN=test-token
+  unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY GATEWAY_ORDER
+  [ "$(bash "$GW")" = "atlascloud hivemindos" ]
+) && pass "gateway=auto lists atlascloud after glm, before hivemindos" \
+  || bad "gateway=auto lists atlascloud after glm, before hivemindos"
 
 # --- surplus + venice arms (sidecar; AEON_GATEWAY_DRY_RUN stands in for ccr) --
 sidecar_model() {  # $1 = gateway, $2 = run model id ("" = unset); prints model=
@@ -269,7 +303,7 @@ hm_src() {
 
 # 11. gateway=auto picks it up when the credit token is the only credential set.
 ( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=auto AEON_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
-  unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY
+  unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY ATLASCLOUD_API_KEY
   [ "$(bash "$GW")" = "hivemindos" ]
 ) && pass "gateway=auto resolves to hivemindos on the credit token alone" \
   || bad "gateway=auto resolves to hivemindos on the credit token alone"

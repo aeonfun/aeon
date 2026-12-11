@@ -549,6 +549,10 @@ jobs:
           GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
           GROK_MODEL: ${{ vars.GROK_MODEL }}
           GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          ATLASCLOUD_MODEL: ${{ vars.ATLASCLOUD_MODEL }}
+          ATLASCLOUD_MODEL_SONNET: ${{ vars.ATLASCLOUD_MODEL_SONNET }}
+          ATLASCLOUD_MODEL_OPUS: ${{ vars.ATLASCLOUD_MODEL_OPUS }}
+          ATLASCLOUD_MODEL_HAIKU: ${{ vars.ATLASCLOUD_MODEL_HAIKU }}
           CCR_LOG: ${{ vars.CCR_LOG }}
           # Optional Langfuse observability — traces the conversational-reply run
           # (scripts/langfuse-otel.sh; no-op unless both LANGFUSE_* keys are set).
@@ -596,6 +600,7 @@ jobs:
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          ATLASCLOUD_API_KEY: ${{ secrets.ATLASCLOUD_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
