@@ -38,6 +38,8 @@ That single command:
 
 An install never replaces a skill that came from somewhere else. If `skills/<slug>` already exists, the installer goes ahead only when `skills.lock` records that skill as installed from the same repo (an update of your own install). A first-party skill, a skill from another pack, or a directory `skills.lock` knows nothing about is refused, and `--force` does not change that: it accepts a scan finding, it does not authorise deleting another skill. To replace one on purpose, remove the directory first. `bin/add-skill` follows the same rule.
 
+The slug `security` is reserved, in any letter case. `skills/security` holds `trusted-sources.txt`, the list of sources that skip the security scan, so neither installer will create or replace that directory, whether or not it exists yet.
+
 Run `bin/install-skill-pack --help` for the full flag list.
 
 ---
@@ -297,3 +299,4 @@ Community skill packs live in their own repos and install as one bundle. The aut
 | [SpecStream Pack](https://github.com/specstream/search-web-skill/tree/main/aeon) (`--path aeon`) | 1 | Live web search through the SpecStream Search API: a short answer with the page it was read from, then ranked sources. Needs a paid SpecStream API key (new accounts start with $10 of credit). |
 | [Orric, by Breakra](https://github.com/danbuildss/orric-aeon) | 3 | API-contract checks: watch OpenAPI specs, PR comments on spec changes in your own repos, and breaking changes shipped as patch/minor releases, with deterministic Breakra verdicts. |
 | [WebRouter Pack](https://github.com/yogev-nimble/aeon-skill-pack-webrouter) | 1 | Keyless web search and page reads through WebRouter: a sourced digest from whichever free backend answers, with a WebSearch fallback. No API key. |
+| [Enclaus Pack](https://github.com/enclaus/aeon-skills) | 2 | Exploit checks on live Robinhood Chain (4663) contracts: a free, keyless check by address with its limits, and a sealed proof-of-exploit task draft that runs on a pinned fork of the real state and that a human posts and funds. Read-only, never signs. |
