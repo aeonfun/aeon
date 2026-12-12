@@ -344,6 +344,39 @@ _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
 # skill carries a handful, so the cap sits far above any real use and keeps the
 # per-file cost linear rather than quadratic.
 MAX_TRACKED = 256
+
+# Commands that copy their input/arguments to stdout verbatim. A secret passed
+# to one of these and redirected (or captured with `$(...)`) is the secret
+# itself; a secret passed as an argument to any other command (`cast wallet
+# address --private-key $PK`, `cast send ... > out.json`) yields a *derived*
+# value -- an address, a tx receipt -- which is not tracked as the key.
+_VERBATIM_CMD = re.compile(r"^\s*(?:echo|printf|cat|tee|printenv|env)\b")
+_CMD_SUBST = re.compile(r"^\s*[\"']?\s*(?:\$\(|`)")
+
+
+def _writer_of(line: str, pos: int) -> str:
+    """The first command of the pipeline whose output a redirect at `pos`
+    writes: the statement holding `pos`, cut back to its first `|` stage."""
+    head = line[:pos]
+    start = 0
+    for sep in (";", "&&", "||", "$(", "`"):
+        i = head.rfind(sep)
+        if i != -1:
+            start = max(start, i + len(sep))
+    return head[start:].split("|", 1)[0]
+
+
+def _emits_secret(writer: str) -> bool:
+    """True when the writing command copies a secret verbatim (`echo`,
+    `printf`, `cat`, ...) or there is no command at all (a bare `> f`)."""
+    return not writer.strip() or bool(_VERBATIM_CMD.match(writer))
+
+
+def _is_derived(rhs: str) -> bool:
+    """An assignment from command substitution whose command is not a
+    verbatim emitter: the value is derived from the secret, not the secret."""
+    m = _CMD_SUBST.match(rhs)
+    return m is not None and not _VERBATIM_CMD.match(rhs[m.end():])
 # Any indent: skill docs put fences inside numbered / bulleted list items.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
 
@@ -504,6 +537,11 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
         for am in _ALIAS_ASSIGN.finditer(raw):
             name = am.group(1)
             rhs = _rhs_after_assign(raw, am.end())
+            if _is_derived(rhs):
+                # `ADDR=$(cast wallet address --private-key $PK)`: the value
+                # is derived from the key (an address), not the key itself.
+                aliases.pop(name, None)
+                continue
             sm = SECRET_REF.search(rhs)
             if sm is not None:
                 if name in aliases or len(aliases) < MAX_TRACKED:
@@ -526,6 +564,11 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
         for rm in _REDIRECT_TO_FILE.finditer(raw):
             dest = _norm_path(rm.group(1))
             secret = _secret_on_line(raw)
+            if secret is not None and not _emits_secret(
+                    _writer_of(raw, rm.start())):
+                # The secret is an argument to a command whose *output* lands
+                # in the file (`cast send --private-key $PK > out.json`).
+                secret = None
             if secret is not None:
                 if dest in tainted_files or len(tainted_files) < MAX_TRACKED:
                     tainted_files[dest] = secret
