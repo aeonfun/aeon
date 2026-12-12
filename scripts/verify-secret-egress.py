@@ -148,24 +148,37 @@ _ENV_DUMP = re.compile(r"\bprintenv\b(?!\s+[A-Za-z_])|\benv\s*(?:\||>)", re.IGNO
 # the `=(?!=)` lookahead keeps `==` comparisons from reading as assignments.
 _ALIAS_ASSIGN = re.compile(
     r"(?:^|;|&&|\|\||\bthen\b|\bdo\b)\s*"
-    r"(?:export\s+|let\s+|var\s+|const\s+)?"
+    r"(?:export\s+|let\s+|var\s+|const\s+|local\s+|readonly\s+"
+    r"|(?:declare|typeset)\s+(?:-[A-Za-z]+\s+)*)?"
     r"([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*",
 )
 
 # A redirect that writes to a file: `> path` / `>> path`, capturing the path so
 # a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups)
 # and `/dev/null` are not tainted stores.
-_REDIRECT_TO_FILE = re.compile(r">>?\s*(?!&|/dev/null\b)([^\s;|&<>]+)")
+_REDIRECT_TO_FILE = re.compile(
+    r"(?:>>?|\btee\s+(?:-a\s+)?)\s*(?!&|/dev/null\b)"
+    r"(\"[^\"]+\"|'[^']+'|[^\s;|&<>]+)"
+)
+
+
+def _norm_path(path: str) -> str:
+    """Normalize a file reference so `"/tmp/k"`, `'k'`, `./k` and `k` compare
+    equal to the path they name."""
+    path = path.strip("\"'")
+    while path.startswith("./"):
+        path = path[2:]
+    return path
 
 # A reference that reads a file into an outbound call on a later line:
 # `@path` / `@/path` (curl upload), `< path` (stdin redirect),
 # `--upload-file path` / `--post-file path` / `-T path`, or `cat path`. The
 # captured path is matched against the set of files a secret was staged into.
 _FILE_READ = re.compile(
-    r"@([^\s;|&<>\"']+)"
-    r"|<\s*([^\s;|&<>\"']+)"
-    r"|(?:--upload-file|--post-file|-T)\s+([^\s;|&<>\"']+)"
-    r"|\bcat\s+([^\s;|&<>\"']+)",
+    r"@[\"']?([^\s;|&<>\"']+)"
+    r"|<\s*[\"']?([^\s;|&<>\"']+)"
+    r"|(?:--upload-file|--post-file|-T)\s+[\"']?([^\s;|&<>\"']+)"
+    r"|\bcat\s+[\"']?([^\s;|&<>\"']+)",
     re.IGNORECASE,
 )
 
@@ -372,6 +385,8 @@ def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
     secret's evidence text; else None."""
     for fr in _FILE_READ.finditer(line):
         read_path = next((g for g in fr.groups() if g), None)
+        if read_path is not None:
+            read_path = _norm_path(read_path)
         if read_path is not None and read_path in tainted_files:
             return f"{read_path} \u2190 {tainted_files[read_path]}"
     return None
@@ -509,7 +524,7 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
         # way as the alias map: a new destination is tracked only while there
         # is room, a known one is always refreshed or cleared.
         for rm in _REDIRECT_TO_FILE.finditer(raw):
-            dest = rm.group(1)
+            dest = _norm_path(rm.group(1))
             secret = _secret_on_line(raw)
             if secret is not None:
                 if dest in tainted_files or len(tainted_files) < MAX_TRACKED:
