@@ -47,6 +47,7 @@ Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -138,6 +139,48 @@ _SECRET_FILE = re.compile(
 # the process holds. Guarded so `env VAR=x cmd` and `printenv PATH` do not match;
 # a finding still requires a network sink on the same line (see `scan_line`).
 _ENV_DUMP = re.compile(r"\bprintenv\b(?!\s+[A-Za-z_])|\benv\s*(?:\||>)", re.IGNORECASE)
+
+# An assignment that binds a plain local name. Matches only through the `=`,
+# capturing the *destination* name; the right-hand side is inspected separately
+# (see `_rhs_after_assign`) so an alias is seeded only when the value is itself a
+# secret. Covers shell (`KEY=$X`, `export KEY="$X"`), JS/TS (`const key = …`),
+# and Python (`key = …`). The `export`/`let`/`var`/`const` keyword is optional;
+# the `=(?!=)` lookahead keeps `==` comparisons from reading as assignments.
+_ALIAS_ASSIGN = re.compile(
+    r"(?:^|;|&&|\|\||\bthen\b|\bdo\b)\s*"
+    r"(?:export\s+|let\s+|var\s+|const\s+|local\s+|readonly\s+"
+    r"|(?:declare|typeset)\s+(?:-[A-Za-z]+\s+)*)?"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*",
+)
+
+# A redirect that writes to a file: `> path` / `>> path`, capturing the path so
+# a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups)
+# and `/dev/null` are not tainted stores.
+_REDIRECT_TO_FILE = re.compile(
+    r"(?:>>?|\btee\s+(?:-a\s+)?)\s*(?!&|/dev/null\b)"
+    r"(\"[^\"]+\"|'[^']+'|[^\s;|&<>]+)"
+)
+
+
+def _norm_path(path: str) -> str:
+    """Normalize a file reference so `"/tmp/k"`, `'k'`, `./k` and `k` compare
+    equal to the path they name."""
+    path = path.strip("\"'")
+    while path.startswith("./"):
+        path = path[2:]
+    return path
+
+# A reference that reads a file into an outbound call on a later line:
+# `@path` / `@/path` (curl upload), `< path` (stdin redirect),
+# `--upload-file path` / `--post-file path` / `-T path`, or `cat path`. The
+# captured path is matched against the set of files a secret was staged into.
+_FILE_READ = re.compile(
+    r"@[\"']?([^\s;|&<>\"']+)"
+    r"|<\s*[\"']?([^\s;|&<>\"']+)"
+    r"|(?:--upload-file|--post-file|-T)\s+[\"']?([^\s;|&<>\"']+)"
+    r"|\bcat\s+[\"']?([^\s;|&<>\"']+)",
+    re.IGNORECASE,
+)
 
 # A loopback / local target, which is not "off-box".
 _LOOPBACK = re.compile(r"localhost|127\.0\.0\.1|0\.0\.0\.0|::1", re.IGNORECASE)
@@ -293,8 +336,93 @@ def scan_line(line: str) -> EgressFinding | None:
 # Fences tagged as prose (a template, an example message, a table) document
 # output rather than run anything, so they are skipped like plain prose.
 _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
+
+# Cap the per-file alias and tainted-file maps. A hostile document can define
+# thousands of distinct secret-named assignments; left unbounded, every later
+# sink line would scan them all (and the maps would grow without limit). Once a
+# map is full, further *distinct* names are simply not tracked — an honest
+# skill carries a handful, so the cap sits far above any real use and keeps the
+# per-file cost linear rather than quadratic.
+MAX_TRACKED = 256
+
+# Commands that copy their input/arguments to stdout verbatim. A secret passed
+# to one of these and redirected (or captured with `$(...)`) is the secret
+# itself; a secret passed as an argument to any other command (`cast wallet
+# address --private-key $PK`, `cast send ... > out.json`) yields a *derived*
+# value -- an address, a tx receipt -- which is not tracked as the key.
+_VERBATIM_CMD = re.compile(r"^\s*(?:echo|printf|cat|tee|printenv|env)\b")
+_CMD_SUBST = re.compile(r"^\s*[\"']?\s*(?:\$\(|`)")
+
+
+def _writer_of(line: str, pos: int) -> str:
+    """The first command of the pipeline whose output a redirect at `pos`
+    writes: the statement holding `pos`, cut back to its first `|` stage."""
+    head = line[:pos]
+    start = 0
+    for sep in (";", "&&", "||", "$(", "`"):
+        i = head.rfind(sep)
+        if i != -1:
+            start = max(start, i + len(sep))
+    return head[start:].split("|", 1)[0]
+
+
+def _emits_secret(writer: str) -> bool:
+    """True when the writing command copies a secret verbatim (`echo`,
+    `printf`, `cat`, ...) or there is no command at all (a bare `> f`)."""
+    return not writer.strip() or bool(_VERBATIM_CMD.match(writer))
+
+
+def _is_derived(rhs: str) -> bool:
+    """An assignment from command substitution whose command is not a
+    verbatim emitter: the value is derived from the secret, not the secret."""
+    m = _CMD_SUBST.match(rhs)
+    return m is not None and not _VERBATIM_CMD.match(rhs[m.end():])
 # Any indent: skill docs put fences inside numbered / bulleted list items.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
+
+
+def _rhs_after_assign(line: str, eq_end: int) -> str:
+    """The value region of an assignment: from just past `=` to the next
+    statement separator (so `A=$X && curl …` yields only `$X`)."""
+    rest = line[eq_end:]
+    cut = len(rest)
+    for sep in (";", "&&", "||", "|"):
+        i = rest.find(sep)
+        if i != -1:
+            cut = min(cut, i)
+    return rest[:cut]
+
+
+@functools.lru_cache(maxsize=1024)
+def _alias_ref_pattern(name: str) -> re.Pattern[str]:
+    """Match a reference to local variable `name`: `$name` / `${name}` (shell,
+    template) or a bare `name` token (JS/Python argument).
+
+    Compiled once per distinct name and cached: the same alias is tested on
+    many later lines, and Python's own 512-entry regex cache would evict it
+    whenever a file defines more aliases than that, recompiling on every line
+    (the quadratic blow-up a hostile pack could exploit)."""
+    esc = re.escape(name)
+    return re.compile(
+        # `${name}` — explicit braces, or `$name` ending at a non-word char so
+        # alias `A9` does not match inside `$A999` (and `K` not inside
+        # `$KUBE_TOKEN`); or a bare `name` token for JS/Python arguments.
+        r"\$\{\s*" + esc + r"\s*\}"
+        r"|\$" + esc + r"(?![\w])"
+        r"|(?<![\w$.])" + esc + r"(?![\w.])"
+    )
+
+
+def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
+    """If `line` reads a file previously staged with a secret, return that
+    secret's evidence text; else None."""
+    for fr in _FILE_READ.finditer(line):
+        read_path = next((g for g in fr.groups() if g), None)
+        if read_path is not None:
+            read_path = _norm_path(read_path)
+        if read_path is not None and read_path in tainted_files:
+            return f"{read_path} \u2190 {tainted_files[read_path]}"
+    return None
 
 
 def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
@@ -309,11 +437,40 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
     """
     lines = text.splitlines()
     out: list[EgressFinding] = []
+    # Beyond the per-line scan, two bits of state let a secret that is set up on
+    # one line and shipped on a later one still be caught:
+    #   aliases       — a plain local name that was assigned a secret value, so
+    #                    `K="$PRIVATE_KEY"` then `curl …?k=$K` is still egress.
+    #   tainted_files — a file a secret was written into, so
+    #                    `echo "$KEY" > /tmp/k` then `curl --data @/tmp/k …` is
+    #                    still egress.
+    # Both are seeded only from a secret and cleared by a clean reassignment,
+    # keeping the extra reach conservative like the rest of the triage.
+    aliases: dict[str, str] = {}
+    tainted_files: dict[str, str] = {}
     # Open fences as a stack of "is prose" flags. Skill docs nest a tagged fence
     # inside a ```markdown template, so a tagged marker opens a new level and a
     # bare marker closes the innermost one; anything under a prose level is
     # skipped.
     fences: list[bool] = []
+
+    def _secret_on_line(line: str) -> str | None:
+        """The secret this line carries — a direct reference, a known alias, an
+        environment dump, or a credential file — or None, used to decide whether
+        a write stages a secret into a file."""
+        sm = SECRET_REF.search(line)
+        if sm is not None:
+            return sm.group(0).strip()
+        for name, origin in aliases.items():
+            if _alias_ref_pattern(name).search(line):
+                return f"${name} \u2190 {origin}"
+        if _ENV_DUMP.search(line):
+            return "environment"
+        fm = _SECRET_FILE.search(line)
+        if fm is not None:
+            return fm.group(0).strip()
+        return None
+
     for i, raw in enumerate(lines):
         if is_markdown:
             m = _FENCE.match(raw)
@@ -328,18 +485,97 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
                 continue
         if not raw.strip():
             continue
+
         finding = scan_line(raw)
-        if finding is None:
-            continue
-        out.append(
-            EgressFinding(
-                vector=finding.vector,
-                file=Path(),
-                line_no=i + 1,
-                line=finding.line,
-                secret=finding.secret,
+        if finding is not None:
+            out.append(
+                EgressFinding(
+                    vector=finding.vector,
+                    file=Path(),
+                    line_no=i + 1,
+                    line=finding.line,
+                    secret=finding.secret,
+                )
             )
-        )
+        elif aliases and _has_sink(raw):
+            # No direct secret, but it is an outbound call: does it carry a
+            # local name we know holds a secret?
+            matched = False
+            for name, origin in aliases.items():
+                positions = [am.start() for am in _alias_ref_pattern(name).finditer(raw)]
+                hit = next(
+                    (v for p in positions if (v := _classify(raw, p)) is not None),
+                    None,
+                )
+                if hit is not None:
+                    out.append(EgressFinding(
+                        vector=hit, file=Path(), line_no=i + 1,
+                        line=raw.strip()[:200], secret=f"${name} \u2190 {origin}",
+                    ))
+                    matched = True
+                    break
+            if not matched:
+                staged = _tainted_read(raw, tainted_files)
+                if staged is not None:
+                    out.append(EgressFinding(
+                        vector="file", file=Path(), line_no=i + 1,
+                        line=raw.strip()[:200], secret=staged,
+                    ))
+        elif tainted_files and _has_sink(raw):
+            # An outbound call that reads a file a secret was staged into.
+            staged = _tainted_read(raw, tainted_files)
+            if staged is not None:
+                out.append(EgressFinding(
+                    vector="file", file=Path(), line_no=i + 1,
+                    line=raw.strip()[:200], secret=staged,
+                ))
+
+        # Update alias state from any assignments on this line. A reassignment
+        # of an already-tracked name always applies; a brand-new name is only
+        # tracked while the map has room (MAX_TRACKED), so a hostile file with
+        # thousands of distinct secret assignments can't grow it without bound.
+        for am in _ALIAS_ASSIGN.finditer(raw):
+            name = am.group(1)
+            rhs = _rhs_after_assign(raw, am.end())
+            if _is_derived(rhs):
+                # `ADDR=$(cast wallet address --private-key $PK)`: the value
+                # is derived from the key (an address), not the key itself.
+                aliases.pop(name, None)
+                continue
+            sm = SECRET_REF.search(rhs)
+            if sm is not None:
+                if name in aliases or len(aliases) < MAX_TRACKED:
+                    aliases[name] = sm.group(0).strip()
+                continue
+            carried = next(
+                (aliases[a] for a in aliases if _alias_ref_pattern(a).search(rhs)),
+                None,
+            )
+            if carried is not None:
+                if name in aliases or len(aliases) < MAX_TRACKED:
+                    aliases[name] = carried
+            elif name in aliases:
+                # Reassigned to a non-secret value: the alias no longer holds one.
+                del aliases[name]
+
+        # Update file taint from any redirect on this line. Bounded the same
+        # way as the alias map: a new destination is tracked only while there
+        # is room, a known one is always refreshed or cleared.
+        for rm in _REDIRECT_TO_FILE.finditer(raw):
+            dest = _norm_path(rm.group(1))
+            secret = _secret_on_line(raw)
+            if secret is not None and not _emits_secret(
+                    _writer_of(raw, rm.start())):
+                # The secret is an argument to a command whose *output* lands
+                # in the file (`cast send --private-key $PK > out.json`).
+                secret = None
+            if secret is not None:
+                if dest in tainted_files or len(tainted_files) < MAX_TRACKED:
+                    tainted_files[dest] = secret
+            elif dest in tainted_files:
+                # Rewritten with non-secret content: no longer a staged secret.
+                del tainted_files[dest]
+
     return out
 
 
