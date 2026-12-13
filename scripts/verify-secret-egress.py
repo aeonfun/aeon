@@ -336,6 +336,15 @@ def scan_line(line: str) -> EgressFinding | None:
 # output rather than run anything, so they are skipped like plain prose.
 _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
 
+# A heredoc opener `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"` (not a `<<<`
+# here-string). A quoted delimiter disables expansion, so `$SECRET` in its body
+# is literal text, not the secret.
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# `<<` is a shift operator in these languages, not a heredoc.
+_NON_SHELL_SUFFIXES = frozenset(
+    {".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"}
+)
+
 # Commands that copy their input/arguments to stdout verbatim. A secret passed
 # to one of these and redirected (or captured with `$(...)`) is the secret
 # itself; a secret passed as an argument to any other command (`cast wallet
@@ -424,7 +433,8 @@ def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
     return None
 
 
-def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
+def scan_text(text: str, *, is_markdown: bool = False,
+              shell_like: bool = True) -> list[EgressFinding]:
     """Scan a blob of text for secret-egress lines.
 
     For Markdown only fenced code blocks are scanned — prose that merely quotes
@@ -452,6 +462,10 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
     # bare marker closes the innermost one; anything under a prose level is
     # skipped.
     fences: list[bool] = []
+    # Open heredoc: (delimiter, strip_tabs, feeds_sink, dest_file, body_secret).
+    # Its body lines are the stdin of the opening line's command, so a secret
+    # in them goes wherever that command sends it.
+    heredoc: tuple[str, bool, bool, str | None, str | None] | None = None
 
     def _secret_on_line(line: str) -> str | None:
         """The secret this line carries — a direct reference, a known alias, an
@@ -481,6 +495,28 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
                 continue
             if not fences or any(fences):
                 continue
+        if heredoc is not None:
+            delim, strip_tabs, feeds_sink, dest, body_secret = heredoc
+            body = raw.lstrip("\t") if strip_tabs else raw
+            if body.rstrip() == delim:
+                if dest is not None:
+                    if body_secret is not None:
+                        tainted_files[dest] = body_secret
+                    else:
+                        tainted_files.pop(dest, None)
+                heredoc = None
+                continue
+            secret = _secret_on_line(raw)
+            if secret is not None:
+                if feeds_sink:
+                    out.append(EgressFinding(
+                        vector="body", file=Path(), line_no=i + 1,
+                        line=raw.strip()[:200], secret=secret,
+                    ))
+                elif body_secret is None:
+                    body_secret = secret
+            heredoc = (delim, strip_tabs, feeds_sink, dest, body_secret)
+            continue
         if not raw.strip():
             continue
 
@@ -550,6 +586,29 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
 
         # Update file taint from any redirect on this line. Reads are a dict
         # lookup per path on the line, so this map is not capped either.
+        # A heredoc opens here: the following lines up to its delimiter are the
+        # stdin of this line's command. If that command is an outbound call the
+        # body is sent; if it is a verbatim writer redirected to a file
+        # (`cat > f <<EOF`), the body stages that file.
+        hm = _HEREDOC.search(raw) if shell_like else None
+        if hm is not None:
+            strip_tabs = raw[hm.start():hm.start() + 3] == "<<-"
+            dest = None
+            feeds_sink = _has_sink(raw)
+            if not feeds_sink:
+                rm = _REDIRECT_TO_FILE.search(raw)
+                if rm is not None and _emits_secret(_writer_of(raw, rm.start())):
+                    dest = _norm_path(rm.group(1))
+            if hm.group(1):
+                # Quoted delimiter: the body is literal and carries no secret,
+                # but it still overwrites any file it is written into.
+                if dest is not None:
+                    tainted_files.pop(dest, None)
+                heredoc = (hm.group(2), strip_tabs, False, None, None)
+            else:
+                heredoc = (hm.group(2), strip_tabs, feeds_sink, dest, None)
+            continue
+
         for rm in _REDIRECT_TO_FILE.finditer(raw):
             dest = _norm_path(rm.group(1))
             secret = _secret_on_line(raw)
@@ -736,7 +795,8 @@ def _scan_skill(skill: Skill) -> list[EgressFinding]:
         except OSError:
             continue
         is_markdown = path.suffix.lower() == ".md"
-        for f in scan_text(text, is_markdown=is_markdown):
+        shell_like = path.suffix.lower() not in _NON_SHELL_SUFFIXES
+        for f in scan_text(text, is_markdown=is_markdown, shell_like=shell_like):
             found.append(
                 EgressFinding(vector=f.vector, file=path, line_no=f.line_no,
                               line=f.line, secret=f.secret)

