@@ -7,13 +7,13 @@ This skill is vendored from [wheresryan22/anatomy](https://github.com/wheresryan
 - upstream runtime: Node.js 20.10+ and Chrome or Chromium
 - upstream validation: `evals/evals.json`, the example build scripts, geometry audits, and browser capture/drive scripts
 
-## What Aeon changed
+## What Diel Cloud changed
 
 The remaining upstream files are kept byte-identical, except:
 
-- `SKILL.md`: Aeon frontmatter (`metadata.title`, `category`, `var`, `capabilities`) and the `Aeon runtime integration` section at the top. That section overrides the upstream text below it on Aeon (headless runs, a Figure-scale size cap for the 50-minute job, building in a scratch copy, committing the figure under `output/anatomy/`, notify). The body from `# Anatomy` down is verbatim.
+- `SKILL.md`: Diel Cloud frontmatter (`metadata.title`, `category`, `var`, `capabilities`) and the `Diel Cloud runtime integration` section at the top. That section overrides the upstream text below it on Diel Cloud (headless runs, a Figure-scale size cap for the 50-minute job, building in a scratch copy, committing the figure under `output/anatomy/`, notify). The body from `# Anatomy` down is verbatim.
 - `.gitignore`: one added line, `examples/**/*.html`, so a figure or example built in place is never committed by the run's `git add -A`.
-- `UPSTREAM.md`: this file (Aeon only).
+- `UPSTREAM.md`: this file (Diel Cloud only).
 
 ## Removed from the vendored copy
 
@@ -29,6 +29,6 @@ To restore any of them: `git clone https://github.com/wheresryan22/anatomy && gi
 
 ## Known test gaps
 
-- The upstream React fixture tests (`scripts/react-*.test.mjs`) need `typescript` and `esbuild`, which this repo does not install, so they fail here. No dependencies were added for them; Aeon runs use the framework-free path.
+- The upstream React fixture tests (`scripts/react-*.test.mjs`) need `typescript` and `esbuild`, which this repo does not install, so they fail here. No dependencies were added for them; Diel Cloud runs use the framework-free path.
 - `scripts/orbit-sampling.test.mjs` reads `examples/turning-dial/turning-dial-verify-light.html`; build it first with `node examples/turning-dial/build.mjs --light --verify`.
-- Aeon CI runs `scripts/tests/test_anatomy_integration.sh`, which checks the integration (files, frontmatter, Aeon section, disabled by default, catalog entry, no committed example pages), not the upstream test suite.
+- Diel Cloud CI runs `scripts/tests/test_anatomy_integration.sh`, which checks the integration (files, frontmatter, Diel Cloud section, disabled by default, catalog entry, no committed example pages), not the upstream test suite.

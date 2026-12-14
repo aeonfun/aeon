@@ -32,9 +32,9 @@ The server is wired from the dashboard MCP panel: one-click **Connect** (OAuth) 
 - **401 / invalid token** → the OAuth refresh failed (see `docs/mcp-oauth.md`) or the key was revoked. Log `FLOVIA_AUTH_STALE`, notify the operator to reconnect once, and exit.
 - **A refusal reply** carries `explanation` (`by`, `code`, `executed`, `meaning`, `next_step`). Follow `next_step`; `FLOVIA_WINDOW_FULL` when a free window is exhausted (the reply says when it resets).
 
-## Aeon runs (scheduled or dispatched)
+## Diel Cloud runs (scheduled or dispatched)
 
-An Aeon run has no user to talk to:
+An Diel Cloud run has no user to talk to:
 
 - **Ask nothing.** No consent question, no "pick a next step" prompt - `next_options` in a reply are listed in the notify as suggestions, never executed.
 - **Read-only.** Flovia can prepare unsigned swaps and Hyperliquid actions; never call those tools. Read tools only (`flovia_nansen`, `flovia_coingecko`, `flovia_quicknode`, `flovia_zerion`, `flovia_exa`, `flovia_firecrawl`, `flovia_status`, `flovia_usage_today`, `flovia_lookup`, `flovia_services` list). `flovia_openai`/`flovia_minimax`/`flovia_fal`/`flovia_runway` are generation tools - off by default; use only if `${var}` explicitly asks.
@@ -65,7 +65,7 @@ Trace every figure to a tool response; cite source URLs for Exa results. Disting
 
 ### 4. Notify
 
-Deliver via `./notify -f <file>`: the answer, the evidence, allowance state if a window crossed 75%, and `next_options` as text suggestions. Exactly one `./notify` call per run - it overwrites `$AEON_PENDING_DIR/.pending-flovia.md` which becomes the chain artifact `output/.chains/flovia.md`.
+Deliver via `./notify -f <file>`: the answer, the evidence, allowance state if a window crossed 75%, and `next_options` as text suggestions. Exactly one `./notify` call per run - it overwrites `$DIELCLOUD_PENDING_DIR/.pending-flovia.md` which becomes the chain artifact `output/.chains/flovia.md`.
 
 ### 5. Result record
 

@@ -77,18 +77,18 @@ Write the resolved entities to a scratch variable — you'll pin them into every
 
 **Fetch note**: Reddit public `.json` works unauthenticated but caps at ~10 req/min per IP and **requires a descriptive User-Agent** or it returns empty `{}` 200s. If curl fails or returns empty, use **WebFetch** on the same URL.
 
-User-Agent format: `aeon-bot:last30:v1 (by /u/aeon-agent)`
+User-Agent format: `diel-cloud-bot:last30:v1 (by /u/aeon-agent)`
 
 For each identified subreddit (up to 4), fetch top posts from the window using `old.reddit.com` (subreddit-restricted top-of-month), one call per subreddit with the subreddit and `TOPIC_ENC` written in literally:
 
 ```bash
-curl -sL -A 'aeon-bot:last30:v1 (by /u/aeon-agent)' \
+curl -sL -A 'diel-cloud-bot:last30:v1 (by /u/aeon-agent)' \
   "https://old.reddit.com/r/<SUBREDDIT>/search.json?q=<TOPIC_ENC>&restrict_sr=on&sort=top&t=month&limit=15"
 ```
 
 Broad cross-subreddit search:
 ```bash
-curl -sL -A 'aeon-bot:last30:v1 (by /u/aeon-agent)' \
+curl -sL -A 'diel-cloud-bot:last30:v1 (by /u/aeon-agent)' \
   "https://old.reddit.com/search.json?q=<TOPIC_ENC>&sort=top&t=month&limit=25"
 ```
 
@@ -99,7 +99,7 @@ Extract per post: `title`, `selftext` (first 500 chars), `score`, `num_comments`
 **Quick mode:** broad search only, 15 posts.
 **Full mode:** all identified subreddits + broad search. For the top 3-5 threads by `score + num_comments`, fetch top comments, one call per thread:
 ```bash
-curl -sL -A 'aeon-bot:last30:v1 (by /u/aeon-agent)' \
+curl -sL -A 'diel-cloud-bot:last30:v1 (by /u/aeon-agent)' \
   "https://old.reddit.com/r/<SUBREDDIT>/comments/<POST_ID>.json?sort=top&limit=10"
 ```
 

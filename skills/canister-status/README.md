@@ -16,7 +16,7 @@ memory size.
 ## Run
 
 ```bash
-gh workflow run aeon.yml --ref main -f skill=canister-status -f var=ryjl3-tyaaa-aaaaa-aaaba-cai
+gh workflow run diel-cloud.yml --ref main -f skill=canister-status -f var=ryjl3-tyaaa-aaaaa-aaaba-cai
 ```
 
 Empty `var` reads a `## Watch` list from `memory/topics/icp-canisters.md`.
