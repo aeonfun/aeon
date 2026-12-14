@@ -363,38 +363,57 @@ _NON_SHELL_SUFFIXES = frozenset({
     ".java", ".kt", ".swift", ".cs", ".scala",
 })
 
-# Commands that copy their input/arguments to stdout verbatim. A secret passed
-# to one of these and redirected (or captured with `$(...)`) is the secret
-# itself; a secret passed as an argument to any other command (`cast wallet
-# address --private-key $PK`, `cast send ... > out.json`) yields a *derived*
-# value -- an address, a tx receipt -- which is not tracked as the key.
-_VERBATIM_CMD = re.compile(r"^\s*(?:echo|printf|cat|tee|printenv|env)\b")
+# Commands that turn a key into a value that is not the key: an address, a
+# signature, a tx receipt, a hash. A secret passed through one of these and
+# redirected (or captured with `$(...)`) is *derived* and not tracked as the
+# key (`ADDR=$(cast wallet address --private-key $PK)`, `cast send ... > out`).
+# Every other command keeps the taint: echo/printf/cat copy it as is, and
+# encoders or body builders (`base64`, `xxd`, `jq --arg`, `sed`, `python3 -c`)
+# still carry it in a form that is trivially reversed.
+_DERIVER_CMD = re.compile(
+    # Wrappers that run the next word as the command.
+    r"^\s*(?:(?:sudo(?:\s+-\S+)*|command|exec|nohup|time"
+    r"|env(?:\s+-\S+)*(?:\s+[A-Za-z_]\w*=\S*)*)\s+)*"
+    r"[\"']?(?:\S*/)?"
+    r"(?:cast\s+(?:wallet\s+(?:address|addr|sign|sign-auth|verify|import)"
+    r"|send|mktx|publish|call|estimate|keccak|sig)\b"
+    r"|(?:sha(?:1|224|256|384|512)sum|md5sum|b2sum|shasum|cksum|keccak(?:256)?)\b"
+    r"|openssl\s+dgst\b"
+    r"|solana-keygen\s+pubkey\b|solana\s+address\b"
+    r"|ssh-keygen\s+-y\b)"
+)
 _CMD_SUBST = re.compile(r"^\s*[\"']?\s*(?:\$\(|`)")
 
 
 def _writer_of(line: str, pos: int) -> str:
-    """The first command of the pipeline whose output a redirect at `pos`
-    writes: the statement holding `pos`, cut back to its first `|` stage."""
+    """The pipeline whose output a redirect at `pos` writes: the statement
+    holding `pos`, with every `|` stage up to it."""
     head = line[:pos]
     start = 0
     for sep in (";", "&&", "||", "$(", "`"):
         i = head.rfind(sep)
         if i != -1:
             start = max(start, i + len(sep))
-    return head[start:].split("|", 1)[0]
+    return head[start:]
+
+
+def _derives(pipeline: str) -> bool:
+    """True when some stage of `pipeline` turns a key into a non-secret value
+    (`echo $PK | sha256sum`, `cast send --private-key $PK`)."""
+    return any(_DERIVER_CMD.match(stage) for stage in pipeline.split("|"))
 
 
 def _emits_secret(writer: str) -> bool:
-    """True when the writing command copies a secret verbatim (`echo`,
-    `printf`, `cat`, ...) or there is no command at all (a bare `> f`)."""
-    return not writer.strip() or bool(_VERBATIM_CMD.match(writer))
+    """True unless the writing pipeline holds a known one-way deriver: a bare
+    `> f`, `echo`, `jq --arg`, `base64`, `sudo echo` all write the secret."""
+    return not _derives(writer)
 
 
 def _is_derived(rhs: str) -> bool:
-    """An assignment from command substitution whose command is not a
-    verbatim emitter: the value is derived from the secret, not the secret."""
+    """An assignment from command substitution through a known one-way
+    deriver: the value is derived from the secret, not the secret."""
     m = _CMD_SUBST.match(rhs)
-    return m is not None and not _VERBATIM_CMD.match(rhs[m.end():])
+    return m is not None and _derives(rhs[m.end():])
 
 
 # Any indent: skill docs put fences inside numbered / bulleted list items.
