@@ -7,13 +7,13 @@ const SITE = 'https://www.aeon.fun'
 const CONNECT = `${SITE}/connect`
 
 export const site = {
-  name: 'Aeon',
+  name: 'Diel Cloud',
   tagline: 'Multiply yourself.',
   repo: REPO,
   url: SITE,
 
   cta: {
-    primary: { label: 'Run Aeon', href: CONNECT },
+    primary: { label: 'Run Diel Cloud', href: CONNECT },
   },
 
   social: {
@@ -38,7 +38,7 @@ export const site = {
   sections: {
     finalCta: {
       headline: ['One agent', 'was never enough.'],
-      cta: { label: 'Run Aeon', href: CONNECT },
+      cta: { label: 'Run Diel Cloud', href: CONNECT },
     },
     footer: {
       // The footer's line under the tagline; null = the close's headline. Empty, as on the live
@@ -48,7 +48,7 @@ export const site = {
         {
           title: 'Explore',
           links: [
-            { label: 'Run Aeon', href: CONNECT },
+            { label: 'Run Diel Cloud', href: CONNECT },
             { label: 'Docs', href: `${SITE}/docs` },
             { label: '$AEON', href: `${SITE}/transparency` },
             { label: 'Security', href: `${SITE}/security` },
@@ -83,7 +83,7 @@ export const site = {
 
   ui: {
     skipToContent: 'Skip to content',
-    home: 'Aeon - home',
+    home: 'Diel Cloud - home',
     beam: 'Send light out from the logo',
     openMenu: 'Open menu',
     closeMenu: 'Close menu',

@@ -153,7 +153,7 @@
     {
       "repo": "Svector-anu/epoch",
       "name": "Epoch Pack",
-      "description": "Your unattended software engineer, running inside your Aeon instance: spec, build, review, prove and a merge-ready verdict, each pinned to one commit. Opens pull requests; you merge.",
+      "description": "Your unattended software engineer, running inside your Diel Cloud instance: spec, build, review, prove and a merge-ready verdict, each pinned to one commit. Opens pull requests; you merge.",
       "author": "Svector-anu",
       "license": "MIT",
       "homepage": "https://github.com/Svector-anu/epoch",
