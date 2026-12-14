@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-WORKFLOW="$ROOT/.github/workflows/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WORKFLOW="$(runner_workflow "$ROOT")"
 
 choices=$(awk '
   /^      harness:$/ { in_harness=1; next }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for the cron-state commit paths in aeon.yml and
+# Regression test for the cron-state commit paths in diel-cloud.yml and
 # chain-runner.yml ("Update cron state"), run verbatim against a real bare
 # remote:
 #   - push race: another run pushes cron-state.json between our commit and our
@@ -11,7 +11,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-AEON="$ROOT/.github/workflows/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+AEON="$(runner_workflow "$ROOT")"
 CHAIN="$ROOT/.github/workflows/chain-runner.yml"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -35,7 +36,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 } > "$TMP/aeon-step.sh"
 grep -q 'apply_state_update' "$TMP/aeon-step.sh" && grep -q 'Failed to commit cron state' "$TMP/aeon-step.sh" \
   && ! grep -q '\${{' "$TMP/aeon-step.sh" \
-  || { echo "FAIL: aeon.yml extraction anchor drifted" >&2; cat "$TMP/aeon-step.sh" >&2; exit 1; }
+  || { echo "FAIL: runner workflow extraction anchor drifted" >&2; cat "$TMP/aeon-step.sh" >&2; exit 1; }
 
 {
   echo 'sleep() { :; }'
@@ -98,32 +99,32 @@ HOOK
 
 remote_state() { git -C "$1/remote.git" show main:memory/cron-state.json; }
 
-# --- aeon.yml: push race -------------------------------------------------------
+# --- runner: push race -------------------------------------------------------
 D="$TMP/a1"; setup "$D"; arm_race_on_first_push "$D"
 out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/aeon-step.sh" 2>&1)
 S=$(remote_state "$D")
-echo "$out" | grep -q 'Cron state updated: digest=failed' && pass "aeon.yml: cron stamp pushed after losing the push race" \
-  || { bad "aeon.yml: cron stamp not pushed after race"; echo "$out"; }
-[ "$(jq -r '.racer.last_status' <<<"$S")" = success ] && pass "aeon.yml: upstream's concurrent key survived" || bad "aeon.yml: upstream key lost: $S"
+echo "$out" | grep -q 'Cron state updated: digest=failed' && pass "runner: cron stamp pushed after losing the push race" \
+  || { bad "runner: cron stamp not pushed after race"; echo "$out"; }
+[ "$(jq -r '.racer.last_status' <<<"$S")" = success ] && pass "runner: upstream's concurrent key survived" || bad "runner: upstream key lost: $S"
 [ "$(jq -c '[.digest.last_status, .digest.total_runs, .digest.total_failures]' <<<"$S")" = '["failed",6,1]' ] \
-  && pass "aeon.yml: update re-applied once onto upstream's counters" || bad "aeon.yml: counters wrong: $(jq -c .digest <<<"$S")"
+  && pass "runner: update re-applied once onto upstream's counters" || bad "runner: counters wrong: $(jq -c .digest <<<"$S")"
 
-# --- aeon.yml: failed write-mode run left a dirty tree + upstream moved --------
+# --- runner: failed write-mode run left a dirty tree + upstream moved --------
 D="$TMP/a2"; setup "$D"; race "$D"
 printf 'half-edited\n' >> "$D/run/notes.txt"
 out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/aeon-step.sh" 2>&1)
 S=$(remote_state "$D")
 [ "$(jq -r '.digest.last_status' <<<"$S")" = failed ] && [ "$(jq -r '.racer.last_status' <<<"$S")" = success ] \
-  && pass "aeon.yml: failure recorded despite a dirty tree" || { bad "aeon.yml: dirty tree blocked the failure stamp: $S"; echo "$out"; }
-grep -q 'half-edited' "$D/run/notes.txt" && pass "aeon.yml: dirty working-tree edits preserved (autostash)" || bad "aeon.yml: dirty edits lost"
-git -C "$D/remote.git" show main:notes.txt | grep -q 'half-edited' && bad "aeon.yml: dirty edit leaked into the cron commit" \
-  || pass "aeon.yml: only cron-state was committed"
+  && pass "runner: failure recorded despite a dirty tree" || { bad "runner: dirty tree blocked the failure stamp: $S"; echo "$out"; }
+grep -q 'half-edited' "$D/run/notes.txt" && pass "runner: dirty working-tree edits preserved (autostash)" || bad "runner: dirty edits lost"
+git -C "$D/remote.git" show main:notes.txt | grep -q 'half-edited' && bad "runner: dirty edit leaked into the cron commit" \
+  || pass "runner: only cron-state was committed"
 
-# --- aeon.yml: idle-gated memory-flush (Run step skipped) counts as a success ---
+# --- runner: idle-gated memory-flush (Run step skipped) counts as a success ---
 D="$TMP/a3"; setup "$D"
 out=$(cd "$D/run" && T_OUTCOME=skipped IDLE_SKIP=true bash -e "$TMP/aeon-step.sh" 2>&1)
 [ "$(jq -r '.digest.last_status' <<<"$(remote_state "$D")")" = success ] \
-  && pass "aeon.yml: idle skip recorded as success" || { bad "aeon.yml: idle skip not recorded as success"; echo "$out"; }
+  && pass "runner: idle skip recorded as success" || { bad "runner: idle skip not recorded as success"; echo "$out"; }
 
 # --- chain-runner.yml: push race ----------------------------------------------
 D="$TMP/c1"; setup "$D"; arm_race_on_first_push "$D"

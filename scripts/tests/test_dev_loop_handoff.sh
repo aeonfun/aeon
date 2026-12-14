@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CHECK="$ROOT/scripts/dev-loop-pr.sh"
-CONFIG="$ROOT/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+CONFIG="$(config_file "$ROOT")"
 RUNNER="$ROOT/.github/workflows/chain-runner.yml"
 REVIEW_SKILL="$ROOT/skills/pr-review/SKILL.md"
 TMP=$(mktemp -d)

@@ -7,7 +7,8 @@
 # state from a real failure — see that step's own inline note).
 set -uo pipefail
 
-WORKFLOW="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/aeon.yml"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/tests/lib/runner-paths.sh"
+WORKFLOW="$(runner_workflow "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

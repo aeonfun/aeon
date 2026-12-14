@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for aeon.yml's "Read-only capability guard" step: a
+# Regression test for diel-cloud.yml's "Read-only capability guard" step: a
 # successful read-only skill's run-log entry must carry its real captured
 # output under a "### <skill>" heading (the shape every read-only SKILL.md's
 # own instructions look for on the next run's dedup/diff), not a
@@ -7,7 +7,8 @@
 # to the stub so nothing stale gets logged as this run's result.
 set -uo pipefail
 
-WORKFLOW="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/aeon.yml"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/tests/lib/runner-paths.sh"
+WORKFLOW="$(runner_workflow "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
