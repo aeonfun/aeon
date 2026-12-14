@@ -86,7 +86,7 @@ Flag these conditions:
 
 #### P3 — Missing scheduled skills
 
-Read `diel-cloud.yml` for enabled skills with schedules. Cross-reference with `memory/cron-state.json`:
+Read `diel-cloud.yml` for enabled skills with schedules (here and below, `diel-cloud.yml` means the config file at the path `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (the legacy `aeon.yml` while the repo still has it, else `diel-cloud.yml`)). Cross-reference with `memory/cron-state.json`:
 - If an enabled skill has **no entry at all** in the state file, it has never been dispatched by the scheduler.
 - If a skill's `last_success` is **>2x its schedule interval** old (e.g., a daily skill hasn't succeeded in >48h), flag it.
 

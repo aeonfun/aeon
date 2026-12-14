@@ -42,7 +42,7 @@ Never prove `create-prove` by recursively dispatching itself. Exit `PROVE_UNSUPP
    gh workflow run diel-cloud.yml --repo "$repo" --ref "$head_branch" \
      -f skill="$skill" -f var="$proof_var" -f dispatch_id="$dispatch_id"
    ```
-   Discover the run only by the exact correlated run title, using the same rule as `chain-runner.yml`. Never select merely the newest run for that skill.
+   A target branch that has not synced the rename yet has no `.github/workflows/diel-cloud.yml`: then dispatch `aeon.yml` with the same inputs. Discover the run only by the exact correlated run title, using the same rule as `chain-runner.yml`. Never select merely the newest run for that skill.
 5. Wait up to 30 minutes. Require `status=completed` and `conclusion=success`. Fetch the run log and the captured skill output. Confirm the output is non-empty and does not contain `_No output captured._`. A successful Actions wrapper with no captured behavior is `PROVE_MISSING_EVIDENCE`.
 6. Re-read the PR and require its head SHA still equals `expected_sha`.
 7. Post one PR comment containing a concise description of the exercised path, the run URL, a short output excerpt, and exactly one final machine receipt:

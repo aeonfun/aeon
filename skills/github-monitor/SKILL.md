@@ -413,7 +413,7 @@ If `soul/SOUL.md` and `soul/STYLE.md` are populated, match the operator's voice 
 
 ### Configuration
 
-The author and bot-branch prefix used to identify Diel Cloud-originated PRs are configurable:
+The author and bot-branch prefix used to identify Diel Cloud-originated PRs are configurable (`diel-cloud.yml` below means the config file at the path `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (the legacy `aeon.yml` while the repo still has it, else `diel-cloud.yml`)):
 
 1. **Author** — read from (in priority order):
    - `diel-cloud.yml` top-level key `pr_tracker.author:` (e.g. `pr_tracker: { author: "operatorname" }`)

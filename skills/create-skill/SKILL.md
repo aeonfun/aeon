@@ -136,7 +136,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
 
    Any failure → delete the partial file and any other writes, exit `CREATE_SKILL_VALIDATION_FAILED` with a notify listing the failed checks. No partial state.
 
-9. **Register in `diel-cloud.yml`.** Insert the new skill in the appropriate time-slot section:
+9. **Register in `diel-cloud.yml`.** In this skill `diel-cloud.yml` means the config file at the path `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (the legacy `aeon.yml` while the repo still has it, else `diel-cloud.yml`); edit, revert and commit that file. Insert the new skill in the appropriate time-slot section:
    - Format: `  {skill-name}: { enabled: false, schedule: "{suggested_cron}" }`
    - Add `model: "claude-haiku-5-5"` (or `"claude-opus-5-5"`) if chosen in step 5.
    - Add `var: ""` if the skill takes a default var.
@@ -169,7 +169,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
     git checkout -b create-skill/{skill-name}
     ```
     ```bash
-    git add skills/{skill-name}/SKILL.md diel-cloud.yml
+    git add skills/{skill-name}/SKILL.md <CONFIG_FILE>
     ```
     ```bash
     git commit -m "create skill: {skill-name}

@@ -60,7 +60,7 @@ Parse `${var}`:
 
 Read context:
 - `memory/MEMORY.md` — operator interests
-- `diel-cloud.yml` — CURRENT skill enablement, `var`, `schedule`, `model` per skill (this is the comparison baseline)
+- `diel-cloud.yml` — CURRENT skill enablement, `var`, `schedule`, `model` per skill (this is the comparison baseline). In this skill `diel-cloud.yml` means the config file the resolver prints: `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` (the legacy `aeon.yml` while the repo still has it)
 - `skills.json` — authoritative installed-skill list
 - `memory/topics/auto-workflow-analyzed.md` (if exists) — for ledger dedup
 
@@ -314,7 +314,7 @@ If after parsing the input list is empty (e.g. it was just commas/whitespace), l
 
 Required reads — all in the current working directory (this fork's repo root):
 
-- `diel-cloud.yml` — the file to patch. Read once at start; rewrite once at end.
+- `diel-cloud.yml` — the file to patch. Read once at start; rewrite once at end. In this skill `diel-cloud.yml` means the config file at the path `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (the legacy `aeon.yml` while the repo still has it, else `diel-cloud.yml`); patch and commit that file.
 - `skills/` directory — `ls skills/` gives the set of skills present in this fork. A slug must have a `skills/${slug}/` directory or it's `MISSING_DIRECTORY`.
 - `skills.json` (optional) — used for the per-skill rationale ("registered skill: <description>"). Missing `skills.json` is a warning, not a failure; rationale falls back to the SKILL.md frontmatter `description` field, then to the slug itself if both are absent.
 
@@ -359,7 +359,7 @@ If zero slugs are `ELIGIBLE`:
 
 ```bash
 git checkout -b feat/enable-skills-${today}
-git add diel-cloud.yml
+git add <CONFIG_FILE>   # the config path resolved in B2, written in literally
 git commit -m "chore: enable ${N} skill(s) — ${comma_separated_slugs}"
 git push -u origin feat/enable-skills-${today}
 ```
