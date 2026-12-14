@@ -1,4 +1,4 @@
-// Aeon run panel: a Telegram HTML widget (Bot API 10.4, sendWidget).
+// Diel Cloud run panel: a Telegram HTML widget (Bot API 10.4, sendWidget).
 //
 // The widget runs inside the chat bubble with no network access. Everything it
 // shows comes from `chat_data` (set by the Worker on send and on refresh), and
@@ -29,7 +29,7 @@ button.g{background:var(--tg-theme-secondary-bg-color);color:var(--tg-theme-text
 .m{min-height:18px;margin-top:6px}
 </style>
 <div class="w">
-<div class="h"><span class="t">Aeon runs</span><button class="g" id="rf">Refresh</button></div>
+<div class="h"><span class="t">Diel Cloud runs</span><button class="g" id="rf">Refresh</button></div>
 <div id="list"></div>
 <div class="s m" id="msg"></div>
 </div>
@@ -63,7 +63,7 @@ if(TW){TW.onEvent('chatDataChanged',draw);if(TW.ready)TW.ready()}
 draw();
 </script>`;
 
-// Turn GitHub Actions runs of aeon.yml (newest first) into the panel's chat_data:
+// Turn GitHub Actions runs of the skill runner (newest first) into the panel's chat_data:
 // the latest run per skill, at most 10 skills, trimmed until it fits 1024 bytes.
 // Skill names come from the workflow's run-name, "skill: <name> ...".
 export function packRuns(runs, now = Math.floor(Date.now() / 1000)) {

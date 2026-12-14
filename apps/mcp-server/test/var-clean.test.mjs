@@ -1,4 +1,4 @@
-// The var of an aeon-<skill> tool call is cleaned ONCE in runSkillInner and that
+// The var of a diel-cloud-<skill> tool call is cleaned ONCE in runSkillInner and that
 // one value goes to the capability check (scripts/skill_mode.sh), the prompt and
 // the stderr log. The check used to get the raw value, so a padded " shadow" or
 // "shadow\n" ran vuln-scanner at write tier with credentials while the model
@@ -18,7 +18,7 @@ import { buildSkillPrompt, runSkill, sanitizeVar } from "../dist/skill-executor.
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 function makeRepo() {
-  const root = mkdtempSync(join(tmpdir(), "aeon-mcp-var-"));
+  const root = mkdtempSync(join(tmpdir(), "diel-cloud-mcp-var-"));
   mkdirSync(join(root, "scripts"));
   copyFileSync(join(REPO, "scripts", "skill_mode.sh"), join(root, "scripts", "skill_mode.sh"));
   copyFileSync(join(REPO, "scripts", "skill_requires.sh"), join(root, "scripts", "skill_requires.sh"));
@@ -53,8 +53,8 @@ async function run(varValue) {
     logs.push(String(chunk));
     return true;
   };
-  const harness = process.env.AEON_HARNESS;
-  process.env.AEON_HARNESS = "claude";
+  const harness = process.env.DIELCLOUD_HARNESS;
+  process.env.DIELCLOUD_HARNESS = "claude";
   try {
     const result = await runSkill(root, "vuln-scanner", varValue, "[test]");
     const args = readFileSync(join(root, ".harness-args"), "utf-8").split("\0").slice(0, -1);
@@ -62,8 +62,8 @@ async function run(varValue) {
     return { result, args, prompt, log: logs.join("") };
   } finally {
     process.stderr.write = write;
-    if (harness === undefined) delete process.env.AEON_HARNESS;
-    else process.env.AEON_HARNESS = harness;
+    if (harness === undefined) delete process.env.DIELCLOUD_HARNESS;
+    else process.env.DIELCLOUD_HARNESS = harness;
     rmSync(root, { recursive: true, force: true });
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Aeon skill executor — shared core for loading the skill catalog and running a
+ * Diel Cloud skill executor — shared core for loading the skill catalog and running a
  * skill through the configured harness via harness-adapter's `run-harness`,
  * identical to how GitHub Actions invokes it.
  *
@@ -9,7 +9,7 @@
  */
 
 import { readFileSync, existsSync } from "fs";
-import { join } from "path";
+import { isAbsolute, join } from "path";
 import { spawn, spawnSync } from "child_process";
 
 export interface Skill {
@@ -17,7 +17,7 @@ export interface Skill {
   name: string;
   description: string;
   category: string;
-  /** From aeon.yml, not the catalog: a cron string, "workflow_dispatch", or unset. */
+  /** From diel-cloud.yml, not the catalog: a cron string, "workflow_dispatch", or unset. */
   schedule?: string;
   var: string;
 }
@@ -40,7 +40,7 @@ function stripComment(line: string): string {
 }
 
 /**
- * A skill's own entry in aeon.yml's skills map, comments stripped, or undefined.
+ * A skill's own entry in diel-cloud.yml's skills map, comments stripped, or undefined.
  * A port of scripts/skill_entry.sh (the reader the workflow and resolve-harness.sh
  * use), so it handles BOTH entry shapes:
  *   single-line   my-skill: { enabled: true, model: "x" }
@@ -69,9 +69,32 @@ function skillConfigLine(cfg: string, slug: string): string | undefined {
   return found ? out.join("\n") : undefined;
 }
 
+/**
+ * DIELCLOUD_<suffix>, else the legacy AEON_<suffix>, else "". Same rule as
+ * apps/dashboard/lib/names.ts envName (this package builds from src/ only, so it
+ * keeps its own copy).
+ */
+export function envName(suffix: string): string {
+  return process.env[`DIELCLOUD_${suffix}`] || process.env[`AEON_${suffix}`] || "";
+}
+
+/**
+ * The operator config: DIELCLOUD_CONFIG (or legacy AEON_YML_PATH / AEON_YML,
+ * relative = from the repo root), else aeon.yml while it exists (legacy wins),
+ * else diel-cloud.yml. Same rule as apps/dashboard/lib/names.ts configPath.
+ */
+export function configPath(repoRoot: string): string {
+  for (const key of ["DIELCLOUD_CONFIG", "AEON_YML_PATH", "AEON_YML"]) {
+    const v = process.env[key];
+    if (v) return isAbsolute(v) ? v : join(repoRoot, v);
+  }
+  const legacy = join(repoRoot, "aeon.yml");
+  return existsSync(legacy) ? legacy : join(repoRoot, "diel-cloud.yml");
+}
+
 function readConfig(repoRoot: string): string {
   try {
-    return readFileSync(join(repoRoot, "aeon.yml"), "utf-8");
+    return readFileSync(configPath(repoRoot), "utf-8");
   } catch {
     return "";
   }
@@ -81,10 +104,10 @@ function readConfig(repoRoot: string): string {
  * Load the skill catalog from <repoRoot>/catalog/skills.json. Returns [] if missing.
  *
  * The catalog deliberately carries no schedules (bin/generate-skills-json), so each
- * skill's `schedule:` is read from aeon.yml, the source of truth. A skill with no
+ * skill's `schedule:` is read from diel-cloud.yml, the source of truth. A skill with no
  * entry there keeps `schedule` unset.
  */
-export function loadSkills(repoRoot: string, logPrefix = "[aeon]"): Skill[] {
+export function loadSkills(repoRoot: string, logPrefix = "[diel-cloud]"): Skill[] {
   const manifestPath = join(repoRoot, "catalog", "skills.json");
   if (!existsSync(manifestPath)) {
     process.stderr.write(`${logPrefix} catalog/skills.json not found at ${manifestPath}\n`);
@@ -135,17 +158,17 @@ const isHarness = (v: string): v is Harness => (HARNESSES as readonly string[]).
 
 /**
  * Which agent harness runs the skill. Mirrors scripts/resolve-harness.sh's
- * precedence so a local MCP run matches a scheduled one: the AEON_HARNESS env
- * wins, else the skill's own `harness:` override in aeon.yml, else the repo's
+ * precedence so a local MCP run matches a scheduled one: the DIELCLOUD_HARNESS env (legacy AEON_HARNESS)
+ * wins, else the skill's own `harness:` override in diel-cloud.yml, else the repo's
  * global `harness:`, else `claude`. Any unknown value → `claude`.
  *
  * `slug` is optional so non-skill callers get the repo-global answer, matching
  * resolve-harness.sh's optional skill-name argument.
  */
 export function resolveHarness(repoRoot: string, slug?: string): Harness {
-  let picked = (process.env.AEON_HARNESS || "").trim().toLowerCase();
+  let picked = envName("HARNESS").trim().toLowerCase();
   if (!picked) {
-    const cfg = readConfig(repoRoot); // "" when there is no aeon.yml -> default
+    const cfg = readConfig(repoRoot); // "" when there is no diel-cloud.yml -> default
     // Per-skill override, read from the whole entry (single-line or block),
     // like resolve-harness.sh does via scripts/skill_entry.sh.
     if (slug) {
@@ -169,19 +192,19 @@ export function resolveHarness(repoRoot: string, slug?: string): Harness {
 }
 
 /**
- * AEON_MODEL, the local stand-in for the workflow_dispatch `model` input (as
- * AEON_HARNESS is for `harness`). "(config default)" is that input's placeholder
+ * DIELCLOUD_MODEL (legacy AEON_MODEL), the local stand-in for the workflow_dispatch
+ * `model` input (as DIELCLOUD_HARNESS is for `harness`). "(config default)" is that input's placeholder
  * value, so it counts as unset here too.
  */
 function inputModel(): string {
-  const v = (process.env.AEON_MODEL || "").trim();
+  const v = envName("MODEL").trim();
   return v === "(config default)" ? "" : v;
 }
 
 /**
- * aeon's own model id for the run, the same 3-tier precedence as the workflow's
- * Run step (.github/workflows/aeon.yml, the INPUT_MODEL / SKILL_MODEL /
- * CONFIG_MODEL block): AEON_MODEL, else the skill's `model: "..."` in its aeon.yml
+ * Diel Cloud's own model id for the run, the same 3-tier precedence as the workflow's
+ * Run step (.github/workflows/diel-cloud.yml, the INPUT_MODEL / SKILL_MODEL /
+ * CONFIG_MODEL block): DIELCLOUD_MODEL, else the skill's `model: "..."` in its diel-cloud.yml
  * entry, else the repo's global `model:`, else claude-sonnet-5-5. Like
  * resolveHarness, the global key is read with its quotes and trailing comment
  * dropped (the workflow's grep keeps both).
@@ -197,7 +220,7 @@ export function resolveModel(repoRoot: string, slug?: string): string {
 
 /**
  * The `--model` args for run-harness, or [] to let the harness pick its default.
- * Mirrors what the workflow passes per harness, because aeon's model ids are
+ * Mirrors what the workflow passes per harness, because Diel Cloud's model ids are
  * claude or grok ids that mean nothing to the other CLIs:
  *   claude  always `--model <resolveModel()>`.
  *   grok    a claude-*, `default` or empty pick becomes grok-4.7; only a grok-*
@@ -230,14 +253,14 @@ function resolveModelArgs(repoRoot: string, slug: string, harness: Harness, logP
 
 /**
  * The skill's capability tier and toolset, from the same scripts/skill_mode.sh
- * that aeon.yml calls — NOT re-derived here. `--mode read-only` is what makes
+ * that diel-cloud.yml calls — NOT re-derived here. `--mode read-only` is what makes
  * run-harness apply its OS sandbox (harness-adapter/run-harness gates
  * sandbox_prefix on it), so getting this wrong silently drops the write boundary
  * for the skills that declare `mode: read-only`.
  *
  * `varValue` is passed through so skill_mode.sh's shared selector check (e.g.
  * vuln-scanner's Riva shadow/compare evaluation) applies on this dispatch path
- * too, not only aeon.yml's. That check used to live only in a script aeon.yml
+ * too, not only diel-cloud.yml's. That check used to live only in a script diel-cloud.yml
  * sourced, so this path silently ran shadow evaluations at full write access
  * with every ambient credential attached. Pass the sanitizeVar() value, the
  * same one the prompt gets: the selector match is exact, so a raw value with
@@ -271,7 +294,7 @@ function resolveMode(
   if (!allowedTools) return null;
 
   // Standing tier notes (notify via stdin, no shell file writes), the same
-  // `run-notes <mode> <skill>` aeon.yml appends to the system prompt. Empty is
+  // `run-notes <mode> <skill>` diel-cloud.yml appends to the system prompt. Empty is
   // allowed. With the slug it also prints the "Keys set for this run" line that
   // skills read instead of a shell key test (names only, never values), so it is
   // resolved under the env the harness will get: a shadow run lists its stripped
@@ -290,7 +313,7 @@ function resolveMode(
 
 /**
  * Shadow/compare evaluation runs are research-only: the harness must not carry
- * disclosure-capable credentials. Mirrors the unset list in aeon.yml's shadow
+ * disclosure-capable credentials. Mirrors the unset list in diel-cloud.yml's shadow
  * branch exactly, so both dispatch surfaces withhold the same set.
  */
 const SHADOW_STRIPPED_ENV_VARS = [
@@ -331,7 +354,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 /**
  * Per-run budget in seconds, passed to run-harness as --timeout. Matches the
- * `--timeout 1800` aeon.yml passes on a scheduled run.
+ * `--timeout 1800` diel-cloud.yml passes on a scheduled run.
  */
 export const RUN_TIMEOUT_SECONDS = 1800;
 
@@ -461,7 +484,7 @@ export function runSkill(
   repoRoot: string,
   slug: string,
   varValue: string,
-  logPrefix = "[aeon]",
+  logPrefix = "[diel-cloud]",
 ): Promise<SkillRunResult> {
   return enqueue(() => runSkillInner(repoRoot, slug, varValue, logPrefix));
 }
@@ -478,7 +501,7 @@ async function runSkillInner(
       [
         `Error: skill '${slug}' not found.`,
         `Expected SKILL.md at: ${skillFile}`,
-        `Make sure you're running from inside an Aeon repo clone.`,
+        `Make sure you're running from inside a Diel Cloud repo clone.`,
       ].join("\n"),
     );
   }
@@ -509,12 +532,12 @@ async function runSkillInner(
   );
 
   // Every harness goes through harness-adapter's run-harness — the same dispatcher
-  // aeon.yml uses — so a local MCP run behaves like a scheduled one and adapter-level
+  // diel-cloud.yml uses — so a local MCP run behaves like a scheduled one and adapter-level
   // fixes (grok's MCP folder --trust, codex's TOML config translation, kimi's
   // config overlay) apply here too. This path used to call `claude -p -` and
   // scripts/run-grok.sh directly, which is how it missed those fixes.
   //
-  // --mode/--allowed-tools come from scripts/skill_mode.sh, matching aeon.yml's
+  // --mode/--allowed-tools come from scripts/skill_mode.sh, matching diel-cloud.yml's
   // RH_ARGS. They used to be hardcoded to write, so the twelve skills declaring
   // `mode: read-only` ran unsandboxed with the full write toolset on this path -
   // the same two-path drift the run-path consolidation removed, one layer up.
@@ -535,7 +558,7 @@ async function runSkillInner(
   if (capability.runNotes) {
     args.push("--append-system-prompt", capability.runNotes);
   }
-  // Shadow runs get no MCP servers, matching aeon.yml (`SHADOW_MODE != 1` gates
+  // Shadow runs get no MCP servers, matching diel-cloud.yml (`SHADOW_MODE != 1` gates
   // its MCP block): an MCP server is a credentialed side channel that
   // shadowSafeEnv's stripped env would not cover.
   if (!capability.isShadow && existsSync(join(repoRoot, ".mcp.json"))) {
@@ -553,7 +576,7 @@ async function runSkillInner(
   if (result.error) {
     const enoent = result.error.code === "ENOENT";
     const msg = enoent
-      ? `'bash' or harness-adapter/run-harness not found — run from inside an Aeon repo clone.`
+      ? `'bash' or harness-adapter/run-harness not found — run from inside a Diel Cloud repo clone.`
       : `Failed to spawn run-harness: ${result.error.message}`;
     return fail(`Error: ${msg}`);
   }

@@ -1,5 +1,5 @@
 /**
- * OpenTelemetry tracing for the Aeon MCP server.
+ * OpenTelemetry tracing for the Diel Cloud MCP server.
  *
  * Opt-in + no-op, mirroring scripts/langfuse-otel.sh: no provider is registered
  * and no spans are exported unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
@@ -30,7 +30,7 @@ let provider: NodeTracerProvider | null = null;
  * (no provider registered) when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
  */
 export function initTracing(): Tracer {
-  const name = process.env.OTEL_SERVICE_NAME || "aeon-mcp-server";
+  const name = process.env.OTEL_SERVICE_NAME || "diel-cloud-mcp-server";
   if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     provider = new NodeTracerProvider({
       resource: resourceFromAttributes({

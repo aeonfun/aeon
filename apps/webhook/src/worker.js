@@ -1,8 +1,8 @@
 /**
- * Aeon — Telegram instant-delivery webhook.
+ * Diel Cloud — Telegram instant-delivery webhook.
  *
  * A Cloudflare Worker that receives Telegram webhook updates and relays them to
- * your Aeon fork via a GitHub `repository_dispatch`. The "Messages" workflow
+ * your Diel Cloud fork via a GitHub `repository_dispatch`. The "Messages" workflow
  * picks it up immediately, so an update is acted on in ~1s instead of
  * waiting up to 5 minutes for the next poll.
  *
@@ -31,7 +31,7 @@
  *                             group, so a non-owner member can't drive the bot by
  *                             tapping a posted button. Buttons fail closed until set.
  *   TELEGRAM_WEBHOOK_SECRET   shared secret for setWebhook(secret_token) — required
- *   GITHUB_REPO               "owner/repo" of your Aeon fork
+ *   GITHUB_REPO               "owner/repo" of your Diel Cloud fork
  *   GITHUB_TOKEN              GitHub PAT — fine-grained with Contents: read/write
  *                             and Actions: read/write on your fork (or classic `repo`)
  *   REPLAY_GUARD              Workers KV namespace binding (see wrangler.toml)
@@ -43,7 +43,7 @@ const handler = {
   async fetch(request, env, ctx) {
     // Telegram only ever POSTs updates. Treat anything else as a health probe.
     if (request.method !== "POST") {
-      return new Response("aeon telegram webhook: ok", { status: 200 });
+      return new Response("diel-cloud telegram webhook: ok", { status: 200 });
     }
 
     // Reject forged requests — require a shared secret on every call. Telegram
@@ -225,7 +225,7 @@ function otelConfig(env) {
         return otlp.shutdown();
       },
     },
-    service: { name: env.OTEL_SERVICE_NAME || "aeon-webhook" },
+    service: { name: env.OTEL_SERVICE_NAME || "diel-cloud-webhook" },
   };
 }
 
@@ -281,7 +281,7 @@ async function secretEquals(a, b) {
   return diff === 0;
 }
 
-// Relay a classified update to the Aeon fork via repository_dispatch.
+// Relay a classified update to the Diel Cloud fork via repository_dispatch.
 async function dispatch(env, eventType, clientPayload) {
   const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
     method: "POST",
@@ -289,7 +289,7 @@ async function dispatch(env, eventType, clientPayload) {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json",
-      "User-Agent": "aeon-telegram-webhook",
+      "User-Agent": "diel-cloud-telegram-webhook",
     },
     body: JSON.stringify({ event_type: eventType, client_payload: clientPayload }),
   });
@@ -380,11 +380,11 @@ function callbackAck(action, skill) {
 
 const githubHeaders = env => ({
   Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-  "User-Agent": "aeon-telegram-webhook",
+  "User-Agent": "diel-cloud-telegram-webhook",
 });
 
 // The latest captured output of a skill (output/.chains/<skill>.md, committed by
-// aeon.yml after every run). null when there is none or GitHub is unreachable.
+// the skill runner after every run). null when there is none or GitHub is unreachable.
 async function fetchSkillOutput(env, skill) {
   try {
     const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/contents/output/.chains/${skill}.md`, {
@@ -420,17 +420,29 @@ async function sendDetails(env, cb, skill) {
   if (!sent && cb.message?.chat?.type === "private") await sendMessage(env, cb.message.chat.id, text);
 }
 
+// Runs of the skill runner: diel-cloud.yml, else the old aeon.yml on a fork that
+// has not synced the rename yet (GitHub answers 404 for a workflow file that is
+// not there).
+const RUNNER_WORKFLOWS = ["diel-cloud.yml", "aeon.yml"];
+
 async function fetchRuns(env) {
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/aeon.yml/runs?per_page=30`,
-      { headers: { ...githubHeaders(env), Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(8000) },
-    );
-    if (!res.ok) return [];
-    return (await res.json()).workflow_runs || [];
-  } catch {
-    return [];
+  for (const wf of RUNNER_WORKFLOWS) {
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${wf}/runs?per_page=30`,
+        {
+          headers: { ...githubHeaders(env), Accept: "application/vnd.github+json" },
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (res.status === 404) continue;
+      if (!res.ok) return [];
+      return (await res.json()).workflow_runs || [];
+    } catch {
+      return [];
+    }
   }
+  return [];
 }
 
 // /panel: send the run panel widget. In production Telegram delivers widgets to

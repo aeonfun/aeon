@@ -29,7 +29,7 @@ async function gone(pid, ms = 2_000) {
 }
 
 test("a timeout kills the harness and every process it started", { timeout: 10_000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "aeon-mcp-spawn-"));
+  const dir = mkdtempSync(join(tmpdir(), "diel-cloud-mcp-spawn-"));
   try {
     const pidFile = join(dir, "pid");
     const started = Date.now();
