@@ -4,7 +4,7 @@
 # New test? Add one line here, in the lane with the least work (any lane is
 # fine; rebalance later). The coverage check in ci-tests fails if a
 # scripts/tests/test_* file is in no lane. Rebalance from a run's timings:
-#   gh run view <run id> --log -R aeonfun/aeon | python3 .github/scripts/ci-tests-lanes.py
+#   gh run view <run id> --log -R aeonfun/diel-cloud | python3 .github/scripts/ci-tests-lanes.py
 # Suites run side by side in one job, so each must use its own temp dirs
 # (mktemp), never fixed paths or ports shared with another suite.
 

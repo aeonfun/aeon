@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Aeon are documented here.
+All notable changes to Diel Cloud (formerly Aeon) are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -1904,5 +1904,5 @@ but interfaces may still shift before 1.0.
 - **Community** — a public template repo with 10 community skill packs listed in
   the registry, installable in one click.
 
-[Unreleased]: https://github.com/aeonfun/aeon/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/aeonfun/aeon/releases/tag/v0.1.0
+[Unreleased]: https://github.com/aeonfun/diel-cloud/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/aeonfun/diel-cloud/releases/tag/v0.1.0

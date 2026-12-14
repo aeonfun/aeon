@@ -23,7 +23,7 @@ git -C "$TARGET" commit -qm fixture
 COMMIT="$(git -C "$TARGET" rev-parse HEAD)"
 
 cat > "$POC_DIR/finding.json" <<EOF
-{"id":"live-fork-smoke","target_repo":"aeonfun/aeon","target_commit":"$COMMIT","severity":"high","attacker_controls":"synthetic input used only by the integration smoke test","attacker_achieves":"synthetic outcome used only to exercise the verification runner"}
+{"id":"live-fork-smoke","target_repo":"aeonfun/diel-cloud","target_commit":"$COMMIT","severity":"high","attacker_controls":"synthetic input used only by the integration smoke test","attacker_achieves":"synthetic outcome used only to exercise the verification runner"}
 EOF
 cat > "$POC_DIR/poc.t.sol" <<'EOF'
 // SPDX-License-Identifier: MIT
