@@ -101,7 +101,7 @@ else
 fi
 
 # Runner arch -> release asset suffix. GHA hosted runners are linux/amd64; arm64
-# covers ARM runners (e.g. a Blacksmith ARM label via AEON_RUNNER).
+# covers ARM runners (e.g. a Blacksmith ARM label via DIELCLOUD_RUNNER or the legacy AEON_RUNNER).
 case "$(uname -m)" in
 x86_64 | amd64) ARCH=amd64 ;;
 aarch64 | arm64) ARCH=arm64 ;;

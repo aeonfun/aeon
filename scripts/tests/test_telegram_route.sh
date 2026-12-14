@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
 # Unit tests for scripts/telegram-route.sh — the Telegram inbound router.
 # No network: `gh` and `curl` are stubbed on PATH and record their args to logs.
-# Runs in an isolated sandbox (symlinked skills/ + aeon.yml + docs/, private
+# Runs in an isolated sandbox (symlinked skills/ + the config + docs/, private
 # memory/) so the real repo is never mutated. Run: bash scripts/tests/test_telegram_route.sh
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 ROUTER="$REPO/scripts/telegram-route.sh"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$REPO/scripts/tests/lib/runner-paths.sh"
+# Config and runner workflow under either name (diel-cloud.yml, legacy aeon.yml).
+CFG="$(config_file "$REPO")"; CFGNAME="${CFG##*/}"
+WFN="$(runner_workflow_name "$REPO")"
 
 SANDBOX="$(mktemp -d)"
 STUB_BIN="$SANDBOX/bin"
 mkdir -p "$STUB_BIN" "$SANDBOX/work/memory"
 ln -s "$REPO/skills"   "$SANDBOX/work/skills"
-ln -s "$REPO/aeon.yml" "$SANDBOX/work/aeon.yml"
+ln -s "$CFG"         "$SANDBOX/work/$CFGNAME"
+mkdir -p "$SANDBOX/work/.github/workflows"; : > "$SANDBOX/work/.github/workflows/$WFN"
 ln -s "$REPO/docs"     "$SANDBOX/work/docs"
 
 GH_LOG="$SANDBOX/gh.log"
@@ -43,14 +49,14 @@ run() { bash "$ROUTER" "$@" >/dev/null 2>&1; }
 # 1. slash command dispatches the matching skill
 reset
 run command "/article quantum computing"
-if grep -q "workflow run aeon.yml -f skill=article -f var=quantum computing" "$GH_LOG"; then
+if grep -q "workflow run $WFN -f skill=article -f var=quantum computing" "$GH_LOG"; then
   pass "command /article -> skill=article var passthrough"
 else bad "command /article -> skill=article var passthrough"; fi
 
 # 2. underscore command inverts to hyphen skill name
 reset
 run command "/token_movers"
-if grep -q "workflow run aeon.yml -f skill=token-movers" "$GH_LOG"; then
+if grep -q "workflow run $WFN -f skill=token-movers" "$GH_LOG"; then
   pass "command /token_movers -> skill=token-movers"
 else bad "command /token_movers -> skill=token-movers"; fi
 
@@ -64,21 +70,21 @@ else bad "unknown command rejected, no dispatch"; fi
 # 4. /start with no payload greets, no dispatch
 reset
 run command "/start"
-if ! grep -q "workflow run" "$GH_LOG" && grep -qi "aeon is running" "$CURL_LOG"; then
+if ! grep -q "workflow run" "$GH_LOG" && grep -qiE "(aeon|diel cloud) is running" "$CURL_LOG"; then
   pass "/start greets without dispatch"
 else bad "/start greets without dispatch"; fi
 
 # 5. /start deep link dispatches skill with arg
 reset
 run command "/start token-movers__daily"
-if grep -q "workflow run aeon.yml -f skill=token-movers -f var=daily" "$GH_LOG"; then
+if grep -q "workflow run $WFN -f skill=token-movers -f var=daily" "$GH_LOG"; then
   pass "/start deep link -> skill + var"
 else bad "/start deep link -> skill + var"; fi
 
 # 6. callback run -> dispatch
 reset
 run callback "run:token-movers:daily"
-if grep -q "workflow run aeon.yml -f skill=token-movers -f var=daily" "$GH_LOG"; then
+if grep -q "workflow run $WFN -f skill=token-movers -f var=daily" "$GH_LOG"; then
   pass "callback run -> dispatch"
 else bad "callback run -> dispatch"; fi
 
@@ -116,7 +122,7 @@ else bad "non-numeric snooze rejected"; fi
 # 11. reply marker -> dispatch skill with intent:input
 reset
 run reply "[github-monitor::add-repo] Which repo should I watch?" "owner/repo"
-if grep -q "workflow run aeon.yml -f skill=github-monitor -f var=add-repo:owner/repo" "$GH_LOG"; then
+if grep -q "workflow run $WFN -f skill=github-monitor -f var=add-repo:owner/repo" "$GH_LOG"; then
   pass "reply marker -> skill var=intent:input"
 else bad "reply marker -> skill var=intent:input"; fi
 
@@ -130,7 +136,7 @@ else bad "reply without marker -> no dispatch"; fi
 reset
 run reply "[dev-loop::ship] Which owned repository should I work on?" "owner/repo"
 if grep -q "workflow run chain-runner.yml -f chain=dev-loop -f target=external:owner/repo" "$GH_LOG" \
-   && ! grep -q "workflow run aeon.yml" "$GH_LOG"; then
+   && ! grep -q "workflow run $WFN" "$GH_LOG"; then
   pass "dev-loop reply marker -> chain dispatch"
 else bad "dev-loop reply marker -> chain dispatch"; fi
 
@@ -161,25 +167,39 @@ if ! grep -q "workflow run" "$GH_LOG"; then
   pass "path-traversal skill name rejected"
 else bad "path-traversal skill name rejected"; fi
 
-# 14. callback schedule -> enable + weekly cron in aeon.yml, confirm, no dispatch.
-# os.replace in schedule_skill swaps the symlinked aeon.yml for a private sandbox
-# copy, so the real repo aeon.yml is never written through.
+# 14. callback schedule -> enable + weekly cron in the config, confirm, no dispatch.
+# os.replace in schedule_skill swaps the symlinked config for a private sandbox
+# copy, so the real repo config is never written through.
 reset
 run callback "schedule:token-movers:weekly"
-tmline=$(grep -E '^  token-movers:' aeon.yml 2>/dev/null)
+tmline=$(grep -E '^  token-movers:' "$CFGNAME" 2>/dev/null)
 if [[ "$tmline" == *'enabled: true'* ]] && [[ "$tmline" == *'schedule: "0 9 * * 1"'* ]] \
    && grep -qi "scheduled" "$CURL_LOG" && ! grep -q "workflow run" "$GH_LOG"; then
-  pass "callback schedule -> weekly cron in aeon.yml, no dispatch"
-else bad "callback schedule -> weekly cron in aeon.yml, no dispatch (got '$tmline')"; fi
+  pass "callback schedule -> weekly cron in the config, no dispatch"
+else bad "callback schedule -> weekly cron in the config, no dispatch (got '$tmline')"; fi
 
-# 15. schedule for an unknown skill is rejected (no aeon.yml write, user told)
+# 15. schedule for an unknown skill is rejected (no config write, user told)
 reset
-before=$(grep -E '^  token-movers:' aeon.yml 2>/dev/null)
+before=$(grep -E '^  token-movers:' "$CFGNAME" 2>/dev/null)
 run callback "schedule:definitely-not-a-skill-xyz:weekly"
-after=$(grep -E '^  token-movers:' aeon.yml 2>/dev/null)
+after=$(grep -E '^  token-movers:' "$CFGNAME" 2>/dev/null)
 if [ "$before" = "$after" ] && grep -qi "unknown skill" "$CURL_LOG"; then
-  pass "schedule unknown skill rejected, no aeon.yml write"
-else bad "schedule unknown skill rejected, no aeon.yml write"; fi
+  pass "schedule unknown skill rejected, no config write"
+else bad "schedule unknown skill rejected, no config write"; fi
+
+# 15b. Diel Cloud bridge: a renamed skill's new name schedules its config
+# entry (old or new key) and dispatches (the runner maps it to the dir that exists).
+reset
+run callback "schedule:diel-cloud-doctor:weekly"
+dline=$(grep -E '^  (aeon|diel-cloud)-doctor:' "$CFGNAME" 2>/dev/null)
+if [[ "$dline" == *'enabled: true'* ]] && [[ "$dline" == *'schedule: "0 9 * * 1"'* ]]; then
+  pass "schedule by the new name edits its config entry"
+else bad "schedule by the new name edits its config entry (got '$dline')"; fi
+reset
+run command "/diel_cloud_doctor"
+if grep -q "workflow run $WFN -f skill=diel-cloud-doctor" "$GH_LOG"; then
+  pass "command by the new name of a renamed skill dispatches"
+else bad "command by the new name of a renamed skill dispatches"; fi
 
 # 16. callback details (poller mode) -> posts the saved output, no dispatch
 reset

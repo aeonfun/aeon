@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # grok adapter — Grok Build (@xai-official/grok) behind the Claude Code contract.
-# Distilled from aeonfun/aeon scripts/run-grok.sh, which established this pattern.
+# Distilled from aeonfun/diel-cloud scripts/run-grok.sh, which established this pattern.
 #
 # Key behaviors carried over (verified there against grok 0.2.101):
 #   * headless grok ABORTS the whole turn on a denied tool (stopReason=Cancelled)
@@ -35,8 +35,8 @@
 #   "claude_md": "native",
 #   "default_model": "grok-4.7",
 #   "credentials": [
-#     { "secret": "GROK_CREDENTIALS", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "X account login (grok login)", "get_url": "https://x.ai/grok", "login_cmd": "grok login --device-auth", "aeon_cmd": "./aeon auth --harness grok", "cred_paths": [".grok/auth.json"], "expires": "access token about 6h; xAI rotates the refresh token on every refresh", "refresh": "scripts/run-grok.sh refreshes before each run and writes the rotated token back to GROK_CREDENTIALS, which needs GH_SECRETS_PAT or GH_GLOBAL", "aux_secrets": ["GH_SECRETS_PAT", "GH_GLOBAL"] },
-#     { "secret": "XAI_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "xAI API key", "prefix": "xai-", "get_url": "https://console.x.ai", "aeon_cmd": "./aeon auth --harness grok --key <xai-...>" }
+#     { "secret": "GROK_CREDENTIALS", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "X account login (grok login)", "get_url": "https://x.ai/grok", "login_cmd": "grok login --device-auth", "aeon_cmd": "./diel-cloud auth --harness grok", "cred_paths": [".grok/auth.json"], "expires": "access token about 6h; xAI rotates the refresh token on every refresh", "refresh": "scripts/run-grok.sh refreshes before each run and writes the rotated token back to GROK_CREDENTIALS, which needs GH_SECRETS_PAT or GH_GLOBAL", "aux_secrets": ["GH_SECRETS_PAT", "GH_GLOBAL"] },
+#     { "secret": "XAI_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "xAI API key", "prefix": "xai-", "get_url": "https://console.x.ai", "aeon_cmd": "./diel-cloud auth --harness grok --key <xai-...>" }
 #   ],
 #   "native_control_path": "run-grok.sh"
 # }
@@ -65,7 +65,7 @@ esac
 # ignored (writes still land) AND it nest-conflicts with sandbox-exec/bwrap.
 # --- run-shaping knobs (max-turns / effort / best-of-n / self-check) ---------
 # Ported from scripts/run-grok.sh §3c so the unified `run-harness grok` path
-# keeps aeon's per-skill grok features. aeon.yml maps a skill's frontmatter
+# keeps Diel Cloud's per-skill grok features. diel-cloud.yml maps a skill's frontmatter
 # (effort/reasoning_effort/max_turns/best_of_n/verify) to these GROK_* env vars
 # and exports them before calling run-harness. Two hard constraints from that
 # script are preserved (verified against grok 0.2.101):
@@ -188,7 +188,7 @@ jq -cR 'fromjson? // empty' "$OUT" > "$CLEAN"
 if [ -s "$CLEAN" ]; then
   # THE FIREWALL: .result is assembled ONLY from type=="text" chunks. The
   # type=="thought" chunks are chain-of-thought and are never read here — that is
-  # how .thought leaked historically in aeon's run history.
+  # how .thought leaked historically in Diel Cloud's run history.
   TEXT=$(jq -rs '[.[] | select(.type == "text") | (.data // "")] | join("")' "$CLEAN")
   # the terminal event carries stop/usage/cost/session/structuredOutput
   END=$(jq -cs '[.[] | select(.type == "end")] | last // {}' "$CLEAN")

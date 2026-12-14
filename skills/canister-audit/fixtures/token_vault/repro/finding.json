@@ -1,7 +1,7 @@
 {
   "_comment": "Example finding emitted by canister-audit for the token_vault fixture, in the shape scripts/vuln-poc-gate.sh `command` mode validates. On a REAL target the skill fills target_repo/target_commit with the cloned repo and its audited HEAD (the gate rejects a commit that does not match the checkout); the value below is an illustrative placeholder.",
   "id": "canister-audit-token_vault-anon-mint",
-  "target_repo": "aeonfun/aeon/skills/canister-audit/fixtures/token_vault",
+  "target_repo": "aeonfun/diel-cloud/skills/canister-audit/fixtures/token_vault",
   "target_commit": "0000000000000000000000000000000000000000",
   "severity": "critical",
   "category": "access-control",

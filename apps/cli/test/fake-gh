@@ -33,11 +33,13 @@ case "${1:-} ${2:-}" in
     slug="$3"
     exists "$slug" && { echo "fake-gh: $slug already exists" >&2; exit 1; }
     # Like GitHub's "Use this template": the template's files in ONE fresh root
-    # commit, sharing no history with aeonfun/aeon.
+    # commit, sharing no history with the template (the --template argument).
+    tpl=aeonfun/diel-cloud prev=""
+    for a in "$@"; do [ "$prev" = --template ] && tpl="$a"; prev="$a"; done
     new="$(bare "$slug")"
     mkdir -p "$(dirname "$new")"
     git init -q --bare -b main "$new"
-    git --git-dir="$new" fetch -q "$(bare aeonfun/aeon)" "main:refs/tmp/template"
+    git --git-dir="$new" fetch -q "$(bare "$tpl")" "main:refs/tmp/template"
     tree="$(git --git-dir="$new" rev-parse 'refs/tmp/template^{tree}')"
     root="$(git --git-dir="$new" commit-tree "$tree" -m "Initial commit")"
     git --git-dir="$new" update-ref refs/heads/main "$root"
@@ -85,7 +87,7 @@ case "${1:-} ${2:-}" in
     slug="$(printf '%s' "$path" | cut -d/ -f2-3)"
     exists "$slug" || { echo "HTTP 404" >&2; exit 1; }
     case "$path" in
-      */contents/aeon.yml) git --git-dir="$(bare "$slug")" cat-file -e HEAD:aeon.yml 2>/dev/null || { echo "HTTP 404" >&2; exit 1; } ;;
+      */contents/*.yml) git --git-dir="$(bare "$slug")" cat-file -e "HEAD:${path##*/contents/}" 2>/dev/null || { echo "HTTP 404" >&2; exit 1; } ;;
       */actions/permissions) cat "$ST/perms-$(key "$slug")" 2>/dev/null || echo '{"enabled":false}' ;;
       */actions/permissions/workflow)
         cat "$ST/wf-$(key "$slug")" 2>/dev/null || echo '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}' ;;

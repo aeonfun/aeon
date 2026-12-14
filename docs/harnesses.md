@@ -1,6 +1,6 @@
 ---
 title: Harnesses — advanced behavior
-description: Deep reference for Aeon's harness axis (the ten agent CLIs behind one run-harness contract) - token accounting, capability-mode mapping, MCP, and per-surface harness selection.
+description: Deep reference for Diel Cloud's harness axis (the ten agent CLIs behind one run-harness contract) - token accounting, capability-mode mapping, MCP, and per-surface harness selection.
 ---
 
 # Harnesses — advanced behavior
@@ -54,17 +54,17 @@ ran on, so a repo with **no** Claude credentials still gets every run scored.
 
 ### OpenRouter app attribution
 
-Every OpenRouter request aeon makes carries app attribution headers, so usage is credited to Aeon's
-OpenRouter app: `HTTP-Referer: https://www.aeon.fun`, `X-OpenRouter-Title: Aeon` (plus the legacy
+Every OpenRouter request Diel Cloud makes carries app attribution headers, so usage is credited to Diel Cloud's
+OpenRouter app: `HTTP-Referer: https://www.aeon.fun`, `X-OpenRouter-Title: Diel Cloud` (plus the legacy
 `X-Title`) and `X-OpenRouter-Categories: personal-agent,cloud-agent`. One helper
 (`harness-adapter/lib/openrouter-attribution.sh`) sets them for claude (via `gateway: openrouter`),
 codex, kimi, vibe, pi and hermes; cursor, fx and grok have no OpenRouter path. A fork can set its own
 with `OPENROUTER_SITE_URL`, `OPENROUTER_APP_TITLE` and `OPENROUTER_APP_CATEGORIES` in the run
 environment. (#1235, #1239)
 
-Each request also sends `x-session-id: aeon:<skill>:<run id>` (`aeon:local` outside Actions), which
-OpenRouter records as `session_id`, so Aeon's own traffic splits from other apps sharing the same
-attribution: group by `session_id` and keep values starting with `aeon:`. Forks can set
+Each request also sends `x-session-id: diel-cloud:<skill>:<run id>` (`diel-cloud:local` outside Actions), which
+OpenRouter records as `session_id`, so Diel Cloud's own traffic splits from other apps sharing the same
+attribution: group by `session_id` and keep values starting with `diel-cloud:`. Forks can set
 `OPENROUTER_SESSION_ID`; the value is cut to 256 characters from `[A-Za-z0-9._:-]`.
 
 ### Native auth — run on your own provider account
@@ -76,14 +76,14 @@ login locally, store the session as a repo secret, restore it on the runner):
 
 | harness | native auth | how to set it |
 |---------|-------------|---------------|
-| `codex` | **ChatGPT** OAuth | `aeon auth --harness codex` (or dashboard **Connect ChatGPT**) → `CODEX_AUTH`. Or an OpenAI key: `--key sk-…` → `OPENAI_API_KEY` |
-| `kimi`  | **Moonshot** device login | `aeon auth --harness kimi` (or **Connect Kimi**) → `KIMI_AUTH`. Or `--key` → `MOONSHOT_API_KEY` |
-| `pi`    | provider API key | `aeon auth --harness pi --key <sk-ant-…\|sk-…>` → the matching `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (auto-detected) |
-| `vibe`  | Mistral key | `aeon auth --harness vibe --key <key>` → `MISTRAL_API_KEY` (vibe's default provider) |
-| `fx`    | Vercel AI Gateway key (or `VERCEL_OIDC_TOKEN`) | `aeon auth --harness fx --key <key>` -> `AI_GATEWAY_API_KEY`. **No login flow and no OpenRouter fallback** - see below. |
-| `cursor` | Cursor API key | `aeon auth --harness cursor --key <key>` -> `CURSOR_API_KEY`; headless entry point is `agent -p --trust` because every CI run starts with a fresh home. `--force` remains write-mode only. |
-| `hermes` | Nous Portal OAuth | `aeon auth --harness hermes` → `HERMES_AUTH`; the adapter restores `~/.hermes/auth.json`. |
-| `droid` | Factory API key | `aeon auth --harness droid --key <key>` → `FACTORY_API_KEY`; headless entry point is `droid exec -o json -f <file>`. `--auto high` is write-mode only; read-only is the default. No OpenRouter fallback. |
+| `codex` | **ChatGPT** OAuth | `./diel-cloud auth --harness codex` (or dashboard **Connect ChatGPT**) → `CODEX_AUTH`. Or an OpenAI key: `--key sk-…` → `OPENAI_API_KEY` |
+| `kimi`  | **Moonshot** device login | `./diel-cloud auth --harness kimi` (or **Connect Kimi**) → `KIMI_AUTH`. Or `--key` → `MOONSHOT_API_KEY` |
+| `pi`    | provider API key | `./diel-cloud auth --harness pi --key <sk-ant-…\|sk-…>` → the matching `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (auto-detected) |
+| `vibe`  | Mistral key | `./diel-cloud auth --harness vibe --key <key>` → `MISTRAL_API_KEY` (vibe's default provider) |
+| `fx`    | Vercel AI Gateway key (or `VERCEL_OIDC_TOKEN`) | `./diel-cloud auth --harness fx --key <key>` -> `AI_GATEWAY_API_KEY`. **No login flow and no OpenRouter fallback** - see below. |
+| `cursor` | Cursor API key | `./diel-cloud auth --harness cursor --key <key>` -> `CURSOR_API_KEY`; headless entry point is `agent -p --trust` because every CI run starts with a fresh home. `--force` remains write-mode only. |
+| `hermes` | Nous Portal OAuth | `./diel-cloud auth --harness hermes` → `HERMES_AUTH`; the adapter restores `~/.hermes/auth.json`. |
+| `droid` | Factory API key | `./diel-cloud auth --harness droid --key <key>` → `FACTORY_API_KEY`; headless entry point is `droid exec -o json -f <file>`. `--auto high` is write-mode only; read-only is the default. No OpenRouter fallback. |
 
 Which one runs is decided at dispatch by **which secret is set**, native first,
 OpenRouter last (`authSecretsForHarness` / the `HARNESS_AUTH` registry in
@@ -104,21 +104,21 @@ selected provider; the CLI + dashboard flows share `lib/harness-auth-server.ts`.
 
 Generated from the credential manifest ([`harness-adapter/harnesses.json`](../harness-adapter/harnesses.json),
 `credentials` + `default_model`), which CI holds to `scripts/resolve-harness.sh`. Each harness
-uses the **first** secret in its list that is set; set any one. **Connect a model** in [Aeon Connect](https://www.aeon.fun/connect)
-or the local dashboard, and `./aeon init`, walk you through the same list; `bin/onboard` checks it.
+uses the **first** secret in its list that is set; set any one. **Connect a model** in [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect)
+or the local dashboard, and `./diel-cloud init`, walk you through the same list; `bin/onboard` checks it.
 
 | harness | precedence (first set wins) | default model |
 |---------|-----------------------------|---------------|
-| `claude` | 1. `CLAUDE_CODE_OAUTH_TOKEN` - Claude subscription (Pro/Max) (login token; [get](https://claude.ai), `./aeon auth --harness claude-code`)<br>2. `ANTHROPIC_API_KEY` - Anthropic API key (pay as you go) (API key; [get](https://console.anthropic.com/settings/keys), `./aeon auth --key <sk-ant-api...>`)<br>then any [gateway key](CONFIGURATION.md#llm-gateways) (openrouter, bankr, usepod, venice, surplus, grok, glm, hivemindos) | `claude-sonnet-5-5` |
-| `codex` | 1. `CODEX_AUTH` - ChatGPT login (Plus/Pro) (login capture; [get](https://chatgpt.com), `./aeon auth --harness codex`)<br>2. `OPENAI_API_KEY` - OpenAI API key (API key; [get](https://platform.openai.com/api-keys), `./aeon auth --harness codex --key <sk-...>`)<br>3. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./aeon secrets set OPENROUTER_API_KEY --stdin`) | `openai/gpt-6-luna` |
-| `cursor` | 1. `CURSOR_API_KEY` - Cursor API key (API key; [get](https://cursor.com/dashboard), `./aeon auth --harness cursor --key <key>`) | `auto` |
-| `droid` | 1. `FACTORY_API_KEY` - Factory API key (API key; [get](https://app.factory.ai/settings/api-keys), `./aeon auth --harness droid --key <key>`) | `default` |
-| `fx` | 1. `AI_GATEWAY_API_KEY` - Vercel AI Gateway key (API key; [get](https://vercel.com/docs/ai-gateway), `./aeon auth --harness fx --key <key>`)<br>2. `VERCEL_OIDC_TOKEN` - Vercel OIDC token (OIDC token; [get](https://vercel.com/docs/oidc), `vercel env pull`) | the harness's own default |
-| `grok` | 1. `GROK_CREDENTIALS` - X account login (grok login) (login capture; [get](https://x.ai/grok), `./aeon auth --harness grok`)<br>2. `XAI_API_KEY` - xAI API key (API key; [get](https://console.x.ai), `./aeon auth --harness grok --key <xai-...>`) | `grok-4.7` |
-| `hermes` | 1. `HERMES_AUTH` - Nous Portal login (login capture; [get](https://portal.nousresearch.com), `./aeon auth --harness hermes`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./aeon secrets set OPENROUTER_API_KEY --stdin`) | the harness's own default |
-| `kimi` | 1. `KIMI_AUTH` - Kimi (Moonshot) login (login capture; [get](https://www.kimi.com), `./aeon auth --harness kimi`)<br>2. `MOONSHOT_API_KEY` - Moonshot API key (API key; [get](https://platform.moonshot.ai/console/api-keys), `./aeon auth --harness kimi --key <sk-...>`)<br>3. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./aeon secrets set OPENROUTER_API_KEY --stdin`) | `moonshotai/kimi-k2.7-code` |
-| `pi` | 1. `ANTHROPIC_API_KEY` - Anthropic API key (API key; [get](https://console.anthropic.com/settings/keys), `./aeon auth --harness pi --key <sk-ant-api...>`)<br>2. `ANTHROPIC_OAUTH_TOKEN` - Claude subscription token (login token; [get](https://claude.ai), `./aeon auth --harness pi --key <sk-ant-oat...>`)<br>3. `OPENAI_API_KEY` - OpenAI API key (API key; [get](https://platform.openai.com/api-keys), `./aeon auth --harness pi --key <sk-...>`)<br>4. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./aeon secrets set OPENROUTER_API_KEY --stdin`) | `deepseek/deepseek-v4.1-flash` |
-| `vibe` | 1. `MISTRAL_API_KEY` - Mistral API key (API key; [get](https://console.mistral.ai/api-keys), `./aeon auth --harness vibe --key <key>`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./aeon secrets set OPENROUTER_API_KEY --stdin`) | `mistralai/mistral-medium-3-5` |
+| `claude` | 1. `CLAUDE_CODE_OAUTH_TOKEN` - Claude subscription (Pro/Max) (login token; [get](https://claude.ai), `./diel-cloud auth --harness claude-code`)<br>2. `ANTHROPIC_API_KEY` - Anthropic API key (pay as you go) (API key; [get](https://console.anthropic.com/settings/keys), `./diel-cloud auth --key <sk-ant-api...>`)<br>then any [gateway key](CONFIGURATION.md#llm-gateways) (openrouter, bankr, usepod, venice, surplus, grok, glm, hivemindos) | `claude-sonnet-5-5` |
+| `codex` | 1. `CODEX_AUTH` - ChatGPT login (Plus/Pro) (login capture; [get](https://chatgpt.com), `./diel-cloud auth --harness codex`)<br>2. `OPENAI_API_KEY` - OpenAI API key (API key; [get](https://platform.openai.com/api-keys), `./diel-cloud auth --harness codex --key <sk-...>`)<br>3. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `openai/gpt-6-luna` |
+| `cursor` | 1. `CURSOR_API_KEY` - Cursor API key (API key; [get](https://cursor.com/dashboard), `./diel-cloud auth --harness cursor --key <key>`) | `auto` |
+| `droid` | 1. `FACTORY_API_KEY` - Factory API key (API key; [get](https://app.factory.ai/settings/api-keys), `./diel-cloud auth --harness droid --key <key>`) | `default` |
+| `fx` | 1. `AI_GATEWAY_API_KEY` - Vercel AI Gateway key (API key; [get](https://vercel.com/docs/ai-gateway), `./diel-cloud auth --harness fx --key <key>`)<br>2. `VERCEL_OIDC_TOKEN` - Vercel OIDC token (OIDC token; [get](https://vercel.com/docs/oidc), `vercel env pull`) | the harness's own default |
+| `grok` | 1. `GROK_CREDENTIALS` - X account login (grok login) (login capture; [get](https://x.ai/grok), `./diel-cloud auth --harness grok`)<br>2. `XAI_API_KEY` - xAI API key (API key; [get](https://console.x.ai), `./diel-cloud auth --harness grok --key <xai-...>`) | `grok-4.7` |
+| `hermes` | 1. `HERMES_AUTH` - Nous Portal login (login capture; [get](https://portal.nousresearch.com), `./diel-cloud auth --harness hermes`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | the harness's own default |
+| `kimi` | 1. `KIMI_AUTH` - Kimi (Moonshot) login (login capture; [get](https://www.kimi.com), `./diel-cloud auth --harness kimi`)<br>2. `MOONSHOT_API_KEY` - Moonshot API key (API key; [get](https://platform.moonshot.ai/console/api-keys), `./diel-cloud auth --harness kimi --key <sk-...>`)<br>3. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `moonshotai/kimi-k2.7-code` |
+| `pi` | 1. `ANTHROPIC_API_KEY` - Anthropic API key (API key; [get](https://console.anthropic.com/settings/keys), `./diel-cloud auth --harness pi --key <sk-ant-api...>`)<br>2. `ANTHROPIC_OAUTH_TOKEN` - Claude subscription token (login token; [get](https://claude.ai), `./diel-cloud auth --harness pi --key <sk-ant-oat...>`)<br>3. `OPENAI_API_KEY` - OpenAI API key (API key; [get](https://platform.openai.com/api-keys), `./diel-cloud auth --harness pi --key <sk-...>`)<br>4. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `deepseek/deepseek-v4.1-flash` |
+| `vibe` | 1. `MISTRAL_API_KEY` - Mistral API key (API key; [get](https://console.mistral.ai/api-keys), `./diel-cloud auth --harness vibe --key <key>`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `mistralai/mistral-medium-3-5` |
 
 Notes: `GROK_CREDENTIALS` needs `GH_GLOBAL` (or the optional `GH_SECRETS_PAT`) to save its
 rotating refresh token after each run (see Token accounting below). `cursor`, `fx` and
@@ -136,7 +136,7 @@ later inside the actual run.
 The full deployment runbook — the added/modified workflow steps, per-harness
 install and config, runner gotchas (AppArmor, the codex pin), and the measured
 reasons `opencode`/`copilot`/`agy` are excluded — is
-[`harness-adapter/docs/aeon-integration.md`](../harness-adapter/docs/aeon-integration.md).
+[`harness-adapter/docs/integration.md`](../harness-adapter/docs/integration.md).
 
 ## Verification status
 
@@ -219,7 +219,7 @@ that, `scripts/run-grok.sh` (§2b) refreshes the access token from the refresh t
 before each run and **persists the rotated `auth.json` back to the `GROK_CREDENTIALS`
 secret**. Persisting a secret needs a secrets-write credential - the default
 `GITHUB_TOKEN` cannot - so set `GH_GLOBAL` (the instance's classic PAT with `repo` +
-`workflow`, see [Cross-repo access](CONFIGURATION.md#cross-repo-access); `./aeon init`
+`workflow`, see [Cross-repo access](CONFIGURATION.md#cross-repo-access); `./diel-cloud init`
 sets it from your gh login). `GH_SECRETS_PAT` is optional and tried first, for
 keeping secrets-write on its own token. Without either, grok
 warns loudly and auth breaks one run after the first post-expiry refresh. **After
@@ -367,7 +367,7 @@ path until it was removed: nothing in the repo ever set it, and the scorer it wa
 reserved for goes schema-less on purpose so a single parse path covers all ten
 harnesses.)
 
-**Both hosted surfaces stage all ten.** `aeon.yml` (skill runs) and
+**Both hosted surfaces stage all ten.** `diel-cloud.yml` (skill runs) and
 `messages.yml` (inbound messages) share the same two scripts, so a repo answers
 messages on the harness it runs skills on:
 
@@ -391,12 +391,12 @@ behaves identically everywhere. All of them dispatch through `run-harness`:
 
 | Surface | How grok is selected | Notes |
 |---------|---------------------|-------|
-| Scheduled / manual skill run (`aeon.yml`) | dispatch **Harness** input → per-skill `harness:` → global `harness:` → `claude` | full flags + MCP + scorer |
-| Skill chains (`chain-runner.yml`) | inherits — each step dispatches `aeon.yml`, which resolves per-skill/global | |
-| Inbound messages (`messages.yml`, Telegram/Discord/Slack) | global `harness:` in `aeon.yml` | conversational reply in write mode; the resolved harness's CLI is staged here (all ten), same as skill runs |
-| Local MCP server (`apps/mcp-server`) | `AEON_HARNESS` env → global `harness:` | `resolveHarness()` in `skill-executor.ts`; resolves all ten, expects the CLI installed locally |
+| Scheduled / manual skill run (`diel-cloud.yml`) | dispatch **Harness** input → per-skill `harness:` → global `harness:` → `claude` | full flags + MCP + scorer |
+| Skill chains (`chain-runner.yml`) | inherits — each step dispatches `diel-cloud.yml`, which resolves per-skill/global | |
+| Inbound messages (`messages.yml`, Telegram/Discord/Slack) | global `harness:` in `diel-cloud.yml` | conversational reply in write mode; the resolved harness's CLI is staged here (all ten), same as skill runs |
+| Local MCP server (`apps/mcp-server`) | `DIELCLOUD_HARNESS` env → global `harness:` | `resolveHarness()` in `skill-executor.ts`; resolves all ten, expects the CLI installed locally |
 | Webhook (`apps/webhook`) | relay only → dispatches `messages.yml` | harness-agnostic |
-| Post-run quality scorer (`aeon.yml`) | scores through the same harness the skill ran on | |
+| Post-run quality scorer (`diel-cloud.yml`) | scores through the same harness the skill ran on | |
 
 Two surfaces stay Claude-only **by design**: the **AI gateway**
 (`scripts/llm-gateway.sh`) only reshapes the model behind Claude Code — grok has

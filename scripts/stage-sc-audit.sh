@@ -29,7 +29,7 @@ SKILL="${1:-}"
 [ "$SKILL" = "sc-audit" ] || exit 0
 
 BIN=/tmp/bin
-CACHE_BIN="$HOME/.aeon-sc/bin"    # actions/cache-backed store (see aeon.yml "Cache sc-audit tools")
+CACHE_BIN="$HOME/.diel-cloud-sc/bin"    # actions/cache-backed store (see diel-cloud.yml "Cache sc-audit tools")
 mkdir -p "$BIN" "$CACHE_BIN" /tmp/sc-audit
 MANIFEST=/tmp/sc-audit/prefetch.txt
 : > "$MANIFEST"

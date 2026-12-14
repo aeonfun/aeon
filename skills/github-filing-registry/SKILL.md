@@ -121,7 +121,7 @@ Prints activity log entries, newest first.
 All state lives in `memory/filing-registry.json`. The `./filing-registry` script is a shell dispatcher that reads/writes JSON with `jq`. No Python needed.
 
 It is a **helper other skills call**, not a standalone scheduled skill: from the repo root it runs as
-`skills/github-filing-registry/filing-registry <subcommand>` (invoked by `aeon` triage/sync/add/status/log and by `gh-filing-standards` pre-filing checks). It is disabled by default in `aeon.yml` (`enabled: false, schedule: "workflow_dispatch"`) and has no cron of its own.
+`skills/github-filing-registry/filing-registry <subcommand>` (invoked by `diel-cloud` triage/sync/add/status/log and by `gh-filing-standards` pre-filing checks). It is disabled by default in `diel-cloud.yml` (`enabled: false, schedule: "workflow_dispatch"`) and has no cron of its own.
 
 ## Pre-filing check
 

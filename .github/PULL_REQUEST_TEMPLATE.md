@@ -39,7 +39,7 @@
 - [ ] Write / onchain / bet skills are `default_enabled: false`
 - [ ] This PR adds **both** a row in the Listed packs table of `docs/community-skill-packs.md` and a matching `skill-packs.json` entry
 - [ ] `node scripts/validate-skill-packs.mjs` passes (registry shape + parity with the Listed packs table in docs/community-skill-packs.md)
-- [ ] No monkey-patching of Aeon internals; no private or auth-walled endpoints required to run
+- [ ] No monkey-patching of Diel Cloud internals; no private or auth-walled endpoints required to run
 
 ### Core fix (dashboard / scripts / workflows / docs)
 

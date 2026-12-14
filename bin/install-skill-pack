@@ -58,11 +58,13 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SKILLS_DIR="$ROOT_DIR/skills"
 SKILLS_JSON="$ROOT_DIR/catalog/skills.json"
 SKILLS_LOCK="$ROOT_DIR/skills.lock"
-AEON_YML="$ROOT_DIR/aeon.yml"
+# shellcheck source=scripts/lib/names.sh
+. "$ROOT_DIR/scripts/lib/names.sh"
+CONFIG_YML="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$ROOT_DIR")"
 SCANNER="$ROOT_DIR/scripts/skill-scan.sh"
 TRUSTED_FILE="$ROOT_DIR/skills/security/trusted-sources.txt"
 REGISTRY_FILE="$ROOT_DIR/catalog/skill-packs.json"
-REGISTRY_URL="https://raw.githubusercontent.com/aeonfun/aeon/main/catalog/skill-packs.json"
+REGISTRY_URL="https://raw.githubusercontent.com/aeonfun/diel-cloud/main/catalog/skill-packs.json"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 # shellcheck source=scripts/lib/skill-install.sh
@@ -674,7 +676,7 @@ update_skills_json() {
   local desc="$2"
   local category="$3"
   # NB: schedule is intentionally not written here — it's per-deployment config
-  # that lives in aeon.yml, not in the canonical catalog (matches generate-skills-json).
+  # that lives in diel-cloud.yml (or a legacy aeon.yml), not in the canonical catalog (matches generate-skills-json).
   [[ ! -f "$SKILLS_JSON" ]] && return 0
   local sha7="unknown"
   if [[ -f "$SKILLS_LOCK" ]]; then
@@ -701,10 +703,10 @@ update_skills_json() {
   echo "    -> skills.json updated"
 }
 
-add_to_aeon_yml() {
+add_to_config() {
   local slug="$1" schedule="$2" default_enabled="$3" enabled_val="false"
   [[ "$default_enabled" == "true" ]] && enabled_val="true"
-  skill_add_to_aeon_yml "$AEON_YML" "$slug" "$enabled_val" "$schedule"
+  skill_add_to_config "$CONFIG_YML" "$slug" "$enabled_val" "$schedule"
 }
 
 for i in "${!SLUGS[@]}"; do
@@ -779,7 +781,7 @@ for i in "${!SLUGS[@]}"; do
   record_provenance "$slug" "$rel_path"
   INSTALLED_SLUGS+=("$slug")
   update_skills_json "$slug" "$desc" "$category"
-  add_to_aeon_yml "$slug" "$schedule" "$default_enabled"
+  add_to_config "$slug" "$schedule" "$default_enabled"
 done
 
 echo ""
@@ -831,7 +833,7 @@ if [[ "$DRY_RUN" == "false" ]] && [[ $INSTALLED -gt 0 ]]; then
   fi
 
   echo ""
-  echo "Enable skills in aeon.yml to schedule them, or run manually:"
+  echo "Enable skills in $(basename "$CONFIG_YML") to schedule them, or run manually:"
   echo "  Read skills/<name>/SKILL.md and execute its steps."
   echo ""
   echo "Provenance recorded in skills.lock under pack: $PACK_LABEL"

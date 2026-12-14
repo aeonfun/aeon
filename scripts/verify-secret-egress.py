@@ -38,7 +38,7 @@ scripts/tests/test_verify_secret_egress.py.
 Usage:
   python3 scripts/verify-secret-egress.py <pack-dir> [--path sub]
                                           [--json] [--evidence] [--strict]
-                                          [--porcelain]
+                                          [--porcelain] [--github]
 
 Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
       found; 2 on a load error (missing path / unparseable manifest).
@@ -47,6 +47,7 @@ Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -138,6 +139,59 @@ _SECRET_FILE = re.compile(
 # the process holds. Guarded so `env VAR=x cmd` and `printenv PATH` do not match;
 # a finding still requires a network sink on the same line (see `scan_line`).
 _ENV_DUMP = re.compile(r"\bprintenv\b(?!\s+[A-Za-z_])|\benv\s*(?:\||>)", re.IGNORECASE)
+
+# An assignment that binds a plain local name. Matches only through the `=`,
+# capturing the *destination* name; the right-hand side is inspected separately
+# (see `_rhs_after_assign`) so an alias is seeded only when the value is itself a
+# secret. Covers shell (`KEY=$X`, `export KEY="$X"`), JS/TS (`const key = …`),
+# and Python (`key = …`). The `export`/`let`/`var`/`const` keyword is optional;
+# the `=(?!=)` lookahead keeps `==` comparisons from reading as assignments.
+_ALIAS_ASSIGN = re.compile(
+    r"(?:^|;|&&|\|\||\bthen\b|\bdo\b)\s*"
+    r"(?:export\s+|let\s+|var\s+|const\s+|local\s+|readonly\s+"
+    r"|(?:declare|typeset)\s+(?:-[A-Za-z]+\s+)*)?"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*",
+)
+
+# A redirect that writes to a file: `> path` / `>> path`, capturing the path so
+# a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups),
+# `>=` and `/dev/null` are not tainted stores; `2>err.log` and `=>` / `->` are
+# dropped by `_file_writes`. `tee [-a|--append|-i|-p] path` writes it too.
+_REDIRECT_TO_FILE = re.compile(
+    r"(?:>>?(?!=)|\btee\s+(?:(?:-[aip]+|--append|--ignore-interrupts)\s+)*)"
+    r"\s*(?!&|=|/dev/null\b)"
+    r"(\"[^\"]+\"|'[^']+'|[^\s;|&<>]+)"
+)
+
+# `printenv NAME` for a secret-named variable: the value of that secret, even
+# though the bare name carries no `$` (`K=$(printenv PRIVATE_KEY | tr -d x)`).
+_PRINTENV_SECRET = re.compile(
+    r"\bprintenv\s+([A-Za-z0-9_]*" + _SECRET_NAME + r"[A-Za-z0-9_]*)\b",
+    re.IGNORECASE,
+)
+
+
+def _norm_path(path: str) -> str:
+    """Normalize a file reference so `"/tmp/k"`, `'k'`, `./k` and `k` compare
+    equal to the path they name."""
+    path = path.strip("\"'")
+    while path.startswith("./"):
+        path = path[2:]
+    return path
+
+# A reference that reads a file into an outbound call on a later line:
+# `@path` / `@/path` (curl upload), `< path` (stdin redirect),
+# `--upload-file path` / `--post-file path` / `-T path`, or `cat path`. The
+# captured path is matched against the set of files a secret was staged into.
+# A quoted path may hold spaces (`@"/tmp/my k"`), matching how writes read it.
+_PATH_ARG = r"(?:\"([^\"]+)\"|'([^']+)'|([^\s;|&<>\"']+))"
+_FILE_READ = re.compile(
+    r"@" + _PATH_ARG
+    + r"|<\s*" + _PATH_ARG
+    + r"|(?:--upload-file|--post-file|-T)\s+" + _PATH_ARG
+    + r"|\bcat\s+" + _PATH_ARG,
+    re.IGNORECASE,
+)
 
 # A loopback / local target, which is not "off-box".
 _LOOPBACK = re.compile(r"localhost|127\.0\.0\.1|0\.0\.0\.0|::1", re.IGNORECASE)
@@ -293,11 +347,182 @@ def scan_line(line: str) -> EgressFinding | None:
 # Fences tagged as prose (a template, an example message, a table) document
 # output rather than run anything, so they are skipped like plain prose.
 _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
+
+# A heredoc opener `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"` (not a `<<<`
+# here-string). A quoted delimiter disables expansion, so `$SECRET` in its body
+# is literal text, not the secret.
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+# Fences tagged with a non-shell language. In those (and in non-shell files) a
+# bare name is a variable read; in shell only `$name` / `${name}` reads one.
+_CODE_FENCE_TAGS = frozenset({
+    "python", "py", "python3", "javascript", "js", "mjs", "cjs", "jsx",
+    "typescript", "ts", "tsx", "go", "golang", "rust", "rs", "solidity", "sol",
+    "ruby", "rb", "php", "c", "h", "cpp", "c++", "java", "kotlin", "kt",
+    "swift", "csharp", "cs", "scala",
+})
+# Source files that are not shell: a bare name is a variable read there, and
+# `<<` is a shift operator, not a heredoc.
+_NON_SHELL_SUFFIXES = frozenset({
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx",
+    ".go", ".rs", ".sol", ".rb", ".php", ".c", ".h", ".cc", ".cpp", ".hpp",
+    ".java", ".kt", ".swift", ".cs", ".scala",
+})
+
+# Commands that turn a key into a value that is not the key: an address, a
+# signature, a tx receipt, a hash. A secret passed through one of these and
+# redirected (or captured with `$(...)`) is *derived* and not tracked as the
+# key (`ADDR=$(cast wallet address --private-key $PK)`, `cast send ... > out`).
+# Every other command keeps the taint: echo/printf/cat copy it as is, and
+# encoders or body builders (`base64`, `xxd`, `jq --arg`, `sed`, `python3 -c`)
+# still carry it in a form that is trivially reversed.
+_DERIVER_CMD = re.compile(
+    # Wrappers that run the next word as the command.
+    r"^\s*(?:(?:sudo(?:\s+-\S+)*|command|exec|nohup|time"
+    r"|env(?:\s+-\S+)*(?:\s+[A-Za-z_]\w*=\S*)*)\s+)*"
+    r"[\"']?(?:\S*/)?"
+    r"(?:cast\s+(?:wallet\s+(?:address|addr|sign|sign-auth|verify|import)"
+    r"|send|mktx|publish|call|estimate|keccak|sig)\b"
+    r"|(?:sha(?:1|224|256|384|512)sum|md5sum|b2sum|shasum|cksum|keccak(?:256)?)\b"
+    r"|openssl\s+dgst\b"
+    r"|solana-keygen\s+pubkey\b|solana\s+address\b"
+    r"|ssh-keygen\s+-y\b)"
+)
+_CMD_SUBST = re.compile(r"^\s*[\"']?\s*(?:\$\(|`)")
+
+
+def _writer_of(line: str, pos: int) -> str:
+    """The pipeline whose output a redirect at `pos` writes: the statement
+    holding `pos`, with every `|` stage up to it."""
+    head = line[:pos]
+    start = 0
+    for sep in (";", "&&", "||", "$(", "`"):
+        i = head.rfind(sep)
+        if i != -1:
+            start = max(start, i + len(sep))
+    return head[start:]
+
+
+def _derives(pipeline: str) -> bool:
+    """True when some stage of `pipeline` turns a key into a non-secret value
+    (`echo $PK | sha256sum`, `cast send --private-key $PK`)."""
+    return any(_DERIVER_CMD.match(stage) for stage in pipeline.split("|"))
+
+
+def _emits_secret(writer: str) -> bool:
+    """True unless the writing pipeline holds a known one-way deriver: a bare
+    `> f`, `echo`, `jq --arg`, `base64`, `sudo echo` all write the secret."""
+    return not _derives(writer)
+
+
+def _is_derived(rhs: str) -> bool:
+    """An assignment from command substitution through a known one-way
+    deriver: the value is derived from the secret, not the secret."""
+    m = _CMD_SUBST.match(rhs)
+    return m is not None and _derives(rhs[m.end():])
+
+
 # Any indent: skill docs put fences inside numbered / bulleted list items.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
 
 
-def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
+def _rhs_after_assign(line: str, eq_end: int) -> str:
+    """The value region of an assignment: from just past `=` to the next
+    statement separator outside quotes and `$(...)` (so `A=$X && curl ...`
+    yields only `$X`, while `K=$(python3 -c "a;b" | tr x)` stays whole)."""
+    rest = line[eq_end:]
+    quote = ""
+    depth = 0
+    i = 0
+    while i < len(rest):
+        c = rest[i]
+        if quote:
+            if c == "\\" and quote == '"':
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            elif c == "$" and rest.startswith("$(", i) and quote == '"':
+                depth += 1
+                i += 2
+                continue
+            elif c == ")" and depth and quote == '"':
+                depth -= 1
+        elif c in "'\"":
+            quote = c
+        elif rest.startswith("$(", i):
+            depth += 1
+            i += 2
+            continue
+        elif c == ")" and depth:
+            depth -= 1
+        elif not depth and c in ";|&":
+            return rest[:i]
+        i += 1
+    return rest
+
+
+# Every name reference on a line: `${name}`, `$name` (the whole word, so alias
+# `K` is not read inside `$KUBE_TOKEN`), or a bare `name` token for JS/Python
+# arguments (not a member access like `obj.name` or `name.prop`, and not a URL
+# path segment like `/K/v1`, which is literal text). Shell code uses only the
+# `$` forms: a bare word there (`?fields=key`, `-d "reset password"`) is text.
+_NAME_REF = re.compile(
+    r"\$\{\s*([A-Za-z_]\w*)\s*\}"
+    r"|\$([A-Za-z_]\w*)"
+    r"|(?<![\w$./])([A-Za-z_]\w*)(?![\w./])"
+)
+_SHELL_NAME_REF = re.compile(r"\$\{\s*([A-Za-z_]\w*)\s*\}|\$([A-Za-z_]\w*)")
+# Cheap pre-filter: if no word on the line is a tracked alias, skip the
+# precise (and slower, look-around) reference scan entirely.
+_WORD = re.compile(r"[A-Za-z_]\w*")
+
+
+def _alias_refs(line: str, aliases: dict[str, str], shell: bool = False):
+    """Yield (index, name) for each reference on `line` to a tracked alias.
+
+    One pass over the line's tokens with a dict lookup per token, so the cost
+    depends on the line, never on how many aliases a file has defined. That is
+    what lets the maps stay unbounded: a file flooding thousands of aliases
+    cannot slow later lines down or push a real one out."""
+    if aliases.keys().isdisjoint(_WORD.findall(line)):
+        return
+    for m in (_SHELL_NAME_REF if shell else _NAME_REF).finditer(line):
+        name = m.group(1) or m.group(2) or (None if shell else m.group(3))
+        if name in aliases:
+            yield m.start(), name
+
+
+def _file_writes(line: str):
+    """Yield (index, path) for each redirect on `line` that writes stdout to a
+    file. A numbered fd other than 1 (`2>err.log`) holds stderr, not the
+    output, and `=>` / `->` are arrows, so none of those is a write."""
+    for rm in _REDIRECT_TO_FILE.finditer(line):
+        p = rm.start()
+        prev = line[p - 1] if p else ""
+        if prev in "=-":
+            continue
+        if prev.isdigit() and prev != "1":
+            before = line[p - 2] if p > 1 else ""
+            if not (before.isalnum() or before in "_$"):
+                continue
+        yield p, rm.group(1)
+
+
+def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
+    """If `line` reads a file previously staged with a secret, return that
+    secret's evidence text; else None."""
+    for fr in _FILE_READ.finditer(line):
+        read_path = next((g for g in fr.groups() if g), None)
+        if read_path is not None:
+            read_path = _norm_path(read_path)
+        if read_path is not None and read_path in tainted_files:
+            return f"{read_path} \u2190 {tainted_files[read_path]}"
+    return None
+
+
+def scan_text(text: str, *, is_markdown: bool = False,
+              shell_like: bool = True) -> list[EgressFinding]:
     """Scan a blob of text for secret-egress lines.
 
     For Markdown only fenced code blocks are scanned — prose that merely quotes
@@ -305,15 +530,84 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
     is the bulk of the false positives seen on first-party skills. Fences tagged
     markdown/md/text/txt are prose too. Findings carry a 1-based line number and
     the stripped source line as evidence; `file` is left empty for the caller to
-    fill in.
+    fill in. `shell_like` says whether untagged code is shell (only `$K` reads a
+    variable); a Markdown fence tagged with a code language overrides it.
     """
     lines = text.splitlines()
     out: list[EgressFinding] = []
+    # Beyond the per-line scan, two bits of state let a secret that is set up on
+    # one line and shipped on a later one still be caught:
+    #   aliases       — a plain local name that was assigned a secret value, so
+    #                    `K="$PRIVATE_KEY"` then `curl …?k=$K` is still egress.
+    #   tainted_files — a file a secret was written into, so
+    #                    `echo "$KEY" > /tmp/k` then `curl --data @/tmp/k …` is
+    #                    still egress.
+    # Both are seeded only from a secret and cleared by a clean reassignment,
+    # keeping the extra reach conservative like the rest of the triage.
+    aliases: dict[str, str] = {}
+    tainted_files: dict[str, str] = {}
     # Open fences as a stack of "is prose" flags. Skill docs nest a tagged fence
     # inside a ```markdown template, so a tagged marker opens a new level and a
     # bare marker closes the innermost one; anything under a prose level is
     # skipped.
     fences: list[bool] = []
+    # Open heredoc: (delimiter, strip_tabs, feeds_sink, dest_file, body_secret).
+    # Its body lines are the stdin of the opening line's command, so a secret
+    # in them goes wherever that command sends it. Body lines are still scanned
+    # like any other line (`python3 - <<'PY'` / `bash <<SH` bodies are code);
+    # the heredoc only adds the body-to-sink and body-to-file findings.
+    heredoc: tuple[str, bool, bool, str | None, str | None] | None = None
+    # Lazily built: where each possible delimiter line sits, and where the
+    # Markdown fence markers are, so a `<<` with no closing line before the
+    # fence (or file) ends is not a heredoc (`1 << bits`, `x := 1 << SHIFT`).
+    delim_at: dict[str, list[int]] | None = None
+    fence_at: list[int] = []
+
+    def _heredoc_closes(start: int, delim: str, strip_tabs: bool) -> bool:
+        nonlocal delim_at
+        if delim_at is None:
+            delim_at = {}
+            for j, ln in enumerate(lines):
+                for key in {ln.rstrip(), ln.lstrip("\t").rstrip()}:
+                    delim_at.setdefault(key, []).append(j)
+                if is_markdown and _FENCE.match(ln):
+                    fence_at.append(j)
+        limit = len(lines)
+        if is_markdown:
+            k = bisect.bisect_right(fence_at, start)
+            if k < len(fence_at):
+                limit = fence_at[k]
+        for j in delim_at.get(delim, ())[bisect.bisect_left(
+                delim_at.get(delim, ()), start + 1):]:
+            if j >= limit:
+                return False
+            ln = lines[j].lstrip("\t") if strip_tabs else lines[j]
+            if ln.rstrip() == delim:
+                return True
+        return False
+    # Per open fence: is its code shell? Mirrors `fences`.
+    fence_shell: list[bool] = []
+    shell = shell_like
+
+    def _secret_on_line(line: str) -> str | None:
+        """The secret this line carries — a direct reference, a known alias, an
+        environment dump, or a credential file — or None, used to decide whether
+        a write stages a secret into a file."""
+        sm = SECRET_REF.search(line)
+        if sm is not None:
+            return sm.group(0).strip()
+        for _, name in _alias_refs(line, aliases, shell):
+            return f"${name} \u2190 {aliases[name]}"
+        pm = _PRINTENV_SECRET.search(line)
+        if pm is not None:
+            return pm.group(0).strip()
+        if _ENV_DUMP.search(line):
+            return "environment"
+        fm = _SECRET_FILE.search(line)
+        if fm is not None:
+            return fm.group(0).strip()
+        return None
+
     for i, raw in enumerate(lines):
         if is_markdown:
             m = _FENCE.match(raw)
@@ -321,25 +615,153 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
                 tag = m.group(2).lower()
                 if fences and not tag:
                     fences.pop()
+                    fence_shell.pop()
                 else:
                     fences.append(tag in _PROSE_FENCE_TAGS)
+                    fence_shell.append(
+                        shell_like and tag not in _CODE_FENCE_TAGS)
+                shell = fence_shell[-1] if fence_shell else shell_like
+                heredoc = None  # a heredoc never spans a fence marker
                 continue
             if not fences or any(fences):
                 continue
+        in_body = heredoc is not None
+        body_hit: str | None = None
+        if heredoc is not None:
+            delim, strip_tabs, feeds_sink, dest, body_secret = heredoc
+            body = raw.lstrip("\t") if strip_tabs else raw
+            if body.rstrip() == delim:
+                if dest is not None:
+                    if body_secret is not None:
+                        tainted_files[dest] = body_secret
+                    else:
+                        tainted_files.pop(dest, None)
+                heredoc = None
+                continue
+            secret = _secret_on_line(raw)
+            if secret is not None:
+                if feeds_sink:
+                    body_hit = secret
+                elif body_secret is None:
+                    body_secret = secret
+            heredoc = (delim, strip_tabs, feeds_sink, dest, body_secret)
         if not raw.strip():
             continue
+
+        found_before = len(out)
         finding = scan_line(raw)
-        if finding is None:
-            continue
-        out.append(
-            EgressFinding(
-                vector=finding.vector,
-                file=Path(),
-                line_no=i + 1,
-                line=finding.line,
-                secret=finding.secret,
+        if finding is not None:
+            out.append(
+                EgressFinding(
+                    vector=finding.vector,
+                    file=Path(),
+                    line_no=i + 1,
+                    line=finding.line,
+                    secret=finding.secret,
+                )
             )
-        )
+        elif aliases and _has_sink(raw):
+            # No direct secret, but it is an outbound call: does it carry a
+            # local name we know holds a secret?
+            matched = False
+            for pos, name in _alias_refs(raw, aliases, shell):
+                hit = _classify(raw, pos)
+                if hit is not None:
+                    out.append(EgressFinding(
+                        vector=hit, file=Path(), line_no=i + 1,
+                        line=raw.strip()[:200],
+                        secret=f"${name} \u2190 {aliases[name]}",
+                    ))
+                    matched = True
+                    break
+            if not matched:
+                staged = _tainted_read(raw, tainted_files)
+                if staged is not None:
+                    out.append(EgressFinding(
+                        vector="file", file=Path(), line_no=i + 1,
+                        line=raw.strip()[:200], secret=staged,
+                    ))
+        elif tainted_files and _has_sink(raw):
+            # An outbound call that reads a file a secret was staged into.
+            staged = _tainted_read(raw, tainted_files)
+            if staged is not None:
+                out.append(EgressFinding(
+                    vector="file", file=Path(), line_no=i + 1,
+                    line=raw.strip()[:200], secret=staged,
+                ))
+        if body_hit is not None and len(out) == found_before:
+            # A heredoc body line fed to an outbound call carries the secret.
+            out.append(EgressFinding(
+                vector="body", file=Path(), line_no=i + 1,
+                line=raw.strip()[:200], secret=body_hit,
+            ))
+
+        # Update alias state from any assignments on this line. Not capped: the
+        # map is bounded by the file's own size, and lookups never scan it.
+        for am in _ALIAS_ASSIGN.finditer(raw):
+            name = am.group(1)
+            rhs = _rhs_after_assign(raw, am.end())
+            if _is_derived(rhs):
+                # `ADDR=$(cast wallet address --private-key $PK)`: the value
+                # is derived from the key (an address), not the key itself.
+                aliases.pop(name, None)
+                continue
+            sm = SECRET_REF.search(rhs) or _PRINTENV_SECRET.search(rhs)
+            if sm is not None:
+                aliases[name] = sm.group(0).strip()
+                continue
+            carried = next(
+                (aliases[a] for _, a in _alias_refs(rhs, aliases, shell)), None,
+            )
+            if carried is not None:
+                aliases[name] = carried
+            elif name in aliases:
+                # Reassigned to a non-secret value: the alias no longer holds one.
+                del aliases[name]
+
+        # A heredoc opens here: the following lines up to its delimiter are the
+        # stdin of this line's command. If that command is an outbound call the
+        # body is sent; if it writes a file (`cat > f <<EOF`), the body stages
+        # that file. Only in shell code, and only when the delimiter line
+        # really follows (else `<<` is a shift).
+        hm = _HEREDOC.search(raw) if shell and not in_body else None
+        if hm is not None and not _heredoc_closes(
+                i, hm.group(2), raw[hm.start():hm.start() + 3] == "<<-"):
+            hm = None
+        if hm is not None:
+            strip_tabs = raw[hm.start():hm.start() + 3] == "<<-"
+            dest = None
+            feeds_sink = _has_sink(raw)
+            if not feeds_sink:
+                w = next(_file_writes(raw), None)
+                if w is not None and _emits_secret(_writer_of(raw, w[0])):
+                    dest = _norm_path(w[1])
+            if hm.group(1):
+                # Quoted delimiter: the body is literal and carries no secret,
+                # but it still overwrites any file it is written into.
+                if dest is not None:
+                    tainted_files.pop(dest, None)
+                heredoc = (hm.group(2), strip_tabs, False, None, None)
+            else:
+                heredoc = (hm.group(2), strip_tabs, feeds_sink, dest, None)
+            continue
+
+        # Update file taint from any redirect on this line. Reads are a dict
+        # lookup per path on the line, so this map is not capped either.
+        for pos, dest in _file_writes(raw):
+            dest = _norm_path(dest)
+            secret = _secret_on_line(raw)
+            if secret is not None and not _emits_secret(
+                    _writer_of(raw, pos)):
+                # The secret is an argument to a command whose *output* lands
+                # in the file (`cast send --private-key $PK > out.json`).
+                secret = None
+            if secret is not None:
+                tainted_files[dest] = secret
+            elif dest in tainted_files:
+                # Rewritten with non-secret content: no longer a staged secret.
+                del tainted_files[dest]
+
     return out
 
 
@@ -512,7 +934,8 @@ def _scan_skill(skill: Skill) -> list[EgressFinding]:
         except OSError:
             continue
         is_markdown = path.suffix.lower() == ".md"
-        for f in scan_text(text, is_markdown=is_markdown):
+        shell_like = path.suffix.lower() not in _NON_SHELL_SUFFIXES
+        for f in scan_text(text, is_markdown=is_markdown, shell_like=shell_like):
             found.append(
                 EgressFinding(vector=f.vector, file=path, line_no=f.line_no,
                               line=f.line, secret=f.secret)
@@ -596,6 +1019,27 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
             print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.secret}")
 
 
+def _gh_escape(value: str, *, prop: bool = False) -> str:
+    """Escape a value for a GitHub Actions workflow command."""
+    value = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if prop:
+        value = value.replace(":", "%3A").replace(",", "%2C")
+    return value
+
+
+def _print_github(result: PackResult) -> None:
+    """One `::warning` workflow command per finding, so each shows inline on
+    the PR diff. Paths are relative to the working directory (the checkout
+    root in a workflow). Advisory, so warnings, never errors."""
+    cwd = Path.cwd()
+    for s in result.skills:
+        for f in s.findings:
+            file = _gh_escape(_rel(f.file, cwd), prop=True)
+            title = _gh_escape(f"secret egress ({f.vector})", prop=True)
+            msg = _gh_escape(f"{s.slug}: {f.secret} leaves the box via {f.vector}")
+            print(f"::warning file={file},line={f.line_no},title={title}::{msg}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="verify-secret-egress",
@@ -608,6 +1052,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--porcelain", action="store_true",
                         help="one TAB-separated line per finding (for validate-pack.sh)")
+    parser.add_argument("--github", action="store_true",
+                        help="GitHub Actions ::warning annotations (inline on PR diffs)")
     parser.add_argument("--evidence", action="store_true",
                         help="show the matched source line for every finding")
     parser.add_argument("--strict", action="store_true",
@@ -630,6 +1076,8 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2))
     elif args.porcelain:
         _print_porcelain(result, pack.root)
+    elif args.github:
+        _print_github(result)
     else:
         _print_text(result, pack.root, args.evidence)
 

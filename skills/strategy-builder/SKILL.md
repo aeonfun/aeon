@@ -106,7 +106,7 @@ north-star: ${one-line north-star}
 priorities: ${count} · audience: ${one-line}
 sources: ${e.g. "goal + repo README + 1 link"}
 
-${1 sentence in Aeon's plain voice: the single bet this strategy makes}
+${1 sentence in Diel Cloud's plain voice: the single bet this strategy makes}
 
 review + edit in the dashboard Strategy tab, then Pull to refresh.
 NOTIF_EOF

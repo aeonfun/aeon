@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# secretcurl — generic authenticated curl for aeon skills.
+# secretcurl — generic authenticated curl for Diel Cloud skills.
 #
 # Copied to ./secretcurl at runtime (like ./notify) and allow-listed as
 # Bash(./secretcurl:*). Call it exactly like `curl`, except any {ENV_NAME}
@@ -26,17 +26,20 @@ shopt -u patsub_replacement 2>/dev/null || true
 # Substitute {ENV_NAME} placeholders with the env var's value. Only credential-
 # shaped, currently-set vars are substituted, so JSON/prose braces (e.g. lower-
 # case keys, {HOME}) are left untouched.
-# In a workflow run AEON_SECRETCURL_ALLOW lists the secrets the skill declared in
+# In a workflow run DIELCLOUD_SECRETCURL_ALLOW (legacy AEON_SECRETCURL_ALLOW) lists the secrets the skill declared in
 # requires: (space or comma separated). The environment also holds keys the skill
 # did not ask for (the model provider's, the engine's), and a placeholder naming
 # one of those is refused instead of being sent wherever the URL points. The
 # repo token every run gets (GH_TOKEN, GITHUB_TOKEN) stays usable. Without
-# AEON_SECRETCURL_ALLOW (local use) every credential-shaped variable is
+# either name (local use) every credential-shaped variable is
 # substituted, as before.
 secret_allowed() {
   case "$1" in GH_TOKEN|GITHUB_TOKEN) return 0 ;; esac
-  [ -z "${AEON_SECRETCURL_ALLOW+x}" ] && return 0
-  case " ${AEON_SECRETCURL_ALLOW//,/ } " in *" $1 "*) return 0 ;; esac
+  local allow
+  if [ -n "${DIELCLOUD_SECRETCURL_ALLOW+x}" ]; then allow="$DIELCLOUD_SECRETCURL_ALLOW"
+  elif [ -n "${AEON_SECRETCURL_ALLOW+x}" ]; then allow="$AEON_SECRETCURL_ALLOW"
+  else return 0; fi
+  case " ${allow//,/ } " in *" $1 "*) return 0 ;; esac
   return 1
 }
 
@@ -61,9 +64,10 @@ subst() {
 
 # Audit record inputs: credential placeholders named (NAMES only) and the target
 # URL, both read from the ORIGINAL placeholder args so no secret value is handled
-# here. Only when auditing is on (AEON_AUDIT_LOG set).
+# here. Only when auditing is on (DIELCLOUD_AUDIT_LOG or legacy AEON_AUDIT_LOG set).
+_AUDIT_ON="${DIELCLOUD_AUDIT_LOG:-${AEON_AUDIT_LOG:-}}"
 _SECS="" _URL=""
-if [ -n "${AEON_AUDIT_LOG:-}" ]; then
+if [ -n "$_AUDIT_ON" ]; then
   for a in "$@"; do
     for n in $(printf '%s\n' "$a" | grep -oE '\{[A-Z_][A-Z0-9_]*\}' | tr -d '{}' | sort -u || true); do
       case "$n" in *_API_KEY|*_KEY|*_TOKEN|*_SECRET|*_PAT|*_WEBHOOK_URL) _SECS="${_SECS}${n}," ;; esac
@@ -72,7 +76,7 @@ if [ -n "${AEON_AUDIT_LOG:-}" ]; then
   for a in "$@"; do case "$a" in http://*|https://*) _URL="$a"; break ;; esac; done
 fi
 audit() {
-  [ -n "${AEON_AUDIT_LOG:-}" ] || return 0
+  [ -n "$_AUDIT_ON" ] || return 0
   local here c
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   for c in "scripts/audit.sh" "$here/audit.sh" "$here/scripts/audit.sh"; do
@@ -293,11 +297,11 @@ run_xai_search() {
   done
 }
 
-# When auditing is off (AEON_AUDIT_LOG unset), stay a transparent passthrough --
+# When auditing is off (no audit log set), stay a transparent passthrough --
 # byte-identical output/exit behaviour to a plain curl call. When on, run curl in
 # the foreground (stdout/stderr/exit all pass through unchanged) so we can record
 # the call after.
-if [ -n "${AEON_AUDIT_LOG:-}" ]; then
+if [ -n "$_AUDIT_ON" ]; then
   set +e
   if is_xai_search "${args[@]}"; then
     run_xai_search "${args[@]}"

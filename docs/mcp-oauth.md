@@ -5,14 +5,14 @@ description: How the dashboard captures an OAuth-gated MCP server's tokens and k
 
 # MCP OAuth (durable)
 
-Most MCP servers Aeon can wire with a static bearer token (a repo secret injected
+Most MCP servers Diel Cloud can wire with a static bearer token (a repo secret injected
 as `Authorization: Bearer ${VAR}`). **OAuth-gated** servers are different: their
 access tokens are short-lived and minted through a browser flow a headless GitHub
 Actions run can't perform. This is the same problem the grok harness solves for the
 X-account login — and the solution here mirrors it: capture once in the dashboard,
 store as repo secrets, refresh before every run.
 
-This page is about MCP servers your skills call. Signing in to Aeon's own hosted MCP server ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) from ChatGPT, Claude or Cursor is a different flow, handled by Aeon Connect.
+This page is about MCP servers your skills call. Signing in to Diel Cloud's own hosted MCP server ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) from ChatGPT, Claude or Cursor is a different flow, handled by the hosted Diel Cloud dashboard.
 
 ## The flow
 
@@ -107,7 +107,7 @@ token (`GH_GLOBAL`, or the optional `GH_SECRETS_PAT`) as **required** in practic
   credential** - the default `GITHUB_TOKEN` cannot write secrets. To make refresh
   durable for rotating providers, set **`GH_GLOBAL`**, the instance's one classic
   PAT with `repo` + `workflow` ([Cross-repo access](CONFIGURATION.md#cross-repo-access);
-  `./aeon init` sets it from your gh login). **`GH_SECRETS_PAT`** is optional and
+  `./diel-cloud init` sets it from your gh login). **`GH_SECRETS_PAT`** is optional and
   tried first: a fine-grained PAT with **Secrets: read/write** on this repo, for
   keeping secrets-write on its own token;
   `scripts/mcp-oauth-refresh.sh` then saves each rotated refresh token back to its

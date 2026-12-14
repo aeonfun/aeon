@@ -16,9 +16,9 @@ metadata:
     - sends_notifications
 ---
 
-## Aeon runtime integration
+## Diel Cloud runtime integration
 
-On Aeon this skill runs headless in a GitHub Actions job through the configured harness adapter, and `.github/workflows/aeon.yml` kills that job at 50 minutes. **The rules in this section override any upstream guidance below that conflicts with them** (sizing, timings, asking or telling the user, and where files are written). Everything from `# Anatomy` down is the vendored upstream text, kept verbatim; read it through these rules.
+On Diel Cloud this skill runs headless in a GitHub Actions job through the configured harness adapter, and `.github/workflows/diel-cloud.yml` kills that job at 50 minutes. **The rules in this section override any upstream guidance below that conflicts with them** (sizing, timings, asking or telling the user, and where files are written). Everything from `# Anatomy` down is the vendored upstream text, kept verbatim; read it through these rules.
 
 Today is ${today}.
 
@@ -35,7 +35,7 @@ Nobody is there to answer. Never ask a question, wait for a choice, or "tell the
 Run `date` at the start and at each step. The whole run (research, build, checks, commit, notify) must fit in about 35-40 minutes so the job is never killed. This replaces upstream workflow step 1 and its estimates:
 
 - Build a **Figure** or smaller: one mechanism, 40-80 parts, SVG with at most one WebGL layer. Have a page that builds and opens by about minute 15, then deepen it.
-- A brief that reads as a **Hero** or an **Epic**, or that needs the 3D mode, is downscaled to a Figure that keeps the core of the idea. Never start a Hero, an Epic or a 3D figure on Aeon (the 3D orbit audit alone takes 15-20 minutes). Say in the notify what the full version would add.
+- A brief that reads as a **Hero** or an **Epic**, or that needs the 3D mode, is downscaled to a Figure that keeps the core of the idea. Never start a Hero, an Epic or a 3D figure on Diel Cloud (the 3D orbit audit alone takes 15-20 minutes). Say in the notify what the full version would add.
 - Use the framework-free path (a Node build script writing one standalone HTML page). The runner has no React or TypeScript toolchain for this skill.
 - Checks, in order of value: the build, `--audit` when the figure has pipes, cables or round parts, `scripts/lines.mjs`, and one desktop plus one phone (390 wide) capture with `scripts/capture.mjs`. Skip the long close-up sweeps and shader contact sheets when time is short, and say which checks were skipped.
 - At about minute 30, stop adding detail and run the final checks. At about minute 38, deliver what you have if the page builds and opens, with `--severity warn` naming what is unfinished.
@@ -66,7 +66,7 @@ Build an example inside the copy (it writes its HTML next to its `build.mjs`):
 node /tmp/anatomy-run/anatomy/examples/dial-indicator/build.mjs
 ```
 
-The examples ship as source only (`build.mjs` and its modules); their built `.html` pages are not checked in. To look at one, build it in the copy as above (add `--light` for the light theme) and capture it; read `build.mjs` and its modules for the code. Put your own figure at `/tmp/anatomy-run/anatomy/examples/<slug>/build.mjs`, where `<slug>` is a short name you pick from the brief (lowercase `a-z`, `0-9` and hyphens, at most 40 characters), so its `../../kit/` and `../../scripts/` imports resolve like the examples'. The scripts look in the usual Chrome and Chromium paths (`/usr/bin/google-chrome`, `/usr/bin/chromium` and others) on their own. `CHROME_PATH` is only needed for a binary somewhere else, and on Aeon it has to come from the job's environment: a `CHROME_PATH=... node ...` prefix is refused like any other variable assignment.
+The examples ship as source only (`build.mjs` and its modules); their built `.html` pages are not checked in. To look at one, build it in the copy as above (add `--light` for the light theme) and capture it; read `build.mjs` and its modules for the code. Put your own figure at `/tmp/anatomy-run/anatomy/examples/<slug>/build.mjs`, where `<slug>` is a short name you pick from the brief (lowercase `a-z`, `0-9` and hyphens, at most 40 characters), so its `../../kit/` and `../../scripts/` imports resolve like the examples'. The scripts look in the usual Chrome and Chromium paths (`/usr/bin/google-chrome`, `/usr/bin/chromium` and others) on their own. `CHROME_PATH` is only needed for a binary somewhere else, and on Diel Cloud it has to come from the job's environment: a `CHROME_PATH=... node ...` prefix is refused like any other variable assignment.
 
 ### 5. Deliver the figure
 
@@ -104,7 +104,7 @@ One figure per run. Links: `https://github.com/<REPO>/blob/main/<OUT>.png` shows
 
 ### 7. Evals and boundaries
 
-`evals/evals.json` is the evaluation corpus for skill-repair, self-improve and manual validation; a normal run builds the brief, not an eval. Aeon's normal scorer writes the run score and `skill-health` ranks it; do not create a parallel health or repair ledger. Don't modify `aeon.yml`, other skills, or the vendored files under `skills/anatomy/`.
+`evals/evals.json` is the evaluation corpus for skill-repair, self-improve and manual validation; a normal run builds the brief, not an eval. Diel Cloud's normal scorer writes the run score and `skill-health` ranks it; do not create a parallel health or repair ledger. Don't modify `diel-cloud.yml`, other skills, or the vendored files under `skills/anatomy/`.
 
 # Anatomy
 

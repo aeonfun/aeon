@@ -40,7 +40,7 @@ SKILL="${1:-}"
 [ "$SKILL" = "canister-audit" ] || exit 0
 
 BIN=/tmp/bin
-CACHE_BIN="$HOME/.aeon-canister/bin"    # actions/cache-backed store (see aeon.yml)
+CACHE_BIN="$HOME/.diel-cloud-canister/bin"    # actions/cache-backed store (see diel-cloud.yml)
 mkdir -p "$BIN" "$CACHE_BIN" /tmp/canister-audit
 MANIFEST=/tmp/canister-audit/prefetch.txt
 : > "$MANIFEST"

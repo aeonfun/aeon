@@ -1,4 +1,4 @@
-// The aeon mark, new logo (2026-10-15, from ~/Documents/logo.png): ultramarine tile, cream ouroboros,
+// The Diel Cloud mark, new logo (2026-10-15, from ~/Documents/logo.png): ultramarine tile, cream ouroboros,
 // vermilion star. The snake is the same 1:1 trace as Aaron's K2 mark; the star and the tile are
 // traced 1:1 from the new PNG with potrace. Only the four fills change: tile, snake, star, and "cut"
 // (the gaps between snake segments and around the star, which must match whatever sits behind the mark).

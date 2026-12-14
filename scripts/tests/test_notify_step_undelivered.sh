@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The "Send pending notifications" step of aeon.yml removes the notify queue once it
+# The "Send pending notifications" step of diel-cloud.yml removes the notify queue once it
 # has tried every payload. When delivery fails on every channel the payload is gone,
 # so the step must say so with a ::warning:: instead of only echoing a line. With no
 # channel configured at all every payload fails by design, so there is no warning.
@@ -16,7 +16,7 @@ bad() { fail=$((fail+1)); echo "FAIL - $1"; }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 yq '.jobs[].steps[] | select(.name == "Send pending notifications") | .run' \
-  "$REPO/.github/workflows/aeon.yml" > "$TMP/step.sh"
+  "$(. "$REPO/scripts/tests/lib/runner-paths.sh" && runner_workflow "$REPO")" > "$TMP/step.sh"
 [ -s "$TMP/step.sh" ] || { echo "FAIL - could not extract the notify step"; exit 1; }
 
 # run_step <deliver-exit-codes...>: one queued payload per code, in name order.
@@ -37,7 +37,7 @@ STUB
   [ "${NO_CHANNEL:-0}" = 1 ] && hook=""
   ( cd "$TMP/w" && env -u TELEGRAM_BOT_TOKEN -u TELEGRAM_CHAT_ID -u SLACK_WEBHOOK_URL \
       -u BUZZ_PRIVATE_KEY -u BUZZ_CHANNEL_ID -u RESEND_API_KEY -u NOTIFY_EMAIL_TO \
-      DISCORD_WEBHOOK_URL="$hook" AEON_PENDING_DIR="$TMP/w/pending" SKILL_NAME=demo-skill \
+      DISCORD_WEBHOOK_URL="$hook" DIELCLOUD_PENDING_DIR="$TMP/w/pending" AEON_PENDING_DIR="$TMP/w/pending" SKILL_NAME=demo-skill \
       bash --noprofile --norc "$TMP/step.sh" ) > "$TMP/out" 2>&1
 }
 

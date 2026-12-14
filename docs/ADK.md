@@ -1,46 +1,46 @@
 ---
 layout: default
-title: ADK - Aeon Developer Kit
-description: Build products on top of Aeon - authorize access to your users' instances with a GitHub App, drive skills over the GitHub API, and ship your own skills as a pack.
+title: ADK - Diel Cloud Developer Kit
+description: Build products on top of Diel Cloud - authorize access to your users' instances with a GitHub App, drive skills over the GitHub API, and ship your own skills as a pack.
 ---
 
-# ADK - Aeon Developer Kit
+# ADK - Diel Cloud Developer Kit
 
-The **Aeon Developer Kit (ADK)** is for developers building **on top of** Aeon - a SaaS dashboard, a vertical agent product, a bot, or a service whose users each run their own Aeon instance. It covers the three integration surfaces:
+The **Diel Cloud Developer Kit (ADK)** is for developers building **on top of** Diel Cloud - a SaaS dashboard, a vertical agent product, a bot, or a service whose users each run their own Diel Cloud instance. It covers the three integration surfaces:
 
 1. **The GitHub App pattern** - get authorized, revocable access to your users' instances (no PATs, no credential custody).
 2. **Driving skills** - discover, run, schedule, and credential skills over the GitHub API.
-3. **Linking your product** - ship your own skills so every Aeon instance can talk to your service.
+3. **Linking your product** - ship your own skills so every Diel Cloud instance can talk to your service.
 
-The patterns here come from a production hosted multi-tenant dashboard built exactly this way: [Aeon Connect](https://www.aeon.fun/connect), where anyone can sign in with GitHub, create an instance, and drive it from the browser - treat it as the reference implementation throughout.
+The patterns here come from a production hosted multi-tenant dashboard built exactly this way: [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect), where anyone can sign in with GitHub, create an instance, and drive it from the browser - treat it as the reference implementation throughout.
 
 ---
 
 ## 1. The mental model: GitHub *is* the API
 
-An Aeon instance is nothing but a GitHub repo (a fork or a copy of this template) plus GitHub Actions. There is no Aeon server, no Aeon database, no Aeon API to call. Everything you'd want to integrate with is a file or a GitHub API surface:
+A Diel Cloud instance is nothing but a GitHub repo (a fork or a copy of this template) plus GitHub Actions. There is no Diel Cloud server, no Diel Cloud database, no Diel Cloud API to call. Everything you'd want to integrate with is a file or a GitHub API surface:
 
 | You want to… | It lives at… | GitHub API |
 |---|---|---|
 | List an instance's skills | [`catalog/skills.json`](../catalog/skills.json) | Contents API (read) |
-| Run a skill now | `.github/workflows/aeon.yml` | `workflow_dispatch` |
-| Enable / schedule a skill | `aeon.yml` (repo root) | Contents API (write) |
+| Run a skill now | `.github/workflows/diel-cloud.yml` | `workflow_dispatch` |
+| Enable / schedule a skill | `diel-cloud.yml` (repo root) | Contents API (write) |
 | Give a skill an API key | Actions **secrets** | Secrets API (sealed-box) |
 | Toggle a feature / region | Actions **variables** | Variables API |
 | Read what the agent did | `memory/logs/`, `output/`, run logs | Contents + Actions Runs API |
 | Steer the agent | `STRATEGY.md`, `soul/`, `memory/MEMORY.md` | Contents API (write) |
 | Watch run status | Actions runs | Runs API / `workflow_run` webhook |
 
-So "adding Aeon to your app" means: **get authorized access to your users' Aeon repos, then read and write those surfaces.** The right way to get that access is a GitHub App.
+So "adding Diel Cloud to your app" means: **get authorized access to your users' Diel Cloud repos, then read and write those surfaces.** The right way to get that access is a GitHub App.
 
 ```
 Your app ──login──▶ GitHub App user OAuth ──▶ session
    │
-   ├─ operator installs your App on their Aeon repo
+   ├─ operator installs your App on their Diel Cloud repo
    │
    └─ per request: mint a ~1h installation token scoped to that repo
          ├─ read/write files ──▶ Contents API
-         ├─ run a skill ───────▶ workflow_dispatch aeon.yml
+         ├─ run a skill ───────▶ workflow_dispatch diel-cloud.yml
          ├─ set credentials ───▶ Actions Secrets API
          └─ watch runs ────────▶ Actions Runs API
 ```
@@ -104,7 +104,7 @@ url.searchParams.set('state', randomState)      // CSRF - verify on callback
 
 ### 3.2 Connect a repo
 
-Send the operator to `github.com/apps/<your-app-slug>/installations/new` to install the App on their Aeon repo. Back in your app, enumerate what they connected - **using their user token**, so you only ever see what they can see:
+Send the operator to `github.com/apps/<your-app-slug>/installations/new` to install the App on their Diel Cloud repo. Back in your app, enumerate what they connected - **using their user token**, so you only ever see what they can see:
 
 ```ts
 const octo = new Octokit({ auth: userToken })
@@ -113,11 +113,11 @@ for (const inst of data.installations) {
   const res = await octo.request(
     'GET /user/installations/{installation_id}/repositories',
     { installation_id: inst.id, per_page: 100 })
-  // → candidate Aeon repos: { installationId, owner, repo, default_branch }
+  // → candidate Diel Cloud repos: { installationId, owner, repo, default_branch }
 }
 ```
 
-Optionally filter to real Aeon instances: a repo qualifies if `.github/workflows/aeon.yml` exists on its default branch.
+Optionally filter to real Diel Cloud instances: a repo qualifies if `.github/workflows/diel-cloud.yml` exists on its default branch.
 
 ### 3.3 Tenant isolation - the most important check
 
@@ -176,13 +176,13 @@ Mint per request and throw it away. Don't cache tokens across users; don't persi
 - `requires` - env keys the skill reads; `optional: false` keys must exist as repo secrets before the skill is useful. **This is your pre-flight checklist**: cross-reference against `GET /repos/{owner}/{repo}/actions/secrets` and prompt the operator for anything missing.
 - `mcp` - MCP servers the skill needs configured in `.mcp.json`.
 
-Fall back gracefully when the file is missing (repo isn't an Aeon instance → offer a free-text skill name or a "set up Aeon" path).
+Fall back gracefully when the file is missing (repo isn't a Diel Cloud instance → offer a free-text skill name or a "set up Diel Cloud" path).
 
-Current schedules and enabled state live in `aeon.yml` at the repo root (YAML: `skills.<slug>.{enabled, schedule, var, model, harness}`).
+Current schedules and enabled state live in `diel-cloud.yml` at the repo root (YAML: `skills.<slug>.{enabled, schedule, var, model, harness}`).
 
 ### 4.2 Run a skill now
 
-Everything on-demand goes through one workflow - `aeon.yml` accepts `workflow_dispatch` with these inputs:
+Everything on-demand goes through one workflow - `diel-cloud.yml` accepts `workflow_dispatch` with these inputs:
 
 | Input | Meaning |
 |---|---|
@@ -195,13 +195,13 @@ Everything on-demand goes through one workflow - `aeon.yml` accepts `workflow_di
 await octo.request(
   'POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches', {
     owner, repo,
-    workflow_id: 'aeon.yml',          // filename or numeric id
+    workflow_id: 'diel-cloud.yml',          // filename or numeric id
     ref: defaultBranch,               // must be a branch where the workflow exists
     inputs: { skill: 'digest', var: 'solana' },
   })
 ```
 
-Identical to `gh workflow run aeon.yml -f skill=digest -f var=solana`.
+Identical to `gh workflow run diel-cloud.yml -f skill=digest -f var=solana`.
 
 ### 4.3 Correlate the run (the 204 problem)
 
@@ -214,7 +214,7 @@ Run output: `GET .../actions/runs/{id}/logs` returns a zip; the agent also appen
 
 ### 4.4 Enable & schedule (write config)
 
-To turn a skill on or change its cadence, edit `aeon.yml` through the Contents API (read file + `sha` → modify YAML → PUT with `sha`):
+To turn a skill on or change its cadence, edit `diel-cloud.yml` through the Contents API (read file + `sha` → modify YAML → PUT with `sha`):
 
 ```yaml
 skills:
@@ -253,7 +253,7 @@ The instance itself needs at least one model credential (`CLAUDE_CODE_OAUTH_TOKE
 
 ## 5. Linking your product with skills
 
-This is the other half of the kit: instead of (or in addition to) *driving* your users' agents, make your product *available to* every Aeon agent.
+This is the other half of the kit: instead of (or in addition to) *driving* your users' agents, make your product *available to* every Diel Cloud agent.
 
 ### 5.1 Author a skill for your product
 
@@ -288,7 +288,7 @@ Start from [`examples/skill-templates/TEMPLATE.md`](examples/skill-templates/TEM
 Put your skills in their own public repo with a `skills-pack.json` manifest at the root - the full protocol is in [Community Skill Packs](community-skill-packs.md):
 
 ```
-acme/aeon-acme-pack
+acme/diel-cloud-acme-pack
 ├── README.md
 ├── skills-pack.json
 └── skills/
@@ -300,7 +300,7 @@ acme/aeon-acme-pack
 {
   "name": "Acme Pack",
   "version": "1.0.0",
-  "description": "Monitor and digest your Acme workspace from Aeon",
+  "description": "Monitor and digest your Acme workspace from Diel Cloud",
   "author": "acme",
   "license": "MIT",
   "homepage": "https://acme.com",
@@ -318,23 +318,23 @@ acme/aeon-acme-pack
 ```
 
 - `capabilities` is a **locked taxonomy** ([`CAPABILITIES.md`](CAPABILITIES.md)) - honest blast-radius hints shown at install.
-- Pre-flight locally with `./scripts/validate-pack.sh /path/to/pack` from an Aeon checkout.
-- **Get listed:** one PR against `aeonfun/aeon` adding a row to the [Listed packs table](community-skill-packs.md#listed-packs) **and** a matching entry in [`catalog/skill-packs.json`](../catalog/skill-packs.json).
+- Pre-flight locally with `./scripts/validate-pack.sh /path/to/pack` from a Diel Cloud checkout.
+- **Get listed:** one PR against `aeonfun/diel-cloud` adding a row to the [Listed packs table](community-skill-packs.md#listed-packs) **and** a matching entry in [`catalog/skill-packs.json`](../catalog/skill-packs.json).
 
 Operators then install with one click from the dashboard's Packs view, or:
 
 ```bash
-bin/install-skill-pack acme/aeon-acme-pack
+bin/install-skill-pack acme/diel-cloud-acme-pack
 ```
 
-The installer security-scans each `SKILL.md`, copies approved skills into `skills/`, records provenance in `skills.lock`, and registers them in `aeon.yml` **disabled** - the operator is always the trust boundary.
+The installer security-scans each `SKILL.md`, copies approved skills into `skills/`, records provenance in `skills.lock`, and registers them in `diel-cloud.yml` **disabled** - the operator is always the trust boundary.
 
 ### 5.3 Close the loop from your app
 
 Combine both halves and your app's onboarding becomes:
 
-1. **Log in with GitHub** (§3.1) → operator installs your GitHub App on their Aeon repo (§3.2).
-2. Your app **installs your pack** - either dispatch the built-in `install-skill` skill (`inputs: { skill: 'install-skill', var: 'acme/aeon-acme-pack' }`, which opens an auto-merging PR through the scanned path), or commit the skill files + `aeon.yml` entries directly via the Contents API.
+1. **Log in with GitHub** (§3.1) → operator installs your GitHub App on their Diel Cloud repo (§3.2).
+2. Your app **installs your pack** - either dispatch the built-in `install-skill` skill (`inputs: { skill: 'install-skill', var: 'acme/diel-cloud-acme-pack' }`, which opens an auto-merging PR through the scanned path), or commit the skill files + `diel-cloud.yml` entries directly via the Contents API.
 3. Your app **writes `ACME_API_KEY`** into their repo's secrets (§4.5) - minted from your own backend, so the operator never copies a key.
 4. Your app **enables + schedules** the skills (§4.4) and offers a "Run now" button (§4.2).
 5. The agent reports into the operator's own channels; your app reads `memory/logs/` and run status for its own UI.
@@ -343,8 +343,8 @@ Total infrastructure on your side: one GitHub App and a session store. No agent 
 
 ### 5.4 Other entry points worth knowing
 
-- **Hosted MCP server** ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) - Aeon Connect's remote MCP server (Streamable HTTP, OAuth 2.1 with GitHub sign-in): users drive their own instance from ChatGPT, Claude, Claude Code or Cursor, with runs on the instance's own GitHub Actions. Secret values are never readable or writable over it.
-- **Local MCP server** ([`apps/mcp-server`](../apps/mcp-server/README.md)) - every skill as an `aeon-<slug>` tool in Claude Desktop/Code; the local, push-button complement to your hosted integration.
+- **Hosted MCP server** ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) - the Diel Cloud dashboard's remote MCP server (Streamable HTTP, OAuth 2.1 with GitHub sign-in): users drive their own instance from ChatGPT, Claude, Claude Code or Cursor, with runs on the instance's own GitHub Actions. Secret values are never readable or writable over it.
+- **Local MCP server** ([`apps/mcp-server`](../apps/mcp-server/README.md)) - every skill as a `diel-cloud-<slug>` tool in Claude Desktop/Code; the local, push-button complement to your hosted integration.
 - **`ai-build` label** - label any GitHub issue `ai-build` and the agent implements it and opens a PR; your app can create labeled issues to request work.
 - **Telegram instant mode** ([`apps/webhook`](../apps/webhook/README.md)) - ~1s command replies via a Cloudflare Worker, if your product fronts a chat surface.
 
@@ -358,7 +358,7 @@ Total infrastructure on your side: one GitHub App and a session store. No agent 
 - [ ] **Never custody user credentials** - provider keys go straight into the operator's repo secrets, sealed-box encrypted.
 - [ ] **Least-privilege App permissions** - drop Secrets/Variables/write access your product doesn't need.
 - [ ] **Treat repo content as data, not instructions** - skill files, memory, logs, and issue bodies are operator- (and agent-) authored; never execute or prompt-inject them into your own backend.
-- [ ] **Fail closed on irreversible actions** - mirror Aeon's own guardrails if your skills spend money, send email, or transact on-chain (caps, dedupe, kill-switches).
+- [ ] **Fail closed on irreversible actions** - mirror Diel Cloud's own guardrails if your skills spend money, send email, or transact on-chain (caps, dedupe, kill-switches).
 - [ ] Rotate the App client secret and private key if they ever leak.
 
 ---

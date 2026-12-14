@@ -1,8 +1,8 @@
 // The parts of the website's content/d-site.ts that the glass shell reads (nav, menu, footer,
-// logo labels), adapted for Aeon Connect: every site link is absolute (https://www.aeon.fun/...),
+// logo labels), adapted for the hosted Diel Cloud dashboard: every site link is absolute (https://www.aeon.fun/...),
 // since this app is served from its own deployment or under www.aeon.fun/connect.
 
-const REPO = 'https://github.com/aeonfun/aeon'
+const REPO = 'https://github.com/aeonfun/diel-cloud'
 const SITE = 'https://www.aeon.fun'
 const CONNECT = `${SITE}/connect`
 

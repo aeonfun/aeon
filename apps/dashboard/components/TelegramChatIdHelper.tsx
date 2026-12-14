@@ -75,7 +75,7 @@ export function TelegramChatIdHelper({ defaultToken, onFound }: TelegramChatIdHe
       <div>
         <ActionButton
           onClick={() => setOpen(true)}
-          title="Paste your bot token and Aeon reads your chat ID from Telegram's getUpdates API"
+          title="Paste your bot token and Diel Cloud reads your chat ID from Telegram's getUpdates API"
         >
           Find my chat ID
           <svg

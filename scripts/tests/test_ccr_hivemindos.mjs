@@ -1,12 +1,12 @@
 /** Tests for scripts/ccr-hivemindos.js (request shaping for the hivemindos gateway arm)
- *  and scripts/ccr-aeon-gateway.mjs, the claude-code-router 3.x plugin that applies it.
+ *  and scripts/ccr-diel-cloud-gateway.mjs, the claude-code-router 3.x plugin that applies it.
  *  Run: node scripts/tests/test_ccr_hivemindos.mjs */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const hivemindos = require("../ccr-hivemindos.js");
-const { default: createGatewayPlugin } = await import("../ccr-aeon-gateway.mjs");
+const { default: createGatewayPlugin } = await import("../ccr-diel-cloud-gateway.mjs");
 
 let passed = 0;
 const check = async (name, run) => {

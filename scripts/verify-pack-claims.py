@@ -144,7 +144,7 @@ RULES: tuple[Rule, ...] = (
     # ── sends_notifications ── operator-alert path, lower blast radius.
     Rule("sends_notifications", "email send (SMTP / API)",
          _rx(r"\bsmtplib\b|\bsmtp\.send|sendgrid|mailgun\.net|resend\.com/emails|/v3/mail/send")),
-    Rule("sends_notifications", "aeon notify helper",
+    Rule("sends_notifications", "Diel Cloud notify helper",
          _rx(r"(?:^|[\s./])notify\b(?!\s*[=:])|\bsend[-_]?notification\b")),
     # ── onchain_writes ──
     # signMessage / signTypedData are deliberately absent: they sign off-chain

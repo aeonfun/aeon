@@ -130,7 +130,7 @@ export function SoulPanel({
         title="Soul"
         sub={
           <>
-            Who Aeon speaks as. Every content skill reads <code className={INLINE_CODE}>soul/SOUL.md</code> and{' '}
+            Who Diel Cloud speaks as. Every content skill reads <code className={INLINE_CODE}>soul/SOUL.md</code> and{' '}
             <code className={INLINE_CODE}>soul/STYLE.md</code> to match your voice.
           </>
         }

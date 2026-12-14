@@ -12,7 +12,7 @@ metadata:
 
 > **${var}** — Capability to search for (e.g. `rss`, `gas alert`, `farcaster`). If empty, derives a query from concrete repo gaps (failing skills, open issues, non-template priorities). If no gap can be derived, abort as `SEARCH_SKILL_NO_GAP` — silent, log-only.
 
-Today is ${today}. Your task is to find an external skill that fills a **real** gap in this repo, install it via `bin/add-skill` (so `skills.lock` + `aeon.yml` + the trust-gated security scan all fire), and notify **only** when something was installed or surfaces as a strong recommendation. Silence on no-gap / empty-result runs is correct — it prevents training the operator to ignore this channel.
+Today is ${today}. Your task is to find an external skill that fills a **real** gap in this repo, install it via `bin/add-skill` (so `skills.lock` + `diel-cloud.yml` + the trust-gated security scan all fire), and notify **only** when something was installed or surfaces as a strong recommendation. Silence on no-gap / empty-result runs is correct — it prevents training the operator to ignore this channel.
 
 ## Steps
 
@@ -55,7 +55,7 @@ b. **Curated indexes** via `bin/add-skill <repo> --list` (iterate in this order)
    - `bin/add-skill vercel-labs/agent-skills --list`
    - `bin/add-skill anthropics/skills --list`
    - `bin/add-skill BankrBot/skills --list`
-   - `bin/add-skill aeonfun/aeon --list` (this repo's inventory — informational, cannot re-install; any hit here signals a duplicate and confirms gap fit is probably wrong)
+   - `bin/add-skill aeonfun/diel-cloud --list` (this repo's inventory — informational, cannot re-install; any hit here signals a duplicate and confirms gap fit is probably wrong)
 
    `bin/add-skill --list` prints lines in the shape `  <name>  <description>` plus an `(installed)` marker for duplicates — parse those.
 
@@ -66,7 +66,7 @@ c. **skills.sh directory** — `WebFetch` `https://skills.sh/search?q=<url-encod
 For every candidate that survived step 2, apply these **hard gates**. Fail any → drop.
 
 - **Gate 1 — fills named gap.** Candidate's description plainly names the capability from step 1. Tangentially-related is not enough.
-- **Gate 2 — runtime compatible.** Runs with what we have: `gh` / `curl` / `WebFetch` / `jq` / stdlib. Needs only env vars already referenced in `aeon.yml` (do not recommend skills that require `docker`, `kubectl`, a paid-only API, or secrets we can't set). When in doubt, WebFetch the SKILL.md to confirm.
+- **Gate 2 — runtime compatible.** Runs with what we have: `gh` / `curl` / `WebFetch` / `jq` / stdlib. Needs only env vars already referenced in `diel-cloud.yml` (do not recommend skills that require `docker`, `kubectl`, a paid-only API, or secrets we can't set). When in doubt, WebFetch the SKILL.md to confirm.
 - **Gate 3 — not archived / abandoned.** Source repo pushed within the last 180 days: `gh api repos/{owner}/{repo} --jq '.pushed_at'`. If unreachable, drop.
 - **Gate 4 — trust classification.** If `owner` or `owner/repo` appears in `skills/security/trusted-sources.txt` → mark **TRUSTED**. Otherwise → **UNTRUSTED** (install will require `bin/add-skill` to invoke `scripts/skill-scan.sh`, and we route to OK_CANDIDATES rather than auto-install).
 
@@ -97,12 +97,12 @@ bin/add-skill <source-repo> <skill-name>
 
 This is the **only** supported install path for this skill. Do NOT use `npx skills add -g` — it installs to `~/.claude/skills/`, which is ephemeral on GitHub Actions runners and bypasses:
 - `skills.lock` provenance (commit SHA, source path, import time)
-- `aeon.yml` scheduling entry (appended disabled, operator flips `enabled: true` when ready)
+- `diel-cloud.yml` scheduling entry (appended disabled, operator flips `enabled: true` when ready)
 - `trusted-sources.txt` + `scripts/skill-scan.sh` gate on untrusted repos
 
 If `bin/add-skill` exits non-zero (security scan fail, skill not found in repo, tarball fetch fail), downgrade exit mode to **SEARCH_SKILL_OK_CANDIDATES** and include the failure reason + the manual `bin/add-skill ... --force` command in the notify (only suggest `--force` when the scan failure was benign — never for unreviewed third-party code).
 
-Commit `skills/<name>/`, `skills.lock`, and `aeon.yml` changes on a branch `search-skill/<name>` and open a PR rather than pushing to main (per CLAUDE.md). The PR body should quote the candidate's description, the gap it fills, and the scores.
+Commit `skills/<name>/`, `skills.lock`, and `diel-cloud.yml` changes on a branch `search-skill/<name>` and open a PR rather than pushing to main (per CLAUDE.md). The PR body should quote the candidate's description, the gap it fills, and the scores.
 
 ### 7. Notify (conditional)
 
@@ -115,7 +115,7 @@ For **SEARCH_SKILL_OK_INSTALLED** — send via `./notify`:
 Gap: <one-line gap description from step 1>
 Installed: <skill-name> from <owner/repo> (gap-fit X/5, sum Y/15, TRUSTED)
 Why: <one sentence - cites the failing skill, open issue, or priority by name>
-Next: review skills/<skill-name>/SKILL.md and flip aeon.yml `enabled: true` when ready.
+Next: review skills/<skill-name>/SKILL.md and flip diel-cloud.yml `enabled: true` when ready.
 
 Sources: npx=<ok|fail> vercel=<N> anthropics=<N> bankr=<N> skills.sh=<ok|fail>
 ```

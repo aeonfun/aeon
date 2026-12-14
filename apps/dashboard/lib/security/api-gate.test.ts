@@ -127,6 +127,8 @@ describe("isSameOriginWrite", () => {
 
 describe("gateRequest (env-driven wrapper)", () => {
   afterEach(() => {
+    delete process.env.DIELCLOUD_DASHBOARD_ALLOWED_HOSTS;
+    delete process.env.DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST;
     delete process.env.AEON_DASHBOARD_ALLOWED_HOSTS;
     delete process.env.AEON_DASHBOARD_ALLOW_ANY_HOST;
   });
@@ -189,7 +191,25 @@ describe("gateRequest (env-driven wrapper)", () => {
     assert.equal(result!.status, 403);
   });
 
-  it("AEON_DASHBOARD_ALLOWED_HOSTS extends the allowlist", () => {
+  it("DIELCLOUD_DASHBOARD_ALLOWED_HOSTS extends the allowlist", () => {
+    process.env.DIELCLOUD_DASHBOARD_ALLOWED_HOSTS = "box.local";
+    const result = gateRequest({
+      method: "POST",
+      headers: headers({ host: "box.local:5555", origin: "http://box.local:5555" }),
+    });
+    assert.equal(result, null);
+  });
+
+  it("DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1 bypasses both checks (proxy mode)", () => {
+    process.env.DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST = "1";
+    const result = gateRequest({
+      method: "POST",
+      headers: headers({ host: "attacker.example", origin: "http://attacker.example" }),
+    });
+    assert.equal(result, null);
+  });
+
+  it("legacy AEON_DASHBOARD_ALLOWED_HOSTS still extends the allowlist", () => {
     process.env.AEON_DASHBOARD_ALLOWED_HOSTS = "aeon.local";
     const result = gateRequest({
       method: "POST",
@@ -198,7 +218,7 @@ describe("gateRequest (env-driven wrapper)", () => {
     assert.equal(result, null);
   });
 
-  it("AEON_DASHBOARD_ALLOW_ANY_HOST=1 bypasses both checks (proxy mode)", () => {
+  it("legacy AEON_DASHBOARD_ALLOW_ANY_HOST=1 still bypasses both checks (proxy mode)", () => {
     process.env.AEON_DASHBOARD_ALLOW_ANY_HOST = "1";
     const result = gateRequest({
       method: "POST",

@@ -1,6 +1,6 @@
 ---
 name: create-prove
-description: Run a changed Aeon skill for real and attach SHA-bound behavioral evidence to its PR
+description: Run a changed Diel Cloud skill for real and attach SHA-bound behavioral evidence to its PR
 metadata:
   title: Create Prove
   category: dev
@@ -17,11 +17,11 @@ metadata:
 ---
 > **${var}** - Required immutable target in the form `owner/repo#pr@40-character-lowercase-sha`.
 
-Today is ${today}. Prove the behavior of one Aeon-shaped change by running the changed skill through the target repository's real `aeon.yml` workflow. A green diff review is not proof. A successful, correlated Actions run is proof.
+Today is ${today}. Prove the behavior of one Diel Cloud-shaped change by running the changed skill through the target repository's real `diel-cloud.yml` workflow. A green diff review is not proof. A successful, correlated Actions run is proof.
 
 ## Scope
 
-This first implementation supports Aeon-shaped pull requests that change exactly one runnable `skills/<slug>/SKILL.md`. It does not launch conventional applications and it does not guess which skill represents a workflow-only or configuration-only change. Unsupported target shapes must fail closed without posting a proof receipt.
+This first implementation supports Diel Cloud-shaped pull requests that change exactly one runnable `skills/<slug>/SKILL.md`. It does not launch conventional applications and it does not guess which skill represents a workflow-only or configuration-only change. Unsupported target shapes must fail closed without posting a proof receipt.
 
 Never prove `create-prove` by recursively dispatching itself. Exit `PROVE_UNSUPPORTED` instead.
 
@@ -36,13 +36,13 @@ Never prove `create-prove` by recursively dispatching itself. Exit `PROVE_UNSUPP
    - the slug is not `create-prove`.
    Any mismatch exits `PROVE_UNSUPPORTED` or `PROVE_STALE` without a receipt.
 3. Inspect the changed skill's frontmatter and instructions. Choose the smallest real, non-destructive variable that exercises the changed behavior. If no safe real invocation exists, exit `PROVE_UNSAFE` rather than inventing evidence. Do not use synthetic credentials or a dry-run mode.
-4. Dispatch the target branch's workflow by filename, with a unique correlation ID whose `dispatch_id` **must start with the literal prefix `prove-`** — `.github/workflows/aeon.yml`'s commit-skip guard only recognizes that exact prefix to know this run is being proved, not a normal dispatch, and must not commit or push to the branch it's proving. Getting this prefix wrong silently defeats the immutable-head guarantee this whole skill exists to provide:
+4. Dispatch the target branch's workflow by filename, with a unique correlation ID whose `dispatch_id` **must start with the literal prefix `prove-`** — `.github/workflows/diel-cloud.yml`'s commit-skip guard only recognizes that exact prefix to know this run is being proved, not a normal dispatch, and must not commit or push to the branch it's proving. Getting this prefix wrong silently defeats the immutable-head guarantee this whole skill exists to provide:
    ```bash
    dispatch_id="prove-${pr_number}-$(date -u +%Y%m%dT%H%M%SZ)-${RANDOM}"
-   gh workflow run aeon.yml --repo "$repo" --ref "$head_branch" \
+   gh workflow run diel-cloud.yml --repo "$repo" --ref "$head_branch" \
      -f skill="$skill" -f var="$proof_var" -f dispatch_id="$dispatch_id"
    ```
-   Discover the run only by the exact correlated run title, using the same rule as `chain-runner.yml`. Never select merely the newest run for that skill.
+   A target branch that has not synced the rename yet has no `.github/workflows/diel-cloud.yml`: then dispatch `aeon.yml` with the same inputs. Discover the run only by the exact correlated run title, using the same rule as `chain-runner.yml`. Never select merely the newest run for that skill.
 5. Wait up to 30 minutes. Require `status=completed` and `conclusion=success`. Fetch the run log and the captured skill output. Confirm the output is non-empty and does not contain `_No output captured._`. A successful Actions wrapper with no captured behavior is `PROVE_MISSING_EVIDENCE`.
 6. Re-read the PR and require its head SHA still equals `expected_sha`.
 7. Post one PR comment containing a concise description of the exercised path, the run URL, a short output excerpt, and exactly one final machine receipt:

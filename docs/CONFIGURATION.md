@@ -1,11 +1,11 @@
 ---
 title: Configuration & advanced reference
-description: Runtime and configuration reference for Aeon — scheduling, chaining, reactive triggers, capability modes, MCP, LLM gateways, strategy and soul, and the security/access controls. Moved out of the README to keep it readable.
+description: Runtime and configuration reference for Diel Cloud — scheduling, chaining, reactive triggers, capability modes, MCP, LLM gateways, strategy and soul, and the security/access controls. Moved out of the README to keep it readable.
 ---
 
 # Configuration & advanced reference
 
-Everything here is optional. Aeon runs fine without any of it. The [README](../.github/README.md) covers setup; this is the deeper reference it links to.
+Everything here is optional. Diel Cloud runs fine without any of it. The [README](../.github/README.md) covers setup; this is the deeper reference it links to.
 
 ## Skill chaining
 
@@ -23,11 +23,11 @@ chains:
 
 Each step runs as a separate workflow dispatch; outputs are saved to `output/.chains/{skill}.md` and injected into downstream steps that `consume:` them. `fail-fast` aborts on any failure, `continue` keeps going.
 
-> **Note:** write every multi-key chain step in flow-brace form on one line - `- { skill: review, consume: [draft], when: "score > 3" }` - as in the examples here and in `aeon.yml`. The bare `- skill: review, consume: [...]` form is not valid YAML (the second `:` trips the parser, including the dashboard's), so keep it out of comments too, where it gets copied and uncommented.
+> **Note:** write every multi-key chain step in flow-brace form on one line - `- { skill: review, consume: [draft], when: "score > 3" }` - as in the examples here and in `diel-cloud.yml`. The bare `- skill: review, consume: [...]` form is not valid YAML (the second `:` trips the parser, including the dashboard's), so keep it out of comments too, where it gets copied and uncommented.
 
 ### Conditional routing (`when:`)
 
-A step can run only when a condition holds for the score of the skill it consumes. Aeon already scores every run 1-5 with Haiku (`memory/skill-health/<skill>.json`); `when:` turns that number into a branch:
+A step can run only when a condition holds for the score of the skill it consumes. Diel Cloud already scores every run 1-5 with Haiku (`memory/skill-health/<skill>.json`); `when:` turns that number into a branch:
 
 ```yaml
 chains:
@@ -45,7 +45,7 @@ chains:
 - **The score** is the consumed skill's latest quality score (the first skill in `consume:`, or the previous step's skill if the step has no `consume:`).
 - **A `when:` whose key is missing does not fire** - the step is skipped, not failed. So every routing path must either produce a score or fall through to an unconditional step; a chain where every branch is skipped is a no-op, not an error.
 - **Invalid expressions are rejected at config time** by `validate-config.js` (in CI), not at 3am.
-- **`max_dispatches:`** caps the chain's total dispatches (default 10). A chain that trips it hard-fails with the step sequence - the budget replaces chassis's `pkill`, since Aeon runs on billed Actions minutes.
+- **`max_dispatches:`** caps the chain's total dispatches (default 10). A chain that trips it hard-fails with the step sequence - the budget replaces chassis's `pkill`, since Diel Cloud runs on billed Actions minutes.
 
 The expression evaluator is `scripts/chain_when.sh` (unit-tested in `scripts/tests/test_chain_when.sh`).
 
@@ -114,7 +114,7 @@ BREAKER_COOLDOWN_MIN   minimum minutes between half-open probes while tripped (d
 
 Before the breaker trips, a failed run gets **quick retries** 30 minutes apart, until the skill has failed `BREAKER_THRESHOLD` times in a row (3 with the breaker off), so 2 retries for the slot that failed by default. After that the skill only runs on its own schedule. Skills with `schedule: "workflow_dispatch"` or `"reactive"` are never retried or probed by the scheduler.
 
-The decision logic lives in `scripts/breaker.sh` (unit-tested in `scripts/tests/test_breaker.sh`); the scheduler calls it, no inline copy. To hard-disable a skill instead, set `enabled: false` in `aeon.yml`.
+The decision logic lives in `scripts/breaker.sh` (unit-tested in `scripts/tests/test_breaker.sh`); the scheduler calls it, no inline copy. To hard-disable a skill instead, set `enabled: false` in `diel-cloud.yml`.
 
 ## Capability tiers (read-only skills)
 
@@ -131,7 +131,7 @@ mode: write       # full access (the default): adds Write / Edit / git / gh / py
 
 A skill run has push credentials, so the steps after it treat what it left behind as untrusted:
 
-- **Code that later runs stays off main.** On the default branch, any change a run made under `scripts/`, `.github/` or `harness-adapter/` (left in the tree or committed) is restored to a freshly fetched `main` and reported with an `::error::`; the rest of the run's state is committed as usual. Skills that change those paths on a feature branch and open a PR (`aeon-update`, `skill-repair`, `self-improve`, `create-skill` and others) are unaffected. (#1214, #1216)
+- **Code that later runs stays off main.** On the default branch, any change a run made under `scripts/`, `.github/` or `harness-adapter/` (left in the tree or committed) is restored to a freshly fetched `main` and reported with an `::error::`; the rest of the run's state is committed as usual. Skills that change those paths on a feature branch and open a PR (`diel-cloud-update`, `skill-repair`, `self-improve`, `create-skill` and others) are unaffected. (#1214, #1216)
 - **Push helpers come from the run's starting commit.** The commit steps run `git-push-retry.sh` and `audit.sh` from `$GITHUB_SHA`, never the working tree, with git hooks off. A `Lock git config` step right after `Run` drops `.git/config` keys that make git run a program (fsmonitor, filters, merge drivers, credential helpers, signing, includes, url rewrites) and then rebuilds the checkout's HTTP auth from fresh workflow secrets, so pushes keep working. (#1216, #1241)
 - **Concurrent pushes retry ref races.** The push helper retries GitHub's inline `cannot lock ref ... is at ... but expected ...` rejection when another run moved the branch. Authentication failures, hook failures and unrelated remote rejections still stop immediately. (#1270)
 - **`./secretcurl` fills only declared secrets.** A placeholder is substituted only when the skill lists that name in `requires:` (`GH_TOKEN` and `GITHUB_TOKEN` are always allowed); curl runs with a stripped environment and options that make it read env vars or `/proc` are refused. A refused call leaves an audit record with names only. (#1215, #1216)
@@ -154,7 +154,7 @@ Turn it off per repo with the variable **`SKILL_DRYRUN=0`** (default on), so a f
 
 Let skills **call** MCP servers (GitHub, a database, a paid API, your own) while they run in GitHub Actions. Opt-in and safe - with no `.mcp.json` at the repo root, runs are byte-identical to before.
 
-This is about skills calling *other* MCP servers. To drive Aeon itself from ChatGPT, Claude or Cursor, use the hosted server at [www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp) or the local one ([hosted or local?](../apps/mcp-server/README.md#hosted-or-local)).
+This is about skills calling *other* MCP servers. To drive Diel Cloud itself from ChatGPT, Claude or Cursor, use the hosted server at [www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp) or the local one ([hosted or local?](../apps/mcp-server/README.md#hosted-or-local)).
 
 ```bash
 cp docs/examples/mcp/.mcp.json.example .mcp.json   # then edit, commit, push
@@ -162,7 +162,7 @@ cp docs/examples/mcp/.mcp.json.example .mcp.json   # then edit, commit, push
 
 The example ships two working servers — `github` (uses the runner's built-in `GITHUB_TOKEN`) and `sequential-thinking` (no-auth stdio). On the next run the runner loads `.mcp.json` and auto-allows every server's tools, so a skill can just say *"use the github MCP server to …"*. Reference a server's secret with `${VAR}` (never commit the value) and set it in the dashboard — the runner resolves it from the repo's secrets with zero workflow editing, and skips a server (with a warning) when its secret is missing rather than breaking the skill.
 
-Or skip the file entirely: the dashboard's **MCP** tab writes `.mcp.json` for you, lists **Featured** servers ([Base](https://mcp.base.org), [Robinhood Trading](https://agent.robinhood.com), [glim.sh](https://glim.sh), [Executor](https://executor.sh), [Finance District](https://wallet-mcp.fd.xyz), [PostHog](https://posthog.com)) for one-click install, and tells you which secret each server needs. The featured servers are OAuth-gated: **Connect** opens your browser to authorize, then keeps the tokens fresh across headless runs - including saving rotated refresh tokens, which needs a secrets-write token (`GH_GLOBAL`, or the optional `GH_SECRETS_PAT`). Flow, PAT setup, and limits: [`docs/mcp-oauth.md`](mcp-oauth.md). Each featured server has a matching skill (`base-mcp`, `robinhood-mcp`, `glim-mcp`, `executor-mcp`, `finance-district-mcp`, and the scheduled `posthog-errors` digest) - dispatch it with a `var` to use the server from a run. Saving or connecting a server in the dashboard also splices any secret name its config references into the run workflows' allowlist automatically ([`apps/dashboard/lib/workflow-secrets.ts`](../apps/dashboard/lib/workflow-secrets.ts)), so a freshly connected server works on the very next headless run with no hand-editing of `aeon.yml`. (Editing the workflow file needs the `workflow` scope on the dashboard's GitHub token; without it the server still connects and the dashboard flags that the allowlist push did not land.)
+Or skip the file entirely: the dashboard's **MCP** tab writes `.mcp.json` for you, lists **Featured** servers ([Base](https://mcp.base.org), [Robinhood Trading](https://agent.robinhood.com), [glim.sh](https://glim.sh), [Executor](https://executor.sh), [Finance District](https://wallet-mcp.fd.xyz), [PostHog](https://posthog.com)) for one-click install, and tells you which secret each server needs. The featured servers are OAuth-gated: **Connect** opens your browser to authorize, then keeps the tokens fresh across headless runs - including saving rotated refresh tokens, which needs a secrets-write token (`GH_GLOBAL`, or the optional `GH_SECRETS_PAT`). Flow, PAT setup, and limits: [`docs/mcp-oauth.md`](mcp-oauth.md). Each featured server has a matching skill (`base-mcp`, `robinhood-mcp`, `glim-mcp`, `executor-mcp`, `finance-district-mcp`, and the scheduled `posthog-errors` digest) - dispatch it with a `var` to use the server from a run. Saving or connecting a server in the dashboard also splices any secret name its config references into the run workflows' allowlist automatically ([`apps/dashboard/lib/workflow-secrets.ts`](../apps/dashboard/lib/workflow-secrets.ts)), so a freshly connected server works on the very next headless run with no hand-editing of `diel-cloud.yml`. (Editing the workflow file needs the `workflow` scope on the dashboard's GitHub token; without it the server still connects and the dashboard flags that the allowlist push did not land.)
 
 ## Cross-repo access
 
@@ -171,9 +171,9 @@ The built-in `GITHUB_TOKEN` is scoped to this repo only. For skills that reach o
 One classic PAT covers the whole instance - no separate read or secrets PAT is needed:
 
 - **`repo`** - cross-repo and private-repo read/write, repository security advisories + private vulnerability reports (the disclosure/PVR skills), and writing Actions secrets back (the OAuth-MCP / Grok refresh path).
-- **`workflow`** - required only for skills that push changes under `.github/workflows/` (`aeon-update`, `spawn-instance`, `auto-workflow`); without it those pushes 403.
+- **`workflow`** - required only for skills that push changes under `.github/workflows/` (`diel-cloud-update`, `spawn-instance`, `auto-workflow`); without it those pushes 403.
 
-Instances set up with [Aeon Connect](https://www.aeon.fun/connect) don't need it to get started: the dashboard reaches the repo through the Aeon Connect GitHub App and runs use `GITHUB_TOKEN`. Add `GH_GLOBAL` there (Settings) only when you turn on a cross-repo skill. From the terminal, the quickest way to set it: `./aeon init` (or `./aeon auth --github`) copies your `gh` login token into `GH_GLOBAL`, after checking it carries `repo` + `workflow` (`gh auth refresh -h github.com -s repo,workflow` adds them). A gh login token works like a classic PAT, but GitHub revokes it after a year without use, or when more than 10 tokens exist for the same user, app and scopes (each `gh auth login` mints one). That is fine to get started; for an instance that should run for months, create a **dedicated classic PAT** (`repo` + `workflow`) and set it with `./aeon secrets set GH_GLOBAL --stdin`.
+Instances set up with [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect) don't need it to get started: the dashboard reaches the repo through the Diel Cloud GitHub App and runs use `GITHUB_TOKEN`. Add `GH_GLOBAL` there (Settings) only when you turn on a cross-repo skill. From the terminal, the quickest way to set it: `./diel-cloud init` (or `./diel-cloud auth --github`) copies your `gh` login token into `GH_GLOBAL`, after checking it carries `repo` + `workflow` (`gh auth refresh -h github.com -s repo,workflow` adds them). A gh login token works like a classic PAT, but GitHub revokes it after a year without use, or when more than 10 tokens exist for the same user, app and scopes (each `gh auth login` mints one). That is fine to get started; for an instance that should run for months, create a **dedicated classic PAT** (`repo` + `workflow`) and set it with `./diel-cloud secrets set GH_GLOBAL --stdin`.
 
 **`GH_SECRETS_PAT` is optional.** The two paths that write rotated logins back as secrets (MCP OAuth refresh, grok's X login) try `GH_SECRETS_PAT` first and fall back to `GH_GLOBAL`. Set it only to keep that secrets-write power on a separate token (a fine-grained PAT with **Secrets: read/write** on this repo).
 
@@ -189,9 +189,9 @@ Per-skill execution state (`memory/cron-state.json` — status, success rate, qu
   <img src="../docs/assets/providers.jpg" alt="10 ways to power Claude Code: Claude subscription, Anthropic API, OpenRouter, Bankr, UsePod, Venice, Surplus, Grok, GLM, HivemindOS" width="640" />
 </p>
 
-Aeon can power Claude Code **ten** ways. Two are **direct** to Anthropic; the other eight route through a **gateway**. Press **Connect a model** in the dashboard to add a credential; it's saved as the secret below (HivemindOS is not in the modal yet - set `HIVEMINDOS_CREDIT_TOKEN` as a repo secret directly). (Separately, the [Grok Build harness](harnesses.md) runs the `grok` CLI instead of Claude Code - that's a different axis from the gateways here.)
+Diel Cloud can power Claude Code **ten** ways. Two are **direct** to Anthropic; the other eight route through a **gateway**. Press **Connect a model** in the dashboard to add a credential; it's saved as the secret below (HivemindOS is not in the modal yet - set `HIVEMINDOS_CREDIT_TOKEN` as a repo secret directly). (Separately, the [Grok Build harness](harnesses.md) runs the `grok` CLI instead of Claude Code - that's a different axis from the gateways here.)
 
-**Routing is automatic.** `aeon.yml` ships `gateway: { provider: auto }`, and each run resolves the live provider from *whichever secrets are set*, in priority order - so adding or removing a key changes routing with no re-config:
+**Routing is automatic.** `diel-cloud.yml` ships `gateway: { provider: auto }`, and each run resolves the live provider from *whichever secrets are set*, in priority order - so adding or removing a key changes routing with no re-config:
 
 ```
 claude (CLAUDE_CODE_OAUTH_TOKEN) → anthropic (ANTHROPIC_API_KEY) →
@@ -223,7 +223,7 @@ Wiring a new provider through the dashboard registry, resolver, and workflow `en
 
 ## Strategy
 
-`STRATEGY.md` is Aeon's north-star - your overarching goal, top priorities, audience, and hard constraints. It's imported into `CLAUDE.md`, so it rides along in the context of **every** skill run: when a choice isn't otherwise determined, the strategy breaks the tie ("showcase real output over new features", "depth over breadth"). Keep it tight (it costs tokens every run) and specific (a vague strategy can't break a tie).
+`STRATEGY.md` is Diel Cloud's north-star - your overarching goal, top priorities, audience, and hard constraints. It's imported into `CLAUDE.md`, so it rides along in the context of **every** skill run: when a choice isn't otherwise determined, the strategy breaks the tie ("showcase real output over new features", "depth over breadth"). Keep it tight (it costs tokens every run) and specific (a vague strategy can't break a tie).
 
 Set it three ways from the dashboard's **Strategy** tab:
 
@@ -233,7 +233,7 @@ Set it three ways from the dashboard's **Strategy** tab:
 
 ## Soul
 
-By default Aeon has no personality. The **Soul** tab gives it one - `soul/SOUL.md` (identity, worldview, opinions) and `soul/STYLE.md` (voice, vocabulary) are read on every run, so notifications and content sound like you. Four ways to set it:
+By default Diel Cloud has no personality. The **Soul** tab gives it one - `soul/SOUL.md` (identity, worldview, opinions) and `soul/STYLE.md` (voice, vocabulary) are read on every run, so notifications and content sound like you. Four ways to set it:
 
 - **Write it** - edit SOUL.md / STYLE.md inline; Save commits and pushes.
 - **Templates** - start from a blank scaffold or an archetype (Founder, Researcher, Creator).
@@ -246,7 +246,7 @@ Prefer files? Fork [soul.md](https://github.com/aeonfun/soul.md), fill in `SOUL.
 
 ## Fleet Watcher (authorization layer)
 
-Optional inline ALLOW/BLOCK authorization in front of every skill run: each workflow asks a self-hosted **Fleet Watcher** control plane *"is this allowed?"* before Claude starts (BLOCK = the run exits non-zero and Claude never runs, with an audit ref recorded). It's already wired into `aeon.yml` as two opt-in steps that no-op unless `FLEET_ENDPOINT` + `FLEET_TOKEN` are set — and fail **closed** (skill doesn't run) if Fleet is unreachable when they are. Define your red lines (per-skill caps, counterparty allowlists, dangerous-string patterns) in its dashboard; the postflight always runs so blocked skills are still recorded.
+Optional inline ALLOW/BLOCK authorization in front of every skill run: each workflow asks a self-hosted **Fleet Watcher** control plane *"is this allowed?"* before Claude starts (BLOCK = the run exits non-zero and Claude never runs, with an audit ref recorded). It's already wired into `diel-cloud.yml` as two opt-in steps that no-op unless `FLEET_ENDPOINT` + `FLEET_TOKEN` are set — and fail **closed** (skill doesn't run) if Fleet is unreachable when they are. Define your red lines (per-skill caps, counterparty allowlists, dangerous-string patterns) in its dashboard; the postflight always runs so blocked skills are still recorded.
 
 ## Remote dashboard access
 
@@ -254,8 +254,10 @@ The dashboard's `/api/*` routes drive `gh workflow run` and read/write repo secr
 
 | Env var | Behaviour |
 |---|---|
-| `AEON_DASHBOARD_ALLOWED_HOSTS=aeon.local,box.tail-xxx.ts.net` | Extends the loopback allowlist by hostnames (comma-separated, case- and port-insensitive) |
-| `AEON_DASHBOARD_ALLOW_ANY_HOST=1` | Disables Host-header checking entirely. Only for a trusted reverse proxy that terminates `Host` upstream - loudly insecure otherwise |
+| `DIELCLOUD_DASHBOARD_ALLOWED_HOSTS=diel-cloud.local,box.tail-xxx.ts.net` | Extends the loopback allowlist by hostnames (comma-separated, case- and port-insensitive) |
+| `DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1` | Disables Host-header checking entirely. Only for a trusted reverse proxy that terminates `Host` upstream - loudly insecure otherwise |
+
+The old `AEON_` names of these variables still work.
 
 The gate also rejects state-changing requests whose `Origin` isn't allowlisted, so a malicious page can't drive `/api/secrets` via a no-cors POST. Code: [`apps/dashboard/proxy.ts`](../apps/dashboard/proxy.ts) + [`apps/dashboard/lib/security/api-gate.ts`](../apps/dashboard/lib/security/api-gate.ts).
 
@@ -263,24 +265,24 @@ The gate also rejects state-changing requests whose `Origin` isn't allowlisted, 
 
 This repo is a public template; your instance is your own repo next to it. Pick its visibility for what it holds:
 
-- **Public** (free Actions minutes; memory, articles, and run logs are public). [Aeon Connect](https://www.aeon.fun/connect) makes it a real fork of `aeonfun/aeon` and turns Actions on for you. By hand, use the template, or fork and enable workflows in the fork's Actions tab (forks start with Actions off).
-- **Private** (memory, articles, and logs stay private; runs use your own Actions minutes). GitHub does not allow a private fork of a public repo, so this is a copy: Aeon Connect generates it from the template, `./aeon init --private` does the same, or click **Use this template** and pick Private.
+- **Public** (free Actions minutes; memory, articles, and run logs are public). [The hosted Diel Cloud dashboard](https://www.aeon.fun/connect) makes it a real fork of `aeonfun/diel-cloud` and turns Actions on for you. By hand, use the template, or fork and enable workflows in the fork's Actions tab (forks start with Actions off).
+- **Private** (memory, articles, and logs stay private; runs use your own Actions minutes). GitHub does not allow a private fork of a public repo, so this is a copy: the hosted Diel Cloud dashboard generates it from the template, `./diel-cloud init --private` does the same, or click **Use this template** and pick Private.
 
 API keys stay private either way: they are encrypted repo secrets, never files.
 
-To pull framework updates, run the `aeon-update` skill. It opens one PR at a time and works for forks and copies alike. The new `baseline_sha` stays on the PR branch until you merge it; closing an unmerged PR leaves the old baseline in place so the next run can offer those changes again. While a sync PR is open, another sync exits with `AEON_UPDATE_PR_OPEN` instead of making a duplicate. Logs and run output stay out of the sync commit.
+To pull framework updates, run the `diel-cloud-update` skill. It opens one PR at a time and works for forks and copies alike. The new `baseline_sha` stays on the PR branch until you merge it; closing an unmerged PR leaves the old baseline in place so the next run can offer those changes again. While a sync PR is open, another sync exits with `DIELCLOUD_UPDATE_PR_OPEN` instead of making a duplicate. Logs and run output stay out of the sync commit.
 
-The skill uses `scripts/aeon_update.py plan` for a read-only comparison and `apply` on its sync branch for file changes, validation and catalog regeneration. Failed checks leave the affected files as conflicts for review. A framework file that is a byte-for-byte copy of an older upstream version counts as stale, not customized: it takes the upstream copy, also when an earlier sync left it in `pending_conflicts`. Instance-rewritten docs and files you deleted on purpose can be kept out of every sync with an optional `keep_local` glob list in `memory/topics/aeon-update-state.json` (`*` crosses `/`, a trailing `/` is a directory prefix); matching paths are never written and never count as conflicts. See the [aeon-update skill](../skills/aeon-update/SKILL.md) for its arguments, report mode and reset options.
+The skill uses `scripts/diel_cloud_update.py plan` for a read-only comparison and `apply` on its sync branch for file changes, validation and catalog regeneration. Failed checks leave the affected files as conflicts for review. A framework file that is a byte-for-byte copy of an older upstream version counts as stale, not customized: it takes the upstream copy, also when an earlier sync left it in `pending_conflicts`. Instance-rewritten docs and files you deleted on purpose can be kept out of every sync with an optional `keep_local` glob list in `memory/topics/diel-cloud-update-state.json` (`*` crosses `/`, a trailing `/` is a directory prefix); matching paths are never written and never count as conflicts. See the [diel-cloud-update skill](../skills/diel-cloud-update/SKILL.md) for its arguments, report mode and reset options.
 
 You can also merge by hand:
 
 ```bash
-git remote add upstream https://github.com/aeonfun/aeon.git
+git remote add upstream https://github.com/aeonfun/diel-cloud.git
 git fetch upstream
 git merge upstream/main --no-edit
 ```
 
-The template ships a few starter files under `memory/` (e.g. `MEMORY.md`, `watched-repos.md`, `products.md`), `output/`, `soul/`, `STRATEGY.md`, and `aeon.yml`, so a merge can conflict where you edited one of those; keep your side (`git checkout --ours <path>`). Files you created that the template doesn't have (your logs, topics, articles) never conflict.
+The template ships a few starter files under `memory/` (e.g. `MEMORY.md`, `watched-repos.md`, `products.md`), `output/`, `soul/`, `STRATEGY.md`, and `diel-cloud.yml`, so a merge can conflict where you edited one of those; keep your side (`git checkout --ours <path>`). Files you created that the template doesn't have (your logs, topics, articles) never conflict.
 
 ## Onchain evidence receipts
 
@@ -296,7 +298,7 @@ The verifier checks the checksum, schema, ranges, counters and hashes, and rejec
 
 ## GitHub Actions cost
 
-![Basically free - runs on your existing Claude subscription and a free GitHub account](../docs/assets/free-aeon.jpg)
+![Basically free - runs on your existing Claude subscription and a free GitHub account](../docs/assets/free-diel-cloud.jpg)
 
 | Scenario | Cost |
 |----------|------|
@@ -315,11 +317,11 @@ Private repos: Free plan = 2,000 min/mo, Pro/Team = 3,000 + $0.008/min overage. 
 
 ## Authentication
 
-Aeon needs **at least one** way to reach a model. Add it with **Connect a model** in the dashboard (in [Aeon Connect](https://www.aeon.fun/connect) or the local `./aeon` dashboard), or from the terminal with `aeon auth`:
+Diel Cloud needs **at least one** way to reach a model. Add it with **Connect a model** in the dashboard (in [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect) or the local `./diel-cloud` dashboard), or from the terminal with `./diel-cloud auth`:
 
 - **A Claude subscription** - one-click OAuth, or `claude setup-token` on the CLI (prints an `sk-ant-oat01-…` token, valid 1 year).
 - **An API key** - Anthropic, Anthropic-compatible, or an [LLM gateway](#llm-gateways) key (Bankr, OpenRouter, Surplus, Venice, UsePod). Paste it and the provider is auto-detected from its prefix.
-- **A harness's own login** - each harness signs in its own way (Grok with your X account, Codex with ChatGPT, Kimi with Moonshot, and so on), in the modal or with `aeon auth --harness <name>`.
+- **A harness's own login** - each harness signs in its own way (Grok with your X account, Codex with ChatGPT, Kimi with Moonshot, and so on), in the modal or with `./diel-cloud auth --harness <name>`.
 
 Set several and each run resolves the highest-priority one whose key is present, so you don't have to pick just one.
 
@@ -327,7 +329,7 @@ Set several and each run resolves the highest-priority one whose key is present,
 
 ## Models
 
-The default model for all skills is set in `aeon.yml` (or from the dashboard header dropdown):
+The default model for all skills is set in `diel-cloud.yml` (or from the dashboard header dropdown):
 
 ```yaml
 model: claude-sonnet-5-5
@@ -372,8 +374,8 @@ Set the secret → channel activates. No code changes needed.
 - **Telegram** - create a bot with **[@BotFather](https://t.me/BotFather)**, then copy its token + your chat ID. Saving the token in the dashboard **auto-registers** the slash-command menu (`/skillname` dispatches instantly, no LLM); a **Re-register commands** button re-syncs it after you toggle skills. Every notification carries **Run again / Schedule weekly** buttons, deep links, and stateless follow-up questions. Outbound sends reply to that skill's previous Telegram message by default ([reply-to-previous](telegram-commands.md#6-reply-to-previous-outbound)); set repo variable `TELEGRAM_REPLY_TO_PREVIOUS=0` to turn that off. [Full guide →](telegram-commands.md)
 - **Discord** - *outbound:* a channel webhook URL. *Inbound:* a bot token + channel ID. Turn on the bot's **Message Content** privileged intent (Developer Portal -> Bot), and give it **View Channel**, **Read Message History**, and **Add Reactions** in that channel. ([discord.com/developers](https://discord.com/developers/applications))
 - **Slack** - *outbound:* an Incoming Webhook URL. *Inbound:* a bot token + channel ID, with the `channels:history` + `reactions:write` scopes. ([api.slack.com/apps](https://api.slack.com/apps))
-- **Email** - [resend.com/api-keys](https://resend.com/api-keys) → Create API Key → set it as `RESEND_API_KEY`, and `NOTIFY_EMAIL_TO` to your inbox. Optional: `NOTIFY_EMAIL_FROM` (default `aeon@notifications.aeon.bot` - **must be a sender/domain verified in Resend**) and `NOTIFY_EMAIL_SUBJECT_PREFIX` (default `[Aeon]`). Same key as security disclosures, so one Resend key powers all outbound email.
-- **Buzz** - [Buzz](https://buzz.xyz) is Block's open, self-hostable workspace where humans and agents are first-class members ([github.com/block/buzz](https://github.com/block/buzz)). *Outbound:* set `BUZZ_PRIVATE_KEY` (the agent's `nsec` keypair), `BUZZ_CHANNEL_ID` (target channel UUID from `buzz channels list`), and `BUZZ_RELAY_URL` (your relay; defaults to `http://localhost:3000`). Aeon posts Markdown as itself via the [`buzz` CLI](https://github.com/block/buzz/tree/main/crates/buzz-cli), which signs (NIP-98) and publishes each message over the relay. The workflow stages the CLI automatically whenever `BUZZ_PRIVATE_KEY` is set (`scripts/install-buzz-cli.sh`): by default it builds from source with `cargo` (slow; pin the ref with the `BUZZ_CLI_REF` repo variable), or set the `BUZZ_CLI_URL` repo variable to a prebuilt binary to skip the build. The channel skips silently while the CLI is missing. Inbound (agent-as-participant) is a later phase.
+- **Email** - [resend.com/api-keys](https://resend.com/api-keys) → Create API Key → set it as `RESEND_API_KEY`, and `NOTIFY_EMAIL_TO` to your inbox. Optional: `NOTIFY_EMAIL_FROM` (default `aeon@notifications.aeon.bot` - **must be a sender/domain verified in Resend**) and `NOTIFY_EMAIL_SUBJECT_PREFIX` (default `[Diel Cloud]`). Same key as security disclosures, so one Resend key powers all outbound email.
+- **Buzz** - [Buzz](https://buzz.xyz) is Block's open, self-hostable workspace where humans and agents are first-class members ([github.com/block/buzz](https://github.com/block/buzz)). *Outbound:* set `BUZZ_PRIVATE_KEY` (the agent's `nsec` keypair), `BUZZ_CHANNEL_ID` (target channel UUID from `buzz channels list`), and `BUZZ_RELAY_URL` (your relay; defaults to `http://localhost:3000`). Diel Cloud posts Markdown as itself via the [`buzz` CLI](https://github.com/block/buzz/tree/main/crates/buzz-cli), which signs (NIP-98) and publishes each message over the relay. The workflow stages the CLI automatically whenever `BUZZ_PRIVATE_KEY` is set (`scripts/install-buzz-cli.sh`): by default it builds from source with `cargo` (slow; pin the ref with the `BUZZ_CLI_REF` repo variable), or set the `BUZZ_CLI_URL` repo variable to a prebuilt binary to skip the build. The channel skips silently while the CLI is missing. Inbound (agent-as-participant) is a later phase.
 
 **Restrict who can command the agent (inbound):** Telegram is scoped to a single `TELEGRAM_CHAT_ID`. That's enough for a **1:1 DM** (there the chat ID *is* your user ID). For a **group/public chat**, also set `TELEGRAM_ALLOWED_USER_ID` to your numeric user ID (from [@userinfobot](https://t.me/userinfobot)) - otherwise any group member can command the bot, including by tapping a **Run again / Schedule weekly** button on a posted notification (Telegram delivers those taps even with group-privacy mode on). Left unset in a group, taps and messages **fail closed**. For Discord and Slack, set the optional repo variables `DISCORD_ALLOWED_AUTHOR_ID` / `SLACK_ALLOWED_USER_ID` (or same-named secrets) to the authorized sender's user ID - inbound messages from anyone else in the channel are then ignored. **Leaving those unset processes commands from any non-bot member of the channel**, so set them whenever the channel isn't private to you.
 

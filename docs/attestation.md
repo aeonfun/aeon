@@ -1,6 +1,6 @@
 # Skill-execution attestation
 
-Aeon can produce **verifiable provenance for skill runs** using
+Diel Cloud can produce **verifiable provenance for skill runs** using
 [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds).
 
 When enabled, an attested run emits a Sigstore-signed, tamper-evident statement
@@ -8,7 +8,7 @@ binding the run's **output bytes** to the exact workflow identity that produced
 them — repo, commit SHA, workflow file, runner, trigger event, time — signed
 through Sigstore and logged to the public
 [Rekor transparency log](https://docs.sigstore.dev/logging/overview/). Anyone can
-later confirm a piece of Aeon output was really produced by an unmodified skill
+later confirm a piece of Diel Cloud output was really produced by an unmodified skill
 at a known commit, **without trusting the repo or its operator**.
 
 It's off by default and lives entirely in the trusted workflow layer — it touches
@@ -18,7 +18,7 @@ stored in GitHub's store keyed by the output's digest, not committed).
 ## What it proves — and what it doesn't
 
 - ✅ **Proves:** *these exact output bytes* came from *skill X*, in workflow
-  `aeon.yml`, at *commit C*, on a GitHub runner, at *time T*, triggered by
+  `diel-cloud.yml`, at *commit C*, on a GitHub runner, at *time T*, triggered by
   *event E* — non-repudiable, tamper-evident, third-party-verifiable.
 - ❌ **Does not prove:** that the output is *correct*, truthful, or that the model
   reasoned faithfully. Attestation is provenance of *bytes*, not a guarantee of
@@ -29,7 +29,7 @@ or tampered with after the fact?"* — not *"is the output any good?"*
 
 ## Prerequisites
 
-- **A GitHub-hosted runner** — Aeon already uses `ubuntu-24.04`. ✔
+- **A GitHub-hosted runner** — Diel Cloud already uses `ubuntu-24.04`. ✔
 - **Attestation availability for your repo:**
   - **Public repo** → works out of the box on every plan.
   - **Private repo** → the attestation store requires a plan that includes
@@ -39,15 +39,15 @@ or tampered with after the fact?"* — not *"is the output any good?"*
 - **`gh` CLI ≥ 2.49** locally *only if you want to verify* attestations yourself
   (`gh attestation verify`). Not needed to *produce* them.
 
-> `aeon.yml` runs on `push` / `schedule` / `workflow_dispatch` on your own repo,
+> `diel-cloud.yml` runs on `push` / `schedule` / `workflow_dispatch` on your own repo,
 > so it always has a full workflow token — the fork-PR restrictions that limit
 > `id-token` on `pull_request` events from forks do **not** apply.
 
 ## How it plugs into the run lifecycle
 
-Nothing about a skill run changes. Aeon already captures every successful run's
+Nothing about a skill run changes. Diel Cloud already captures every successful run's
 output to `output/.chains/${SKILL}.md` (the **Capture skill output** step in
-[`.github/workflows/aeon.yml`](../.github/workflows/aeon.yml)). Two steps run
+[`.github/workflows/diel-cloud.yml`](../.github/workflows/diel-cloud.yml)). Two steps run
 right after it — see [`docs/CORE.md`](CORE.md) for the full run loop:
 
 ```
@@ -64,7 +64,7 @@ right after it — see [`docs/CORE.md`](CORE.md) for the full run loop:
   Analyze / notify-jsonrender / commit …        ← unchanged
 ```
 
-Two workflow permissions make this possible (already in `aeon.yml`):
+Two workflow permissions make this possible (already in `diel-cloud.yml`):
 
 ```yaml
 permissions:
@@ -94,7 +94,7 @@ runs that **published output to the json-render feed** get attested (see
 
 ### 2. Per-skill — operator opt-in (no skill file changes)
 
-Add `attest: true` to a skill's inline map in `aeon.yml`:
+Add `attest: true` to a skill's inline map in `diel-cloud.yml`:
 
 ```yaml
   # before
@@ -125,18 +125,18 @@ This travels with the skill through `bin/export-skill` and the catalog.
 ### Precedence
 
 ```
-aeon.yml attest:false (opt-out)  →  aeon.yml attest:true  →  SKILL.md attest:true  →  feed-published default
+diel-cloud.yml attest:false (opt-out)  →  diel-cloud.yml attest:true  →  SKILL.md attest:true  →  feed-published default
 ```
 
 …all gated behind the global `ATTEST_ENABLED` switch. An explicit `attest: false`
-in `aeon.yml` always wins.
+in `diel-cloud.yml` always wins.
 
 ## What actually gets attested
 
 With the global switch on but no per-skill override, the **default policy attests
 only runs whose output crossed the trust boundary** — i.e. runs that
 **published to the json-render feed**. Concretely, the gate checks for
-`$AEON_PENDING_DIR/.pending-${SKILL}.md` (outside the repo), which is written **only when a
+`$DIELCLOUD_PENDING_DIR/.pending-${SKILL}.md` (outside the repo), which is written **only when a
 skill actually calls `./notify`** (with `JSONRENDER_ENABLED` on, its default).
 
 **This is deliberate.** Each attestation is a Sigstore signing plus a permanent,
@@ -171,7 +171,7 @@ gh attestation verify output/.attest/<skill>-<run_id>.md --repo <owner>/<repo>
 
 | Field | Meaning |
 |---|---|
-| `buildSignerURI` | the signing workflow, e.g. `https://github.com/<owner>/<repo>/.github/workflows/aeon.yml@refs/heads/main` |
+| `buildSignerURI` | the signing workflow, e.g. `https://github.com/<owner>/<repo>/.github/workflows/diel-cloud.yml@refs/heads/main` |
 | `sourceRepositoryURI` | the repo that produced it |
 | `sourceRepositoryDigest` | the exact commit SHA the run executed at |
 | `runInvocationURI` | the specific Actions run |
@@ -181,7 +181,7 @@ You can also scope verification to an owner or require a specific workflow:
 ```bash
 gh attestation verify <file> \
   --owner <owner> \
-  --signer-workflow <owner>/<repo>/.github/workflows/aeon.yml
+  --signer-workflow <owner>/<repo>/.github/workflows/diel-cloud.yml
 ```
 
 Browse all attestations under **Actions → Attestations**, list them with
@@ -191,7 +191,7 @@ Rekor log.
 ### The run manifest
 
 Alongside the output snapshot, each attested run writes a small JSON **run
-manifest** (`output/.attest/<skill>-<run_id>.json`) that binds the Aeon-specific
+manifest** (`output/.attest/<skill>-<run_id>.json`) that binds the Diel Cloud-specific
 facts the raw provenance doesn't carry — **model, capability mode, trigger** —
 plus a `sha256` of the snapshot. It's signed in the *same* attestation as the
 snapshot (a multi-subject attestation), so it costs no extra Rekor entry.
@@ -246,7 +246,7 @@ runInvocationURI:       .../actions/runs/28832559487
 ```
 
 The signer + commit are the guarantee: those exact bytes came from the unmodified
-`aeon.yml` at that commit, on a GitHub runner.
+`diel-cloud.yml` at that commit, on a GitHub runner.
 
 ## Optional enhancements
 
@@ -279,7 +279,7 @@ Fully reversible, zero skill impact:
   the variable). The gate closes; runs proceed exactly as before.
 - **Remove entirely:** delete the *Resolve attestation gate* + *Attest skill
   execution* steps and the `id-token` / `attestations` permission lines from
-  `aeon.yml`. No skill, memory, or catalog change is involved.
+  `diel-cloud.yml`. No skill, memory, or catalog change is involved.
 
 ## Gotchas
 
@@ -298,6 +298,6 @@ Fully reversible, zero skill impact:
   permanent public Rekor entry. That's the argument for the selective default:
   attest what crosses a trust boundary, not every run of every skill.
 - **Pin the action.** The attest step pins `actions/attest-build-provenance@v4`
-  per Aeon's supply-chain convention (`checkout@v7`, `setup-node@v6`). Confirm the
+  per Diel Cloud's supply-chain convention (`checkout@v7`, `setup-node@v6`). Confirm the
   [current major](https://github.com/actions/attest-build-provenance/releases)
   before bumping.

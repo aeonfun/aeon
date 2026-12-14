@@ -1,16 +1,16 @@
 import { dispatchCommandsWorkflow } from '../../../dashboard/lib/gh.ts'
 import { emit, c, fail, isDryRun, requireGh } from '../output.ts'
 
-const USAGE = `aeon telegram — Telegram bot integration
+const USAGE = `diel-cloud telegram — Telegram bot integration
 
-  aeon telegram register   Re-register the bot's / command menu (setup-commands.yml)
+  diel-cloud telegram register   Re-register the bot's / command menu (setup-commands.yml)
 
 Options:
   --dry-run   Show what would be dispatched
   --json      Machine-readable output
 
-Requires TELEGRAM_BOT_TOKEN to be set (see \`aeon secrets\`). The menu is also
-auto-registered the moment you set that token via \`aeon secrets set\`.`
+Requires TELEGRAM_BOT_TOKEN to be set (see \`diel-cloud secrets\`). The menu is also
+auto-registered the moment you set that token via \`diel-cloud secrets set\`.`
 
 export function telegramCommand(argv: string[]) {
   const sub = argv[0] && !argv[0].startsWith('-') ? argv[0] : ''

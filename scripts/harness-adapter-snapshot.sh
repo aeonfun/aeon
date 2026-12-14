@@ -5,7 +5,7 @@
 #   usage: RH=$(bash scripts/harness-adapter-snapshot.sh)   (before the skill runs)
 #
 # Why: bash reads a script as it executes it. A skill that rewrites
-# harness-adapter/ while it runs (aeon-update syncing upstream into the
+# harness-adapter/ while it runs (diel-cloud-update syncing upstream into the
 # workspace) leaves the running run-harness and adapter reading a file that
 # changed under them: "unexpected EOF" once the agent exits, the attempt counts
 # as a provider failure, and the gateway cascade re-runs the whole skill
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 src="${GITHUB_WORKSPACE:-$(pwd)}/harness-adapter"
-dst="${HOME}/.aeon-run/harness-adapter"
+dst="${HOME}/.diel-cloud-run/harness-adapter"
 
 [ -f "$src/run-harness" ] || { echo "harness-adapter-snapshot: $src/run-harness missing" >&2; exit 1; }
 rm -rf "$dst"

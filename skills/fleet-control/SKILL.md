@@ -1,6 +1,6 @@
 ---
 name: fleet-control
-description: Operate managed Aeon instances from memory/instances.json - health-check, dispatch, and status snapshots (control), plus a fleet scorecard of runs, tokens, cost, and reliability (scorecard).
+description: Operate managed Diel Cloud instances from memory/instances.json - health-check, dispatch, and status snapshots (control), plus a fleet scorecard of runs, tokens, cost, and reliability (scorecard).
 metadata:
   title: Fleet Control
   category: core
@@ -18,7 +18,7 @@ metadata:
 
 > **${var}** — Command / view selector. Empty (or unrecognized) → **Health Check** (default control view). `status` → full **Status Mode** (control view). `dispatch <instance|*> <skill> [var=<value>]` → **Dispatch Mode**: trigger a skill on one child or all healthy/degraded children (control view). `scorecard` → **Scorecard Mode**: fleet-wide runs/tokens/cost/reliability scorecard with day-over-day deltas + alerts (scorecard view).
 
-Today is ${today}. Operate the fleet of Aeon instances registered in `memory/instances.json`. The **control view** (health/status/dispatch) is **decision-ready**: every run leads with a verdict, then a delta vs prior check, then per-instance lines that name the next concrete action. The **scorecard view** publishes the daily fleet-wide cost/reliability scorecard.
+Today is ${today}. Operate the fleet of Diel Cloud instances registered in `memory/instances.json`. The **control view** (health/status/dispatch) is **decision-ready**: every run leads with a verdict, then a delta vs prior check, then per-instance lines that name the next concrete action. The **scorecard view** publishes the daily fleet-wide cost/reliability scorecard.
 
 The fleet is **discovered at runtime, never hardcoded**: it is this repo ("self") plus every non-archived entry in `memory/instances.json` (the registry `fleet-control` and `spawn-instance` maintain). With zero managed instances the scorecard simply covers the single self repo — still useful.
 
@@ -102,7 +102,7 @@ For each instance compute a **next_action** (one short imperative phrase):
 - `pending_secrets` → `add ANTHROPIC_API_KEY at https://github.com/${REPO}/settings/secrets/actions`
 - `degraded` → `investigate <skill_name> (<consecutive_failures>× in a row, last_error: <signature, ≤60 chars>)`
 - `warning` → `monitor — <N>/<Total> runs failed in 24h`
-- `stale` → `confirm intent: no runs in 24h, last push <relative_date>; archive or re-enable` — if it *should* be running, dispatch `aeon-doctor` to that instance (Dispatch Mode) to lint for a silent config bug (unquoted `schedule:` / duplicate key / broken entry) before assuming it's abandoned
+- `stale` → `confirm intent: no runs in 24h, last push <relative_date>; archive or re-enable` — if it *should* be running, dispatch `diel-cloud-doctor` (`aeon-doctor` on an instance not yet synced) to that instance (Dispatch Mode) to lint for a silent config bug (unquoted `schedule:` / duplicate key / broken entry) before assuming it's abandoned
 - `unreachable` → `verify access: <reason from the repo metadata call's error output>`
 - `healthy` → `none`
 - `archived` → `none (archived)`
@@ -177,21 +177,22 @@ For each target instance, one call per step, with the instance's `<REPO>`, the `
    ```
    If the call fails (404 or any error), the outcome is `missing_skill`; skip steps 2-3 for this instance and go on to the next one.
 
-2. **Check skill is enabled in child's aeon.yml** (best-effort warning, not a block - workflow_dispatch can override `enabled: false`):
+2. **Check skill is enabled in child's config** (best-effort warning, not a block - workflow_dispatch can override `enabled: false`):
    ```bash
    gh api "repos/<REPO>/contents/aeon.yml" --jq '.content' | base64 -d | grep -E "^[[:space:]]*<SKILL>:.*enabled:[[:space:]]*true"
    ```
+   A child that has not migrated yet still uses the legacy `aeon.yml` (it wins while present). If that call 404s, run the same call on `diel-cloud.yml`.
    If it prints no matching line, set the `not_enabled_warn` flag for this instance.
 
 3. **Trigger the skill**. If the command gave a `var=<value>` (`DISPATCH_VAR`), run:
    ```bash
-   gh workflow run aeon.yml --repo "<REPO>" -f skill="<SKILL>" -f var="<DISPATCH_VAR>"
+   gh workflow run diel-cloud.yml --repo "<REPO>" -f skill="<SKILL>" -f var="<DISPATCH_VAR>"
    ```
    Otherwise run:
    ```bash
-   gh workflow run aeon.yml --repo "<REPO>" -f skill="<SKILL>"
+   gh workflow run diel-cloud.yml --repo "<REPO>" -f skill="<SKILL>"
    ```
-   If the call succeeds, the outcome is `dispatched`; if it fails, the outcome is `api_failed:<exit code>`.
+   A child that has not synced the rename yet has no `diel-cloud.yml` workflow: when the call fails with a 404, run it once more with `aeon.yml` in place of `diel-cloud.yml` (synced children keep `aeon.yml` as a dispatch shim too). If the call succeeds, the outcome is `dispatched`; if it fails, the outcome is `api_failed:<exit code>`.
 
 Collect per-target outcomes: `dispatched | missing_skill | api_failed:<code>` (with optional `not_enabled_warn` flag).
 
@@ -214,7 +215,7 @@ Successful: <comma-sep names>
 [If failures]:
 Failed: <name>: <reason>, ...
 [If not_enabled_warn]:
-Warning: <name> has skill disabled in aeon.yml - dispatched anyway
+Warning: <name> has skill disabled in its config - dispatched anyway
 ```
 
 If 0 dispatched out of N targets, the verdict line reads `Fleet Dispatch: 0/${N} — see failures below` and exit code logged is `FLEET_DISPATCH_FAILED:no_targets_succeeded`.
@@ -233,7 +234,7 @@ For each registered instance (skip `archived` from detail blocks but count them 
     --jq '[.workflow_runs[]|{name,status,conclusion,created_at,html_url}]'
   ```
 - Full `cron-state.json`
-- `aeon.yml` (parse enabled skills)
+- The child's config (parse enabled skills): `aeon.yml` while it has one, else `diel-cloud.yml`
 - Last 5 commits (one-line `gh api repos/<REPO>/commits?per_page=5 --jq ...`)
 
 Each item is its own Bash call with `<REPO>` written in literally; "in parallel" means several such calls in one response, never `&` + `wait`.
@@ -343,7 +344,7 @@ Scan the computed tables in `scorecard-body.md` and flag:
 Structure (overwrite the file):
 
 ```
-# 🛰️ Aeon Fleet Scorecard - as of ${today}
+# 🛰️ Diel Cloud Fleet Scorecard - as of ${today}
 
 _Auto-generated daily by skills/fleet-control (scorecard view). Tokens reported OpenRouter-style (cached_tokens ⊆ prompt_tokens)._
 

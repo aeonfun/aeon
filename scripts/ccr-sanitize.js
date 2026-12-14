@@ -17,7 +17,7 @@
 //    actually parse.
 //
 // ccr 3.x dropped custom transformer classes, so this is now a plain function.
-// scripts/ccr-aeon-gateway.mjs (the core-gateway plugin llm-gateway.sh registers)
+// scripts/ccr-diel-cloud-gateway.mjs (the core-gateway plugin llm-gateway.sh registers)
 // runs it on every request before routing. ccr 3.x already drops blank text
 // blocks and flattens text parts on its own when it translates to an OpenAI
 // upstream; this stays as the belt to that brace, because a 400 here costs a run.

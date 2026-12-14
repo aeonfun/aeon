@@ -35,8 +35,8 @@
 #   "claude_md": "native",
 #   "default_model": "mistralai/mistral-medium-3-5",
 #   "credentials": [
-#     { "secret": "MISTRAL_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Mistral API key", "get_url": "https://console.mistral.ai/api-keys", "aeon_cmd": "./aeon auth --harness vibe --key <key>" },
-#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin" }
+#     { "secret": "MISTRAL_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Mistral API key", "get_url": "https://console.mistral.ai/api-keys", "aeon_cmd": "./diel-cloud auth --harness vibe --key <key>" },
+#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin" }
 #   ],
 #   "native_control_path": "run-harness"
 # }
@@ -56,7 +56,7 @@ ARGS=(--output json --legacy-harness)
 # --trust: vibe gates every project-level file on folder trust, including the repo
 # AGENTS.md (the generated copy of CLAUDE.md that non-claude harnesses read).
 # Untrusted, vibe ran with no operating manual at all. Trust also enables a repo
-# .vibe/ dir and .agents/skills/, neither of which aeon ships; it grants no write
+# .vibe/ dir and .agents/skills/, neither of which Diel Cloud ships; it grants no write
 # access (the wrapper OS sandbox and --disabled-tools still apply).
 ARGS+=(--trust)
 # vibe has no --model flag (neither 2.20 nor 2.25; argparse exits 2 on it). The
@@ -67,7 +67,7 @@ fi
 # --auto-approve in BOTH modes. It means "approve all tool calls without
 # prompting" — withholding it headless does not restrict writes, it strands
 # EVERY tool call (read and web included) on a prompt nobody answers. Measured on
-# a real aeon runner: vibe ended github-trending with "network access is blocked
+# a real Diel Cloud runner: vibe ended github-trending with "network access is blocked
 # in this environment" and committed a FABRICATED slate of invented repos, which
 # the run reported as success. Mutation is blocked by the wrapper OS sandbox and
 # by dropping the two write tools below, not by withholding approval.

@@ -292,7 +292,7 @@ function main() {
     if (!already) {
       notify('auth', 'warn', [
         'Arc Studio auth failed.',
-        'Mint a token with arc-studio login --paste and store it with ./aeon secrets set ARC_STUDIO_TOKEN --stdin.',
+        'Mint a token with arc-studio login --paste and store it with ./diel-cloud secrets set ARC_STUDIO_TOKEN --stdin.',
       ].join('\n'));
       stateCmd(['mark-notified', 'auth']);
     }

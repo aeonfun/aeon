@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-WF="$ROOT/.github/workflows/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WF="$(runner_workflow "$ROOT")"
 SKILL="$ROOT/skills/vuln-scanner/SKILL.md"
 CAPS="$ROOT/scripts/resolve-riva-capabilities.sh"
 

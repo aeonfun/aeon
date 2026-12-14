@@ -9,12 +9,15 @@ set -euo pipefail
 #   bin/new-from-template <template> <skill-name> [--var KEY=VALUE]...
 #                                                       Copy template into skills/<skill-name>/,
 #                                                       replace [REPLACE: KEY] tokens, register
-#                                                       a disabled entry in aeon.yml.
+#                                                       a disabled entry in diel-cloud.yml.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMPLATES_DIR="$ROOT/docs/examples/skill-templates"
 SKILLS_DIR="$ROOT/skills"
-AEON_YML="$ROOT/aeon.yml"
+# shellcheck source=scripts/lib/names.sh
+. "$ROOT/scripts/lib/names.sh"
+CONFIG_YML="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$ROOT")"
+CONFIG_NAME="$(basename "$CONFIG_YML")"
 
 # Valid `category:` values. A skill's category IS its pack (docs/skill-packs.md).
 # Must match VALID in scripts/check-skill-categories.sh, which fails CI if the
@@ -270,13 +273,13 @@ fi
 # Detect any tokens that remain unreplaced
 remaining=$(grep -oE '\[REPLACE: [A-Z0-9_]+\]' "$DEST_FILE" | sort -u || true)
 
-# Register in aeon.yml if not already present and the fallback marker exists.
+# Register in the config (diel-cloud.yml, or a legacy aeon.yml) if not already present and the fallback marker exists.
 registered=false
-if ! grep -qE "^[[:space:]]+${SKILL_NAME}:" "$AEON_YML" 2>/dev/null; then
-  if grep -q "# --- Fallback" "$AEON_YML"; then
+if ! grep -qE "^[[:space:]]+${SKILL_NAME}:" "$CONFIG_YML" 2>/dev/null; then
+  if grep -q "# --- Fallback" "$CONFIG_YML"; then
     awk -v entry="  ${SKILL_NAME}: { enabled: false, schedule: \"0 12 * * *\", var: \"\" } # bootstrapped from template '${TEMPLATE}'" \
       '/^  # --- Fallback/ { print entry } { print }' \
-      "$AEON_YML" > "${AEON_YML}.tmp" && mv "${AEON_YML}.tmp" "$AEON_YML"
+      "$CONFIG_YML" > "${CONFIG_YML}.tmp" && mv "${CONFIG_YML}.tmp" "$CONFIG_YML"
     registered=true
   fi
 fi
@@ -288,9 +291,9 @@ if [[ -n "$CATEGORY" ]]; then
   echo "✓ Category set to '$CATEGORY' (regenerate the catalog with bin/generate-skills-json && bin/generate-packs-json to slot it into its pack)."
 fi
 if [[ "$registered" == "true" ]]; then
-  echo "✓ Registered in aeon.yml (disabled, schedule: 0 12 * * *)."
+  echo "✓ Registered in $CONFIG_NAME (disabled, schedule: 0 12 * * *)."
 else
-  echo "  (Skipped aeon.yml registration — entry already exists or no fallback marker found.)"
+  echo "  (Skipped $CONFIG_NAME registration — entry already exists or no fallback marker found.)"
 fi
 
 if [[ -n "$remaining" ]]; then
@@ -305,5 +308,5 @@ fi
 echo ""
 echo "Next:"
 echo "  1. Open skills/$SKILL_NAME/SKILL.md and review the customised content."
-echo "  2. Toggle enabled: true in aeon.yml when ready, or run from the dashboard."
-echo "  3. (Optional) Set var: \"...\" on the aeon.yml entry to focus the skill."
+echo "  2. Toggle enabled: true in $CONFIG_NAME when ready, or run from the dashboard."
+echo "  3. (Optional) Set var: \"...\" on the $CONFIG_NAME entry to focus the skill."

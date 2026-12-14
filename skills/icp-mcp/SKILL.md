@@ -34,12 +34,12 @@ There is no refresh token: the access token captured at Connect (`MCP_ICP_TOKEN`
 - **401 / invalid token** → the session expired or was revoked. Log `ICP_MCP_SESSION_EXPIRED`, notify the operator to reconnect (and to pick a session length that covers the schedule), and exit.
 - **App not found or not discoverable** → the app has not published `/.well-known/ic-architecture`. The ICP MCP only reaches apps that opted in to AI traffic ([service discoverability](https://docs.internetcomputer.org/guides/frontends/service-discoverability/)). Log `ICP_MCP_APP_NOT_DISCOVERABLE`, say so in the notify, and exit. Never try to reach the app's canisters another way.
 
-## Aeon runs (scheduled or dispatched)
+## Diel Cloud runs (scheduled or dispatched)
 
-An Aeon run has no user to talk to:
+An Diel Cloud run has no user to talk to:
 
 - **Ask nothing.** No consent question, no follow-up prompt.
-- **Read-only.** Use only `open_app`, `list_app_accounts`, `get_app_principal`, `get_canister_candid`, `get_canister_api_doc`, `get_canister_oql_schema`, `canister_query`, `icp_oql_guide` and `candid_syntax_guide`. **Never call `canister_update_call`**: it changes state as the operator's identity, even if `${var}` asks for it. Say in the notify that writes are out of scope for this skill. The run also blocks it: `canister_update_call` is in `catalog/mcp-denied-tools.json`, so every Aeon run (this skill or any other) gets it as a disallowed tool and a call is refused.
+- **Read-only.** Use only `open_app`, `list_app_accounts`, `get_app_principal`, `get_canister_candid`, `get_canister_api_doc`, `get_canister_oql_schema`, `canister_query`, `icp_oql_guide` and `candid_syntax_guide`. **Never call `canister_update_call`**: it changes state as the operator's identity, even if `${var}` asks for it. Say in the notify that writes are out of scope for this skill. The run also blocks it: `canister_update_call` is in `catalog/mcp-denied-tools.json`, so every Diel Cloud run (this skill or any other) gets it as a disallowed tool and a call is refused.
 - **Only the app named in `${var}`.** Reads work on the canisters an app declares as its own; stay inside them.
 - **Keep secrets out.** Never put keys, seeds or the operator's private info in a query argument. Report principals and account ids only if `${var}` asks for them.
 
@@ -61,7 +61,7 @@ Trace every figure to a query response; name the canister and method it came fro
 
 ### 4. Notify
 
-Deliver via `./notify -f <file>`: the answer, the canisters and methods used, and any limits hit (app not discoverable, budget reached, a write that was skipped). Exactly one `./notify` call per run - it overwrites `$AEON_PENDING_DIR/.pending-icp-mcp.md`, which becomes the chain artifact `output/.chains/icp-mcp.md`.
+Deliver via `./notify -f <file>`: the answer, the canisters and methods used, and any limits hit (app not discoverable, budget reached, a write that was skipped). Exactly one `./notify` call per run - it overwrites `$DIELCLOUD_PENDING_DIR/.pending-icp-mcp.md`, which becomes the chain artifact `output/.chains/icp-mcp.md`.
 
 ### 5. Result record
 

@@ -44,17 +44,21 @@ describe("OpenRouter PKCE flow", () => {
       callbackUrl("https://www.aeon.fun/connect", "x"),
       "https://www.aeon.fun/api/openrouter-auth/callback?state=x",
     );
-    const u = new URL(buildAuthUrl({ callbackUrl: cb, challenge: "abc", label: "Aeon" }));
+    const u = new URL(buildAuthUrl({ callbackUrl: cb, challenge: "abc", label: "Diel Cloud" }));
     assert.equal(u.origin + u.pathname, "https://openrouter.ai/auth");
     assert.equal(u.searchParams.get("callback_url"), cb);
     assert.equal(u.searchParams.get("code_challenge"), "abc");
     assert.equal(u.searchParams.get("code_challenge_method"), "S256");
-    assert.equal(u.searchParams.get("key_label"), "Aeon");
+    assert.equal(u.searchParams.get("key_label"), "Diel Cloud");
   });
 
   it("round-trips start -> callback -> key saved, single use", async () => {
     const store = createMemoryStore();
-    const { url, state } = await startFlow(store, { origin: "http://127.0.0.1:5555", harness: "codex", label: "Aeon" });
+    const { url, state } = await startFlow(store, {
+      origin: "http://127.0.0.1:5555",
+      harness: "codex",
+      label: "Diel Cloud",
+    });
     const challenge = new URL(url).searchParams.get("code_challenge")!;
     assert.deepEqual(await flowStatus(store, state), { status: "pending" });
 
@@ -84,12 +88,12 @@ describe("OpenRouter PKCE flow", () => {
     const deps = { save: async () => "OPENROUTER_API_KEY", fetchImpl: fakeOpenRouter(() => "").impl };
     assert.equal((await finishFlow(store, { state: "nope", code: "x" }, deps)).status, "error");
 
-    const a = await startFlow(store, { origin: "http://localhost:5555", harness: "claude", label: "Aeon" });
+    const a = await startFlow(store, { origin: "http://localhost:5555", harness: "claude", label: "Diel Cloud" });
     const denied = await finishFlow(store, { state: a.state, code: null, error: "access_denied" }, deps);
     assert.equal(denied.status, "error");
     assert.match((denied as { error: string }).error, /access_denied/);
 
-    const b = await startFlow(store, { origin: "http://localhost:5555", harness: "claude", label: "Aeon" });
+    const b = await startFlow(store, { origin: "http://localhost:5555", harness: "claude", label: "Diel Cloud" });
     now += 11 * 60_000;
     assert.equal((await finishFlow(store, { state: b.state, code: "x" }, deps)).status, "error");
     assert.equal(await flowStatus(store, b.state), null);

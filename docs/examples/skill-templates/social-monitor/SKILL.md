@@ -37,7 +37,7 @@ Today is ${today}. Monitor social mentions of **[REPLACE: KEYWORDS]** and produc
 3. **Search Reddit** — for each keyword:
 
    ```bash
-   curl -s -o /tmp/social-reddit-<N>.json -w 'reddit http=%{http_code}\n' -H "User-Agent: aeon/1.0" -G "https://www.reddit.com/search.json" --data-urlencode "q=<KEYWORD>" -d t=day -d restrict_sr=0
+   curl -s -o /tmp/social-reddit-<N>.json -w 'reddit http=%{http_code}\n' -H "User-Agent: diel-cloud/1.0" -G "https://www.reddit.com/search.json" --data-urlencode "q=<KEYWORD>" -d t=day -d restrict_sr=0
    ```
 
    Reddit's JSON endpoint is keyless. On a non-2xx code (often 429), make a second call with WebFetch on `https://www.reddit.com/search.json?q=<KEYWORD>&t=day`.

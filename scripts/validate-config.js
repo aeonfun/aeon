@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 'use strict';
 
-// validate-config.js — Deterministic structural validator for aeon.yml and the
-// run workflow. One pass over the three invariant classes that have caused full
+// validate-config.js — Deterministic structural validator for the Diel Cloud
+// config (diel-cloud.yml, or legacy aeon.yml while it exists) and the run
+// workflow. One pass over the three invariant classes that have caused full
 // outages; run in CI (and callable from any skill) so they don't have to be
 // re-derived from inline snippets. Replaces the former config-validator skill.
 //
 // Checks:
-//   1. Checkout ordering  — .github/workflows/aeon.yml must check out the repo
-//      before the skill-run step, with a checkout whose condition covers the run
+//   1. Checkout ordering - the run workflow (.github/workflows/diel-cloud.yml,
+//      or the legacy aeon.yml on a fork that has only that) must check out the
+//      repo before the skill-run step, with a checkout whose condition covers the run
 //      step's (unconditional, or the same if:), so the repo is never absent when
 //      Run executes (checkout-ordering class).
-//   2. Duplicate skill keys — a shadowed key in aeon.yml silently disables a skill
+//   2. Duplicate skill keys — a shadowed key in the config silently disables a skill
 //      (duplicate-key class).
-//   3. Skill-reference integrity — every skill named in aeon.yml resolves to a real
+//   3. Skill-reference integrity — every skill named in the config resolves to a real
 //      skills/<name>/SKILL.md (missing-file / dangling-reference class). Skills are
 //      markdown with no compiler, so a reference left behind after a prune only
 //      surfaces when a cron fires and the scheduler launches a skill that no longer
@@ -41,14 +43,74 @@
 //   - Exit 0 + only PASS lines  => CLEAN
 //   - Exit 1 + FAIL: / WARN: lines on stdout => ISSUES
 //
+// Config file: argv[2] when given (scripts/diel_cloud_update.py passes its resolved
+// path), else the Diel Cloud name resolver (same rule as scripts/lib/names.sh:
+// DIELCLOUD_CONFIG / AEON_YML_PATH / AEON_YML, else aeon.yml while it exists,
+// else the new name). Skill references are alias-aware
+// (scripts/lib/skill-aliases.json): an old key resolves when either its old or
+// its renamed skills/<dir> exists, and the other way round.
+//
 // Reads local files only — no network, no dependencies.
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const AEON_YML = path.join(ROOT, 'aeon.yml');
-const WORKFLOW = path.join(ROOT, '.github', 'workflows', 'aeon.yml');
+const NAMES_SH = path.join(ROOT, 'scripts', 'lib', 'names.sh');
+const ALIASES_FILE = path.join(ROOT, 'scripts', 'lib', 'skill-aliases.json');
+
+// The two config file names, read from scripts/lib/names.sh so there is one
+// source for them. Falls back to the built-in names when the file cannot be
+// read (a fork synced before scripts/lib existed, or a bundled copy of this
+// script, such as the dashboard build, where ROOT is not the repo).
+const CONFIG_NAMES_BUILTIN = { legacy: 'aeon.yml', next: 'diel-cloud.yml' };
+function configNames() {
+  let sh;
+  try {
+    sh = fs.readFileSync(NAMES_SH, 'utf8');
+  } catch {
+    return CONFIG_NAMES_BUILTIN;
+  }
+  const get = (k) => {
+    const m = sh.match(new RegExp('^DIELCLOUD_CONFIG_' + k + '=(\\S+)$', 'm'));
+    if (!m) throw new Error('scripts/lib/names.sh has no DIELCLOUD_CONFIG_' + k);
+    return m[1];
+  };
+  return { legacy: get('LEGACY'), next: get('NEW') };
+}
+
+function resolveConfigPath(root = ROOT, env = process.env, argv = process.argv) {
+  if (argv[2]) return path.resolve(argv[2]);
+  for (const k of ['DIELCLOUD_CONFIG', 'AEON_YML_PATH', 'AEON_YML']) {
+    if (env[k]) return path.resolve(root, env[k]);
+  }
+  const { legacy, next } = configNames();
+  const legacyPath = path.join(root, legacy);
+  return fs.existsSync(legacyPath) ? legacyPath : path.join(root, next);
+}
+
+// Old -> new skill names (empty when the map is missing or unreadable).
+function loadAliases(file = ALIASES_FILE) {
+  try {
+    const a = JSON.parse(fs.readFileSync(file, 'utf8')).aliases;
+    return a && typeof a === 'object' ? a : {};
+  } catch {
+    return {};
+  }
+}
+
+const CONFIG_PATH = resolveConfigPath();
+const CONFIG_NAME = path.basename(CONFIG_PATH);
+const ALIASES = loadAliases();
+// The run workflow: diel-cloud.yml, else the legacy aeon.yml (a fork that has
+// not taken the workflow rename yet; once it has, aeon.yml is a dispatch shim
+// with no steps, so it is never the one checked while diel-cloud.yml exists).
+const WORKFLOWS_DIR = path.join(ROOT, '.github', 'workflows');
+function resolveWorkflowPath(dir = WORKFLOWS_DIR) {
+  const next = path.join(dir, 'diel-cloud.yml');
+  return fs.existsSync(next) ? next : path.join(dir, 'aeon.yml');
+}
+const WORKFLOW = resolveWorkflowPath();
 const SKILLS_DIR = path.join(ROOT, 'skills');
 
 const out = [];
@@ -156,7 +218,7 @@ function analyzeCheckout(text) {
 
 function checkCheckoutOrdering() {
   if (!fs.existsSync(WORKFLOW)) {
-    fail('FAIL: run workflow not found at .github/workflows/aeon.yml');
+    fail('FAIL: run workflow not found at .github/workflows/diel-cloud.yml (or legacy aeon.yml)');
     return;
   }
   const res = analyzeCheckout(fs.readFileSync(WORKFLOW, 'utf8'));
@@ -164,12 +226,12 @@ function checkCheckoutOrdering() {
 }
 
 // ---------------------------------------------------------------------------
-// Shared aeon.yml block reader: returns the line indices (0-based) of the
+// Shared config block reader: returns the line indices (0-based) of the
 // `skills:` and `chains:` blocks. A block runs until the next column-0 key.
 // ---------------------------------------------------------------------------
-function readAeonYml() {
-  if (!fs.existsSync(AEON_YML)) return null;
-  return fs.readFileSync(AEON_YML, 'utf8').split('\n');
+function readConfig() {
+  if (!fs.existsSync(CONFIG_PATH)) return null;
+  return fs.readFileSync(CONFIG_PATH, 'utf8').split('\n');
 }
 
 function* blockLines(lines, header) {
@@ -210,8 +272,12 @@ function checkDuplicateKeys(lines) {
 // skills: block (any enabled state, inline or multi-line) and every skill wired
 // into a chains: pipeline.
 // ---------------------------------------------------------------------------
-function skillExists(name) {
-  return fs.existsSync(path.join(SKILLS_DIR, name, 'SKILL.md'));
+function skillExists(name, skillsDir = SKILLS_DIR, aliases = ALIASES) {
+  const has = (n) => fs.existsSync(path.join(skillsDir, n, 'SKILL.md'));
+  if (has(name)) return true;
+  // Diel Cloud bridge: an old key runs the renamed dir and a new key the old one.
+  if (Object.hasOwn(aliases, name) && has(aliases[name])) return true;
+  return Object.keys(aliases).some((old) => aliases[old] === name && has(old));
 }
 
 function collectChainRefs(lines) {
@@ -249,7 +315,7 @@ function checkSkillRefs(lines) {
     if (!m) continue; // section comments and nested props are skipped
     scheduled++;
     if (!skillExists(m[1])) {
-      dangling.push('FAIL: aeon.yml skills entry "' + m[1] + '" (line ' + (i + 1) + ') has no skills/' + m[1] + '/SKILL.md');
+      dangling.push('FAIL: ' + CONFIG_NAME + ' skills entry "' + m[1] + '" (line ' + (i + 1) + ') has no skills/' + m[1] + '/SKILL.md');
     }
   }
 
@@ -257,7 +323,7 @@ function checkSkillRefs(lines) {
   for (const ref of collectChainRefs(lines)) {
     chained++;
     if (!skillExists(ref.name)) {
-      dangling.push('FAIL: aeon.yml chain references skill "' + ref.name + '" (line ' + ref.lineNum + ') with no skills/' + ref.name + '/SKILL.md');
+      dangling.push('FAIL: ' + CONFIG_NAME + ' chain references skill "' + ref.name + '" (line ' + ref.lineNum + ') with no skills/' + ref.name + '/SKILL.md');
     }
   }
 
@@ -314,18 +380,18 @@ function checkReactiveRefs(lines) {
 
   for (const t of targets) {
     if (!skillExists(t.name)) {
-      problems.push('FAIL: aeon.yml reactive target "' + t.name + '" (line ' + t.lineNum + ') has no skills/' + t.name + '/SKILL.md');
+      problems.push('FAIL: ' + CONFIG_NAME + ' reactive target "' + t.name + '" (line ' + t.lineNum + ') has no skills/' + t.name + '/SKILL.md');
     }
   }
   for (const s of sources) {
     if (s.name === '*') continue; // wildcard: any source skill
     if (!skillExists(s.name)) {
-      problems.push('FAIL: aeon.yml reactive trigger on: "' + s.name + '" (line ' + s.lineNum + ') names no skills/' + s.name + '/SKILL.md');
+      problems.push('FAIL: ' + CONFIG_NAME + ' reactive trigger on: "' + s.name + '" (line ' + s.lineNum + ') names no skills/' + s.name + '/SKILL.md');
     }
   }
   for (const c of conditions) {
     if (!validateWhen(c.when)) {
-      problems.push('FAIL: aeon.yml reactive when: "' + c.when + '" (line ' + c.lineNum + ') is not a condition reactive_when.sh can evaluate (consecutive_failures >= N | last_status = <v> | success_rate <op> X)');
+      problems.push('FAIL: ' + CONFIG_NAME + ' reactive when: "' + c.when + '" (line ' + c.lineNum + ') is not a condition reactive_when.sh can evaluate (consecutive_failures >= N | last_status = <v> | success_rate <op> X)');
     }
   }
 
@@ -360,7 +426,7 @@ function checkChainWhen(lines) {
     if (/^\s*#/.test(raw)) continue;
     const m = raw.match(/when:\s*"([^"]+)"/);
     if (m && !validateChainWhen(m[1])) {
-      problems.push('FAIL: aeon.yml chain when: "' + m[1] + '" (line ' + (i + 1) + ') is not a valid <key> <op> <value> expression (ordering ops < <= > >= require an integer value)');
+      problems.push('FAIL: ' + CONFIG_NAME + ' chain when: "' + m[1] + '" (line ' + (i + 1) + ') is not a valid <key> <op> <value> expression (ordering ops < <= > >= require an integer value)');
     }
   }
   if (problems.length > 0) problems.forEach(fail);
@@ -433,7 +499,7 @@ function checkSchedules(lines) {
   const all = collectSchedules(lines);
   for (const { schedule, lineNum } of all) {
     const why = validateSchedule(schedule);
-    if (why) problems.push('FAIL: aeon.yml schedule "' + schedule + '" (line ' + lineNum + ') is not valid: ' + why);
+    if (why) problems.push('FAIL: ' + CONFIG_NAME + ' schedule "' + schedule + '" (line ' + lineNum + ') is not valid: ' + why);
   }
   if (problems.length > 0) problems.forEach(fail);
   else pass('PASS schedules: all ' + all.length + ' schedule: values are workflow_dispatch, reactive, or valid 5-field cron');
@@ -441,7 +507,7 @@ function checkSchedules(lines) {
 
 // ---------------------------------------------------------------------------
 // Check 7 - skill entry keys. Every reader of a skills: entry looks keys up by
-// exact name (scheduler via scripts/parse-aeon-config.sh: enabled, schedule, var;
+// exact name (scheduler via scripts/parse-diel-cloud-config.sh: enabled, schedule, var;
 // scripts/skill_entry.sh callers in resolve-harness.sh and the run workflow:
 // model, harness, attest; the dashboard's parseConfig: the first five), so a
 // misspelled key is silently dropped: `shedule:` leaves the skill unscheduled,
@@ -619,14 +685,14 @@ function analyzeSkillKeys(lines) {
     for (const { key, lineNum } of entry.keys) {
       if (SKILL_ENTRY_KEYS.includes(key)) continue;
       const hint = suggestSkillKey(key);
-      problems.push('FAIL: aeon.yml skills entry "' + entry.name + '" (line ' + lineNum + ') has unknown key "' + key + '"'
+      problems.push('FAIL: ' + CONFIG_NAME + ' skills entry "' + entry.name + '" (line ' + lineNum + ') has unknown key "' + key + '"'
         + (hint ? ' (did you mean "' + hint + '"?)' : ' (known keys: ' + SKILL_ENTRY_KEYS.join(', ') + ')'));
     }
     const value = (name) => entry.keys.filter((k) => k.key === name).pop();
     const enabled = value('enabled');
     const schedule = value('schedule');
     if (enabled && enabled.value === 'true' && !(schedule && schedule.value) && !dispatched.has(entry.name)) {
-      problems.push('FAIL: aeon.yml skills entry "' + entry.name + '" (line ' + entry.lineNum + ') is enabled: true but has no schedule:, reactive trigger or chain step, so it never runs (use schedule: "workflow_dispatch" for an on-demand skill)');
+      problems.push('FAIL: ' + CONFIG_NAME + ' skills entry "' + entry.name + '" (line ' + entry.lineNum + ') is enabled: true but has no schedule:, reactive trigger or chain step, so it never runs (use schedule: "workflow_dispatch" for an on-demand skill)');
     }
   }
   return problems;
@@ -641,9 +707,9 @@ function checkSkillKeys(lines) {
 function main() {
   checkCheckoutOrdering();
 
-  const lines = readAeonYml();
+  const lines = readConfig();
   if (lines === null) {
-    fail('FAIL: aeon.yml not found at repo root');
+    fail('FAIL: ' + CONFIG_NAME + ' not found at ' + path.relative(process.cwd(), CONFIG_PATH));
   } else {
     checkDuplicateKeys(lines);
     checkSkillRefs(lines);
@@ -665,4 +731,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { analyzeCheckout, parseSteps, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey };
+module.exports = { resolveConfigPath, resolveWorkflowPath, configNames, loadAliases, skillExists, analyzeCheckout, parseSteps, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey };

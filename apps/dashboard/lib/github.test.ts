@@ -1,6 +1,6 @@
 /**
  * Tests for apps/dashboard/lib/github.ts's withFileLock - the in-process
- * per-path mutex serializing aeon.yml's read-modify-write-commit call sites
+ * per-path mutex serializing diel-cloud.yml's read-modify-write-commit call sites
  * (skills PATCH/DELETE, upload, gateway.syncGatewayProvider/syncHarness).
  *
  * Run with:  node --import tsx --test apps/dashboard/lib/github.test.ts
@@ -18,12 +18,12 @@ describe("withFileLock", () => {
   it("serializes concurrent critical sections on the same path", async () => {
     const events: string[] = [];
 
-    const a = withFileLock("aeon.yml", async () => {
+    const a = withFileLock("diel-cloud.yml", async () => {
       events.push("a-start");
       await sleep(20);
       events.push("a-end");
     });
-    const b = withFileLock("aeon.yml", async () => {
+    const b = withFileLock("diel-cloud.yml", async () => {
       events.push("b-start");
       await sleep(5);
       events.push("b-end");
@@ -42,14 +42,14 @@ describe("withFileLock", () => {
     let file = { model: "claude-sonnet-5-5", harness: "pi" };
 
     async function patchModel(model: string) {
-      return withFileLock("aeon.yml", async () => {
+      return withFileLock("diel-cloud.yml", async () => {
         const read = { ...file };
         await sleep(10); // model resolves fast
         file = { ...read, model }; // harness carried through from this call's own read
       });
     }
     async function patchHarness(harness: string) {
-      return withFileLock("aeon.yml", async () => {
+      return withFileLock("diel-cloud.yml", async () => {
         const read = { ...file };
         await sleep(20); // harness resolves slower (e.g. OAuth device flow)
         file = { ...read, harness };
@@ -67,7 +67,7 @@ describe("withFileLock", () => {
   it("does not serialize critical sections on different paths", async () => {
     const events: string[] = [];
 
-    const a = withFileLock("aeon.yml", async () => {
+    const a = withFileLock("diel-cloud.yml", async () => {
       events.push("a-start");
       await sleep(20);
       events.push("a-end");
@@ -85,18 +85,18 @@ describe("withFileLock", () => {
 
   it("propagates a rejection to its own caller without poisoning later calls", async () => {
     await assert.rejects(
-      withFileLock("aeon.yml", async () => {
+      withFileLock("diel-cloud.yml", async () => {
         throw new Error("boom");
       }),
       /boom/,
     );
 
-    const result = await withFileLock("aeon.yml", async () => "ok");
+    const result = await withFileLock("diel-cloud.yml", async () => "ok");
     assert.equal(result, "ok");
   });
 
   it("returns the callback's resolved value", async () => {
-    const result = await withFileLock("aeon.yml", async () => ({ synced: true }));
+    const result = await withFileLock("diel-cloud.yml", async () => ({ synced: true }));
     assert.deepEqual(result, { synced: true });
   });
 });

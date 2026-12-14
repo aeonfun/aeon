@@ -82,7 +82,7 @@ FINDING_SHA="$(hash_file "$FINDING")"
 
 # Target code, build scripts, and PoCs are untrusted. Start them with a small,
 # explicit environment rather than trying to enumerate every present and future
-# Aeon/harness credential. Foundry uses only the public RPC passed on argv.
+# Diel Cloud/harness credential. Foundry uses only the public RPC passed on argv.
 # PYTHONDONTWRITEBYTECODE keeps a Python PoC from leaving __pycache__ in the clone.
 ISOLATED_ENV=(env -i "PATH=$PATH" "HOME=${HOME:-/tmp}" "TMPDIR=${TMPDIR:-/tmp}" CI=1 PYTHONDONTWRITEBYTECODE=1)
 

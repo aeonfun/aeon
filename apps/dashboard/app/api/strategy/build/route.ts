@@ -3,7 +3,7 @@ import { errorResponse } from '@/lib/http'
 import { buildStrategy } from '@/lib/builders'
 import type { StrategySources } from '@/lib/types'
 
-// The input normalizers + gh dispatch live in lib/builders.ts so `aeon strategy
+// The input normalizers + gh dispatch live in lib/builders.ts so `diel-cloud strategy
 // build` and this route compose the brief identically.
 export async function POST(request: Request) {
   try {

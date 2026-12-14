@@ -2,10 +2,10 @@ import { parseArgs } from 'node:util'
 import { listRuns, getRunLogs } from '../../../dashboard/lib/runs.ts'
 import { emit, table, c, fail, requireGh, truncate } from '../output.ts'
 
-const USAGE = `aeon runs — recent Aeon-launched workflow runs
+const USAGE = `diel-cloud runs — recent workflow runs Diel Cloud launched
 
-  aeon runs ls [--limit <n>]     List recent runs (default 30)
-  aeon runs logs <id>            Show a run's Run-step output + Summary
+  diel-cloud runs ls [--limit <n>]     List recent runs (default 30)
+  diel-cloud runs logs <id>            Show a run's Run-step output + Summary
 
 Options:
   --json     Machine-readable output`
@@ -40,7 +40,7 @@ function listRunsCmd(args: string[]) {
   const runs = listRuns(limit)
   emit(runs, () => {
     if (runs.length === 0) {
-      console.log(c.dim('(no recent Aeon runs)'))
+      console.log(c.dim('(no recent Diel Cloud runs)'))
       return
     }
     table(
@@ -52,7 +52,7 @@ function listRunsCmd(args: string[]) {
 
 function logsCmd(args: string[]) {
   const id = args.find(a => !a.startsWith('-'))
-  if (!id) fail('usage: aeon runs logs <id>')
+  if (!id) fail('usage: diel-cloud runs logs <id>')
   let logs
   try {
     logs = getRunLogs(id)

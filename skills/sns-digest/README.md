@@ -12,9 +12,9 @@ proposals — so the operator sees what is up for a vote and what is closing soo
 ## Run
 
 ```bash
-gh workflow run aeon.yml --ref main -f skill=sns-digest -f var=        # NNS + active SNS
-gh workflow run aeon.yml --ref main -f skill=sns-digest -f var=nns     # NNS only
-gh workflow run aeon.yml --ref main -f skill=sns-digest -f var=ALICE
+gh workflow run diel-cloud.yml --ref main -f skill=sns-digest -f var=        # NNS + active SNS
+gh workflow run diel-cloud.yml --ref main -f skill=sns-digest -f var=nns     # NNS only
+gh workflow run diel-cloud.yml --ref main -f skill=sns-digest -f var=ALICE
 ```
 
 ## Dry-run evidence

@@ -5,15 +5,15 @@
  * ============
  *
  * The dashboard ships as a Next.js app that the operator launches on
- * `http://localhost:5555` via `./aeon`. The `/api/*` routes hold the
+ * `http://localhost:5555` via `./diel-cloud`. The `/api/*` routes hold the
  * keys to the GitHub Actions kingdom for this repo:
  *
- *   - `POST /api/skills/[name]/run`        - triggers `gh workflow run aeon.yml`
+ *   - `POST /api/skills/[name]/run`        - triggers `gh workflow run diel-cloud.yml`
  *   - `POST/DELETE /api/secrets`           - sets/deletes any GitHub secret
  *   - `POST /api/auth`                     - writes `CLAUDE_CODE_OAUTH_TOKEN`
  *
  * None of these have any application-level authentication today: the
- * dashboard relies on listening on loopback only (`./aeon` and the
+ * dashboard relies on listening on loopback only (`./diel-cloud` and the
  * `dev`/`start` scripts pass `-H 127.0.0.1`), so the filesystem-level user
  * boundary is the auth boundary. This gate does NOT stop a non-browser
  * client that can reach the port, since it can forge Host and Origin;
@@ -42,12 +42,14 @@
  *      `Referer` fallback) must resolve to the same loopback set.
  *      Defeats #2.
  *
- * The hatches `AEON_DASHBOARD_ALLOWED_HOSTS` (comma-separated extra
- * hosts) and `AEON_DASHBOARD_ALLOW_ANY_HOST=1` (full bypass, intended
+ * The hatches `DIELCLOUD_DASHBOARD_ALLOWED_HOSTS` (comma-separated extra
+ * hosts) and `DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1` (full bypass, intended
  * for reverse-proxy mode) exist so an operator running the dashboard
  * behind Caddy / Tailscale / a remote tunnel can keep working. The
- * bypass is loudly insecure and is not the default.
+ * bypass is loudly insecure and is not the default. The old AEON_DASHBOARD_*
+ * names still work (read through names.ts envName).
  */
+import { envName } from '../names'
 
 const LOOPBACK_HOSTS = new Set([
   '127.0.0.1',
@@ -94,7 +96,7 @@ function normalizeRequestHost(headerHost: string | null): string | null {
 }
 
 /**
- * Parse `AEON_DASHBOARD_ALLOWED_HOSTS` into a normalized set.
+ * Parse `DIELCLOUD_DASHBOARD_ALLOWED_HOSTS` into a normalized set.
  */
 export function parseAllowedHosts(raw: string | undefined): Set<string> {
   const out = new Set<string>()
@@ -174,8 +176,8 @@ export function isSameOriginWrite(
  */
 export function gateRequest(req: { method: string; headers: { get(name: string): string | null } }): Response | null {
   const opts: GateOptions = {
-    extraAllowed: parseAllowedHosts(process.env.AEON_DASHBOARD_ALLOWED_HOSTS),
-    allowAny: process.env.AEON_DASHBOARD_ALLOW_ANY_HOST === '1',
+    extraAllowed: parseAllowedHosts(envName('DASHBOARD_ALLOWED_HOSTS')),
+    allowAny: envName('DASHBOARD_ALLOW_ANY_HOST') === '1',
   }
 
   if (!isAllowedHost(req.headers.get('host'), opts)) {
@@ -183,10 +185,10 @@ export function gateRequest(req: { method: string; headers: { get(name: string):
       JSON.stringify({
         error: 'Host not allowed',
         hint:
-          'The Aeon dashboard API accepts loopback Hosts only (127.0.0.1, localhost, ::1) by default. ' +
+          'The Diel Cloud dashboard API accepts loopback Hosts only (127.0.0.1, localhost, ::1) by default. ' +
           "If you're fronting the dashboard at a non-loopback hostname (LAN, Tailscale, .local), add it to " +
-          'AEON_DASHBOARD_ALLOWED_HOSTS (comma-separated). For trusted reverse-proxy setups that terminate ' +
-          'Host upstream, set AEON_DASHBOARD_ALLOW_ANY_HOST=1 - this disables the gate, do not use it on a ' +
+          'DIELCLOUD_DASHBOARD_ALLOWED_HOSTS (comma-separated). For trusted reverse-proxy setups that terminate ' +
+          'Host upstream, set DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1 - this disables the gate, do not use it on a ' +
           'public origin without an authenticating proxy in front.',
       }),
       {

@@ -51,7 +51,7 @@ export function InstantModeCard({ repo, sessionBotToken }: InstantModeCardProps)
     if (sessionBotToken) setBotToken(sessionBotToken)
   }, [sessionBotToken])
 
-  const deployRepo = repo || 'aeonfun/aeon'
+  const deployRepo = repo || 'aeonfun/diel-cloud'
   const deployUrl = `https://deploy.workers.cloudflare.com/?url=https://github.com/${deployRepo}/tree/main/apps/webhook`
   // Classic-token page supports prefilling scope + description; fine-grained doesn't.
   const patUrl = 'https://github.com/settings/tokens/new?scopes=repo&description=aeon-telegram-webhook'
@@ -117,7 +117,7 @@ export function InstantModeCard({ repo, sessionBotToken }: InstantModeCardProps)
           <p className={cn(HINT, 'mt-1 max-w-[78ch]')}>
             {enabled
               ? 'One-time setup, about 5 minutes: three steps below.'
-              : 'Aeon checks Telegram every 5 minutes. Turn this on for replies in about a second, through your own Cloudflare Worker.'}
+              : 'Diel Cloud checks Telegram every 5 minutes. Turn this on for replies in about a second, through your own Cloudflare Worker.'}
           </p>
         </div>
         <SegmentedChoice
@@ -144,7 +144,7 @@ export function InstantModeCard({ repo, sessionBotToken }: InstantModeCardProps)
       {enabled && (
         <div className="mt-4 space-y-7 border-t border-[var(--line)] pt-5">
           <p className={cn(BODY, 'max-w-[78ch]')}>
-            Replies are not instant by design. Aeon runs on GitHub Actions and checks Telegram every{' '}
+            Replies are not instant by design. Diel Cloud runs on GitHub Actions and checks Telegram every{' '}
             <strong className="font-medium text-foreground">5 minutes</strong>; it is built for background work, not
             live chat. For replies in about <strong className="font-medium text-foreground">1 second</strong>, deploy a
             tiny Cloudflare Worker webhook into your own account, with no shared infrastructure.

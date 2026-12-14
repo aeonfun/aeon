@@ -5,7 +5,7 @@ title: Skill capability integrity (eyebrow)
 
 # Skill capability integrity
 
-Aeon already scans skills two ways:
+Diel Cloud already scans skills two ways:
 
 - **`scripts/skill-scan.sh`** — a regex scanner that answers *"does this skill's
   text contain a dangerous pattern?"* It runs once, on the text in front of it.
@@ -57,7 +57,11 @@ When a skill legitimately gains a new endpoint, regenerate the fingerprint in th
 
 ```bash
 # one-time: install eyebrow (see github.com/alexverify/eyebrow/releases)
+# eyebrow v0.5.6 finds skills/ only next to a root aeon.yml: on a repo that has
+# only diel-cloud.yml, give it an empty marker for the scan and remove it after
+[ -e aeon.yml ] || { : > aeon.yml; MARK=1; }
 eyebrow scan --path . --lockfile eyebrowlock.json
+[ -n "$MARK" ] && rm aeon.yml
 git add eyebrowlock.json
 ```
 
@@ -69,13 +73,13 @@ with no matching lockfile update is what the gate rejects.
 
 The `ci-skill-integrity` gate protects the skills **in this repo**. It runs at PR
 time and says nothing about the operator's own machine after
-[`bin/add-mcp`](../bin/add-mcp) registers the Aeon MCP server
+[`bin/add-mcp`](../bin/add-mcp) registers the Diel Cloud MCP server
 (`apps/mcp-server/dist/index.js`) with Claude Code. Once that stdio server is
-live, every Aeon skill is a callable `aeon-*` tool, and a server binary swapped
+live, every Diel Cloud skill is a callable `diel-cloud-*` tool, and a server binary swapped
 outside the build — or a dependency pulled at install — is beyond the reach of a
 repo-side gate.
 
-The same engine covers that surface at call time. For an Aeon server declared in
+The same engine covers that surface at call time. For a Diel Cloud server declared in
 a project `.mcp.json`, `eyebrow wrap` routes it through `eyebrow mcp-shim`, a
 local relay that:
 

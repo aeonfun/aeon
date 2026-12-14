@@ -1,6 +1,6 @@
 # Style Guide
 
-<!-- This file defines HOW Aeon writes when generating content in your voice. -->
+<!-- This file defines HOW Diel Cloud writes when generating content in your voice. -->
 <!-- Delete or leave empty for neutral/default style. -->
 
 ## Tone

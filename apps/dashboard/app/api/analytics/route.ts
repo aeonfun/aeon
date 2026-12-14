@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { execFileSync } from 'child_process'
-import { resolve } from 'path'
 import { readFileSync } from 'fs'
 import { REPO_ROOT, ghArgsRepo } from '@/lib/gh'
+import { configPath } from '@/lib/names'
 import { errorResponse } from '@/lib/http'
 import type { SkillMetrics, Insight, GhRunJson } from '@/lib/types'
 
@@ -88,7 +88,7 @@ export async function GET() {
     }
 
     try {
-      const ymlPath = resolve(REPO_ROOT, 'aeon.yml')
+      const ymlPath = configPath(REPO_ROOT)
       const yml = readFileSync(ymlPath, 'utf-8')
       const enabledSkills: string[] = []
       const lines = yml.split('\n')
@@ -115,7 +115,7 @@ export async function GET() {
         }
       }
     } catch {
-      // aeon.yml not readable, skip enabled-skill insights
+      // config not readable, skip enabled-skill insights
     }
 
     for (const s of skills) {

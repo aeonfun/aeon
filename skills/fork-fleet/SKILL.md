@@ -13,7 +13,7 @@ metadata:
 > - **`repo=owner/name`** — override the parent repo whose forks are scanned (else auto-resolved).
 > - **`fork=owner/name`** — drill into a single fork (forces `code` scope; config math needs a fleet).
 >
-> Empty ⇒ **both** dimensions over the auto-resolved parent. Examples: `` (both, all forks) · `code` · `config` · `config repo=octo/aeon` · `fork=alice/aeon`.
+> Empty ⇒ **both** dimensions over the auto-resolved parent. Examples: `` (both, all forks) · `code` · `config` · `config repo=octo/diel-cloud` · `fork=alice/diel-cloud`.
 
 Today is ${today}. This is the fleet's **divergence monitor**. It answers two questions the popularity/liveness skills don't:
 1. **Code divergence** — which active forks are building real work (unique commits, new/modified skills) that's worth pulling back upstream?
@@ -26,7 +26,7 @@ Today is ${today}. This is the fleet's **divergence monitor**. It answers two qu
 - **Verdict first, catalog second.** The operator reads one line and knows if action is needed.
 - **Silent when nothing changed.** Weekly cadence + a dormant/undivergent fleet = a read-once habit to kill. A clean run notifies nothing.
 - **Per-fork compare is one call, not three.** `/compare/{owner}:main...{fork_owner}:main` returns ahead/behind/unique commits/files in a single round-trip; the recursive git-tree returns the fork's whole file list in one call.
-- **Substance ≠ noise.** A new `skills/*/SKILL.md` is worth 100 cron-time edits in `aeon.yml`. Score accordingly. On the config side, an untouched template fork is not a "vote" — exclude it from divergence math.
+- **Substance ≠ noise.** A new `skills/*/SKILL.md` is worth 100 cron-time edits in `diel-cloud.yml`. Score accordingly. On the config side, an untouched template fork is not a "vote" — exclude it from divergence math.
 
 ---
 
@@ -128,7 +128,7 @@ Cross-repo compare returns unique fork commits (`commits`) and changed files (up
 From the `files` array, tag each fork:
 - **New skills**: files with `status=added` under `skills/*/SKILL.md`
 - **Modified skills**: `status=modified` under `skills/*/SKILL.md`
-- **Custom schedule**: any change to `aeon.yml`
+- **Custom schedule**: any change to `diel-cloud.yml`
 - **Modified dashboard**: any change under `apps/dashboard/`
 - **Custom notify**: change to `notify` or `notify-jsonrender`
 - **New content**: additions under `output/articles/` or `memory/topics/`
@@ -269,7 +269,7 @@ Write `memory/topics/fork-fleet-state.json`:
 
 ### B1. Snapshot upstream defaults
 
-Read this running instance's local `aeon.yml` once. Build (these are baselines — never mutated):
+Read this running instance's local config once: the file `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (Diel Cloud name resolver, `scripts/lib/names.sh`: `aeon.yml` while it exists, else the renamed config). Build (these are baselines — never mutated). Normalize every skill name to its old key with the alias map (`scripts/lib/skill-aliases.json`, new -> old) here and for each fork below, so a renamed skill (e.g. `aeon-doctor` and its new name) counts as one skill, not as a removal plus a custom skill:
 
 - `UPSTREAM_DEFAULTS`: dict `{skill_name -> {enabled: bool, model: str|null, var: str, schedule: str|null}}` for every skill entry under `skills:`.
 - `UPSTREAM_SKILLS`: set of skill directory names from `skills/` (use `ls skills/`).
@@ -283,19 +283,20 @@ Operate over the **active-fork set** from shared step S3 (already filtered to fo
 gh api "repos/<FORK_FULL>/git/trees/HEAD?recursive=1" --jq '[.tree[] | select(.type == "blob") | .path]'
 ```
 
-Then fetch the fork's `aeon.yml` only if the tree contains it:
+Then fetch the fork's config only if the tree contains it. A fork may carry the legacy `aeon.yml`, the renamed config (`DIELCLOUD_CONFIG_NEW` in `scripts/lib/names.sh`), or both; read it with the same rule as the resolver: `aeon.yml` when the tree has it, else the renamed file (when the tree has both, note `both_configs: true` on the fork; only `aeon.yml` is in use there):
 
 ```bash
-gh api "repos/<FORK_FULL>/contents/aeon.yml?ref=<FORK_DEFAULT_BRANCH>" --jq '.content' | base64 -d
+gh api "repos/<FORK_FULL>/contents/<CONFIG_NAME>?ref=<FORK_DEFAULT_BRANCH>" --jq '.content' | base64 -d
 ```
 
 Error handling:
-- 404 / 409 (empty repo): mark `status: "no_tree"`, skip aeon.yml extraction, continue.
+- 404 / 409 (empty repo): mark `status: "no_tree"`, skip diel-cloud.yml extraction, continue.
 - 403 with `X-RateLimit-Remaining: 0`: sleep 60s, retry once. If still failing, mark `status: "rate_limited"` and continue.
-- Tree contains aeon.yml but the contents call 404s: mark `status: "yml_unreadable"`, continue.
-- aeon.yml present but YAML parse fails: mark `status: "yml_invalid"`, continue.
+- Tree contains neither config name: mark `status: "no_yml"`, continue. In the rest of this section `diel-cloud.yml` means whichever config the fork uses.
+- Tree contains a config but the contents call 404s: mark `status: "yml_unreadable"`, continue.
+- diel-cloud.yml present but YAML parse fails: mark `status: "yml_invalid"`, continue.
 
-For each readable `aeon.yml`, extract per-skill `{enabled, model, var, schedule}`. Treat missing keys as inheriting the upstream default (do **not** count those as overrides).
+For each readable `diel-cloud.yml`, extract per-skill `{enabled, model, var, schedule}`. Treat missing keys as inheriting the upstream default (do **not** count those as overrides).
 
 Detect **fork-only skills**: directory names matching `skills/<name>/SKILL.md` in the fork's tree where `<name>` is NOT in `UPSTREAM_SKILLS`. Record `{fork_full_name, skill_name, path}` for each.
 
@@ -310,8 +311,8 @@ Compute a divergence signal vector vs `UPSTREAM_DEFAULTS`:
 
 Tier the fork:
 - **CONFIGURED**: any signal ≥1 (the fork actively diverged)
-- **TEMPLATE**: aeon.yml readable but every signal is 0 — excluded from divergence math
-- **UNREADABLE**: no_tree / no aeon.yml / yml_unreadable / yml_invalid / rate_limited — tracked in the source-status footer
+- **TEMPLATE**: diel-cloud.yml readable but every signal is 0 — excluded from divergence math
+- **UNREADABLE**: no_tree / no diel-cloud.yml / yml_unreadable / yml_invalid / rate_limited — tracked in the source-status footer
 
 Let `N_CONFIGURED` = count of forks tiered CONFIGURED. **If `N_CONFIGURED < 2`:** the config branch cannot produce meaningful divergence math. Set config status `FORK_SKILL_DIGEST_TEMPLATE_FLEET`, record active/template/unreadable counts, emit a stub Part 2 noting the conversion rate, and contribute **no** config notify signal. Skip steps B4–B6.
 
@@ -360,7 +361,7 @@ For each CONFIGURED fork:
 - `category_lean`: dict `{tag -> count_of_enabled_skills_with_that_tag}` (using UPSTREAM_TAGS for upstream skills the fork enables; fork-only skills counted under tag `"fork-only"`)
 - `dominant_category`: tag with max count, or `"mixed"` if no tag holds >40% of total enabled count
 
-Rank forks by `total_overrides` desc. Top 5 = "heaviest customizers" - surface with dominant category and a one-line synthesis (e.g. `"owner/aeon - content-heavy: 14 article/digest skills enabled, 3 model overrides to claude-sonnet-5-5"`). The fingerprint is **descriptive only** - never recommend changes to individual forks.
+Rank forks by `total_overrides` desc. Top 5 = "heaviest customizers" - surface with dominant category and a one-line synthesis (e.g. `"owner/diel-cloud - content-heavy: 14 article/digest skills enabled, 3 model overrides to claude-sonnet-5-5"`). The fingerprint is **descriptive only** - never recommend changes to individual forks.
 
 ### B7. Config week-over-week delta
 
@@ -410,7 +411,7 @@ Persist `memory/topics/fork-digest-state.json` (overwrite each run — the JSON 
 Assemble this block (it becomes **Part 2** of the combined article):
 
 ```markdown
-*Scanned ${N_ACTIVE} active forks of ${PARENT_REPO} (pushed in last 30 days). ${N_CONFIGURED} are configured (aeon.yml diverges from upstream defaults). Divergence scored against the configured ${N_CONFIGURED}.*
+*Scanned ${N_ACTIVE} active forks of ${PARENT_REPO} (pushed in last 30 days). ${N_CONFIGURED} are configured (diel-cloud.yml diverges from upstream defaults). Divergence scored against the configured ${N_CONFIGURED}.*
 
 ## Default-flip candidates
 
@@ -463,13 +464,13 @@ ${"First divergence snapshot - no comparison" OR list of NEW_FLIP / STRENGTHENED
 | Tier | Count | % |
 |------|-------|---|
 | Configured | N_CONFIGURED | XX% |
-| Template (untouched aeon.yml) | N_TEMPLATE | XX% |
+| Template (untouched diel-cloud.yml) | N_TEMPLATE | XX% |
 | Unreadable | N_UNREADABLE | XX% |
 | **Total active** | N_ACTIVE | 100% |
 
 ## Config source status
 - Trees fetched: N_TREES_OK / N_ACTIVE
-- aeon.yml readable: (N_CONFIGURED + N_TEMPLATE) / N_ACTIVE
+- diel-cloud.yml readable: (N_CONFIGURED + N_TEMPLATE) / N_ACTIVE
 - YAML parse failures: N_YML_INVALID
 - Rate-limited: N_RATE_LIMITED
 - Fork-only skills inspected: N_FORK_ONLY_FILES
@@ -517,7 +518,7 @@ Fleet: N_TOTAL total forks · N_ACTIVE active · N_MANAGED managed instances · 
 {Branch B article part from B9; omit this whole part if SCOPE=code}
 
 ---
-*Source: GitHub API - forks of ${PARENT_REPO}. Code divergence = per-fork unique commits/skills vs upstream. Config divergence = where configured forks' aeon.yml disagrees with upstream `enabled`/`var`/`model`/`schedule`; untouched templates are excluded from the config math. Companion to `skill-gap` (popularity).*
+*Source: GitHub API - forks of ${PARENT_REPO}. Code divergence = per-fork unique commits/skills vs upstream. Config divergence = where configured forks' diel-cloud.yml disagrees with upstream `enabled`/`var`/`model`/`schedule`; untouched templates are excluded from the config math. Companion to `skill-gap` (popularity).*
 ```
 
 Cap the article at ~700 lines total (≈500 for code sections when both parts run). When only one branch ran, drop the other Part heading and the missing sub-verdict line.

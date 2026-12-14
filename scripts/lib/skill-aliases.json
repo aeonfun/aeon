@@ -1,0 +1,8 @@
+{
+  "_comment": "Old skill name -> new skill name for the Diel Cloud rename. Read by scripts/lib/names.{sh,py} and apps/dashboard/lib/names.ts. An old key runs the new skill when skills/<new>/SKILL.md exists, else the old dir. Permanent: old forks and configs keep using the old keys.",
+  "aliases": {
+    "aeon-update": "diel-cloud-update",
+    "aeon-doctor": "diel-cloud-doctor",
+    "weekly-aeoncard": "weekly-card"
+  }
+}

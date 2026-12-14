@@ -1,8 +1,8 @@
-# Aeon Telegram webhook — instant mode
+# Diel Cloud Telegram webhook — instant mode
 
 Default polling checks Telegram every 5 minutes. Deploy this Cloudflare Worker as
 a Telegram webhook to drop that to **~1 second**: the Worker classifies each update
-and relays it to your Aeon fork via a GitHub `repository_dispatch`, which fires the
+and relays it to your Diel Cloud fork via a GitHub `repository_dispatch`, which fires the
 **Messages** workflow immediately.
 
 It routes the full inbound feature set — slash commands, inline-button taps, and
@@ -17,9 +17,9 @@ infrastructure: a Workers KV namespace in that account.
 
 ## Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aeonfun/aeon/tree/main/apps/webhook)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aeonfun/diel-cloud/tree/main/apps/webhook)
 
-> Forked Aeon? Change `aeonfun/aeon` in the button URL above to
+> Forked Diel Cloud? Change `aeonfun/diel-cloud` in the button URL above to
 > `your-username/your-fork` so it deploys from your repo. (The button requires a
 > **public** source repo.) The button is no longer deploy-and-done by itself:
 > create the required KV namespace and put its ID in your fork's
@@ -52,7 +52,7 @@ npx wrangler secret put TELEGRAM_BOT_TOKEN        # bot token from @BotFather
 npx wrangler secret put TELEGRAM_CHAT_ID          # your chat id (only this chat is allowed)
 npx wrangler secret put TELEGRAM_ALLOWED_USER_ID  # optional; your user id (required for group chats — see table)
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # shared secret for webhook verification (required)
-npx wrangler secret put GITHUB_REPO               # owner/repo of your Aeon fork
+npx wrangler secret put GITHUB_REPO               # owner/repo of your Diel Cloud fork
 npx wrangler secret put GITHUB_TOKEN              # GitHub PAT (see scopes below)
 ```
 
@@ -62,7 +62,7 @@ npx wrangler secret put GITHUB_TOKEN              # GitHub PAT (see scopes below
 | `TELEGRAM_CHAT_ID` | yes | Only messages from this chat are relayed; everything else is dropped. |
 | `TELEGRAM_ALLOWED_USER_ID` | for groups | The only **user** allowed to command the bot. Defaults to `TELEGRAM_CHAT_ID`, which is correct for a 1:1 DM (there `chat.id == user.id`). If `TELEGRAM_CHAT_ID` is a **group**, set this to your numeric user id — otherwise any group member can drive the bot by tapping a posted button. Left unset in a group, buttons fail closed. Get your id from [@userinfobot](https://t.me/userinfobot). |
 | `TELEGRAM_WEBHOOK_SECRET` | yes | Random string; pass the **same** value to `setWebhook` as `secret_token`. The Worker rejects every update with `403` until it's set. |
-| `GITHUB_REPO` | yes | `owner/repo` of your Aeon fork, e.g. `aeonfun/aeon` — not the worker repo the deploy button creates. |
+| `GITHUB_REPO` | yes | `owner/repo` of your Diel Cloud fork, e.g. `aeonfun/diel-cloud` — not the worker repo the deploy button creates. |
 | `GITHUB_TOKEN` | yes | Fine-grained PAT scoped to your fork with **Contents: read/write** and **Actions: read/write**, or a classic token with `repo`. |
 
 To edit secret values later: Cloudflare dashboard → Workers & Pages → your worker →

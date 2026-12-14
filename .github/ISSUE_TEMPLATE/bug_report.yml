@@ -6,14 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for filing a bug. Aeon runs unattended, so the details below are what make a report actionable — especially **which skill**, **where it ran** (cron vs. dashboard vs. local), and **whether the failure was an API error or a sandbox limitation**. "It failed" without those is hard to act on.
+        Thanks for filing a bug. Diel Cloud runs unattended, so the details below are what make a report actionable — especially **which skill**, **where it ran** (cron vs. dashboard vs. local), and **whether the failure was an API error or a sandbox limitation**. "It failed" without those is hard to act on.
 
         ⚠️ **Never paste secrets.** Redact API keys, tokens, wallet addresses, and chat IDs from logs before posting.
   - type: input
     id: skill
     attributes:
       label: Which skill (or area)?
-      description: The skill name from `aeon.yml` (e.g. `token-movers`, `pr-review`, `deep-research`). Use `dashboard`, `runtime`, or `gateway` if it's not a single skill.
+      description: The skill name from `diel-cloud.yml` (or a legacy `aeon.yml`) (e.g. `token-movers`, `pr-review`, `deep-research`). Use `dashboard`, `runtime`, or `gateway` if it's not a single skill.
       placeholder: token-movers
     validations:
       required: true
@@ -54,8 +54,8 @@ body:
       options:
         - "GitHub Actions (scheduled / cron)"
         - "Run now (dashboard)"
-        - "Hosted (Aeon Connect, www.aeon.fun/connect)"
-        - "Local (./aeon)"
+        - "Hosted (Diel Cloud dashboard, www.aeon.fun/connect)"
+        - "Local (./diel-cloud)"
         - "Other / not sure"
     validations:
       required: true
@@ -87,14 +87,14 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Node version (`node -v`) and OS, if relevant (mostly for local `./aeon` or dashboard bugs).
+      description: Node version (`node -v`) and OS, if relevant (mostly for local `./diel-cloud` or dashboard bugs).
       placeholder: "node v20.11, macOS 14.5"
   - type: checkboxes
     id: checks
     attributes:
       label: Before submitting
       options:
-        - label: I searched [existing issues](https://github.com/aeonfun/aeon/issues) and this isn't a duplicate.
+        - label: I searched [existing issues](https://github.com/aeonfun/diel-cloud/issues) and this isn't a duplicate.
           required: true
         - label: I removed all secrets (API keys, tokens, wallet/chat IDs) from the logs and text above.
           required: true

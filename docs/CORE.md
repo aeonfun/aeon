@@ -5,7 +5,7 @@ title: The Core
 
 # The Core
 
-The skills below are the load-bearing set — the ~15 that make Aeon autonomous rather than just scheduled. Everything else in the catalog is a workload; these are the machine. They group into three clusters: **self-evolution & self-healing**, **fleet / self-replication**, and **autonomous real-world action**. At the dashboard level these now span two default-visible packs — **Core** (fleet coordination, self-config, liveness) and **Evolution** (the self-improvement loop) — plus a few autonomous-action skills filed under **Dev** and **Crypto**. The clustering here is conceptual; a skill's pack is set by its `category:` (see [skill-packs.md](./skill-packs.md)).
+The skills below are the load-bearing set — the ~15 that make Diel Cloud autonomous rather than just scheduled. Everything else in the catalog is a workload; these are the machine. They group into three clusters: **self-evolution & self-healing**, **fleet / self-replication**, and **autonomous real-world action**. At the dashboard level these now span two default-visible packs — **Core** (fleet coordination, self-config, liveness) and **Evolution** (the self-improvement loop) — plus a few autonomous-action skills filed under **Dev** and **Crypto**. The clustering here is conceptual; a skill's pack is set by its `category:` (see [skill-packs.md](./skill-packs.md)).
 
 If you're building a derivative architecture, this is the set to keep and validate first. It doesn't need to be 100% identical — but each skill below earns its place with a specific mechanism, and those mechanisms are what to preserve.
 
@@ -40,11 +40,11 @@ Audits every enabled skill from `cron-state.json` + per-run Haiku quality scores
 
 It files issues into `memory/issues/ISS-NNN.md`, resolves them when a skill recovers (drops it from `affected_skills`, flips status to resolved), and notifies only on state change. It won't touch the issue tracker unless the operator has opted in by creating `INDEX.md`.
 
-### <img src="assets/skill-icons/aeon-doctor.svg" width="20" height="20" align="top" alt=""> [`aeon-doctor`](../skills/aeon-doctor/SKILL.md) — the config linter · weekly Mon 15:00 · opt-in
+### <img src="assets/skill-icons/diel-cloud-doctor.svg" width="20" height="20" align="top" alt=""> [`diel-cloud-doctor`](../skills/diel-cloud-doctor/SKILL.md) — the config linter · weekly Mon 15:00 · opt-in
 
-The config-side complement to `skill-health`. Where `skill-health` reads *run outcomes*, `aeon-doctor` reads the **config itself** — before anything runs — for the silent-misconfig class that never produces a failed run to detect: an unquoted per-skill `harness:`/`model:` override the run silently ignores (or, on a scheduler older than the yq parser, an unquoted `schedule:` that never fires), a duplicate `aeon.yml` key, a `mode:` typo that silently grants write, a `requires:` entry the allowlist filter silently drops, an `.mcp.json` `${VAR}` that blacks out every MCP server, or a daily-log entry written under `## <Name>` instead of the contracted `### <slug>` the health loop keys on. Twelve static checks, all local file reads.
+The config-side complement to `skill-health`. Where `skill-health` reads *run outcomes*, `diel-cloud-doctor` reads the **config itself** — before anything runs — for the silent-misconfig class that never produces a failed run to detect: an unquoted per-skill `harness:`/`model:` override the run silently ignores (or, on a scheduler older than the yq parser, an unquoted `schedule:` that never fires), a duplicate `diel-cloud.yml` key, a `mode:` typo that silently grants write, a `requires:` entry the allowlist filter silently drops, an `.mcp.json` `${VAR}` that blacks out every MCP server, or a daily-log entry written under `## <Name>` instead of the contracted `### <slug>` the health loop keys on. Twelve static checks, all local file reads.
 
-It is **read-only by contract** — a diagnostic that inspects config must not mutate it. It surfaces precise findings (file, line, one-command fix) and points the fix at `skill-repair` / the `./aeon` CLI; it does **not** file issues or enter the repair loop below. Notifies only on findings, silent on a clean config. Disabled by default.
+It is **read-only by contract** — a diagnostic that inspects config must not mutate it. It surfaces precise findings (file, line, one-command fix) and points the fix at `skill-repair` / the `./diel-cloud` CLI; it does **not** file issues or enter the repair loop below. Notifies only on findings, silent on a clean config. Disabled by default.
 
 ### <img src="assets/skill-icons/skill-repair.svg" width="20" height="20" align="top" alt=""> [`skill-repair`](../skills/skill-repair/SKILL.md) — the fixer · reactive, `depends_on: skill-health`
 
@@ -74,7 +74,7 @@ Backpressure: if 3+ improvement PRs are already open, it exits without creating 
 
 **Input:** `var` = `"name: purpose"`
 
-Forks the repo (using the upstream parent if this is itself a fork), sanitizes the name into `aeon-<name>`, configures its skill plan for the stated purpose, validates, enables Actions, and registers it in `memory/instances.json`. Full exit taxonomy with idempotent recovery (`SPAWN_FORK_EXISTS_RECOVERED` vs. `..._REGISTERED`, `SPAWN_PUSH_FAILED`, etc.) and preflight checks (`gh` auth, rate limit ≥50).
+Forks the repo (using the upstream parent if this is itself a fork), sanitizes the name into `diel-cloud-<name>`, configures its skill plan for the stated purpose, validates, enables Actions, and registers it in `memory/instances.json`. Full exit taxonomy with idempotent recovery (`SPAWN_FORK_EXISTS_RECOVERED` vs. `..._REGISTERED`, `SPAWN_PUSH_FAILED`, etc.) and preflight checks (`gh` auth, rate limit ≥50).
 
 Seeds the repo but **never propagates secrets** — each clone is inert until its owner adds their own API keys, giving billing isolation and blast-radius containment.
 

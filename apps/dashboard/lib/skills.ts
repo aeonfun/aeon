@@ -1,7 +1,8 @@
 import { execSync } from 'child_process'
 import { REPO_ROOT } from './gh'
-import { getFileContent, getDirectory } from './github'
-import { parseConfig } from './config'
+import { getFileContent, getDirectory, configFile } from './github'
+import { parseConfig, skillConfig } from './config'
+import { SKILL_ALIASES } from './names'
 import { parseFrontmatter } from './frontmatter'
 import type { Skill, Harness, GatewayProvider } from './types'
 
@@ -29,12 +30,19 @@ export function getRepoSlug(): string {
 }
 
 // The full skill roster: every skill dir joined with its live config from
-// aeon.yml, its catalog category, and its pack. Shared by GET /api/skills and
-// the `aeon skills` CLI command so both present identical data.
+// the operator config, its catalog category, and its pack. Shared by GET
+// /api/skills and the `diel-cloud skills` CLI command so both present identical data.
+// A renamed skill's old dir (kept as a copy during the bridge) is hidden when
+// the new dir is there, and the new one reads its old config key if that is
+// the only one set.
 export async function getSkills(): Promise<SkillsData> {
-  const [configResult, skillDirs] = await Promise.all([getFileContent('aeon.yml'), getDirectory('skills')])
+  const [configResult, skillDirs] = await Promise.all([
+    configFile().then(f => getFileContent(f)),
+    getDirectory('skills'),
+  ])
   const config = parseConfig(configResult.content)
-  const dirNames = skillDirs.filter(d => d.type === 'dir').map(d => d.name)
+  const allDirs = new Set(skillDirs.filter(d => d.type === 'dir').map(d => d.name))
+  const dirNames = [...allDirs].filter(name => !(SKILL_ALIASES[name] && allDirs.has(SKILL_ALIASES[name])))
 
   // Canonical slug → category map from the generated catalog (skills.json).
   // Falls back to 'meta' for any skill not yet in the catalog.
@@ -90,11 +98,11 @@ export async function getSkills(): Promise<SkillsData> {
       category: categoryBySlug[m.name] || 'meta',
       pack: packBySlug[m.name] || 'lab',
       packName: packNameBySlug[m.name] || '',
-      enabled: config.skills[m.name]?.enabled ?? false,
-      schedule: config.skills[m.name]?.schedule || '0 12 * * *',
-      var: config.skills[m.name]?.var || '',
-      model: config.skills[m.name]?.model || '',
-      harness: config.skills[m.name]?.harness || '',
+      enabled: skillConfig(config, m.name)?.enabled ?? false,
+      schedule: skillConfig(config, m.name)?.schedule || '0 12 * * *',
+      var: skillConfig(config, m.name)?.var || '',
+      model: skillConfig(config, m.name)?.model || '',
+      harness: skillConfig(config, m.name)?.harness || '',
     }))
 
   return {

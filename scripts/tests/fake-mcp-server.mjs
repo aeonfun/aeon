@@ -39,7 +39,7 @@ function handle(req) {
       return send({ id: req.id, result: {
         protocolVersion: req.params?.protocolVersion || "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "aeon-fake-mcp", version: "1.0.0" },
+        serverInfo: { name: "diel-cloud-fake-mcp", version: "1.0.0" },
       } });
     case "ping":
       return send({ id: req.id, result: {} });

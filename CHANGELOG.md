@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Aeon are documented here.
+All notable changes to Diel Cloud (formerly Aeon) are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -10,6 +10,17 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 ## [Unreleased]
 
 ### Changed
+
+- **Aeon is now Diel Cloud.** The repo moves to `aeonfun/diel-cloud` (GitHub redirects the old name), the
+  operator config to `diel-cloud.yml`, the skill runner to `.github/workflows/diel-cloud.yml`, the launcher
+  to `./diel-cloud`, env vars to `DIELCLOUD_*`, and three skills to `diel-cloud-update`, `diel-cloud-doctor`
+  and `weekly-card`. Old names keep working during the move: an existing `aeon.yml` is still read (it wins
+  while it exists), `AEON_*` env vars are read when the `DIELCLOUD_*` one is unset, the old skill keys run
+  the new skills, `./aeon` and `.github/workflows/aeon.yml` stay as thin shims, and `docs/aeon-setup.md`
+  points at the new `docs/setup.md`. The `docs/assets/*-aeon.*` images are renamed to `*-diel-cloud.*`.
+  `bin/` scripts read the config through the names resolver, and `bin/add-mcp` registers the local MCP
+  server as `diel-cloud` (cleaning up an old local `aeon` entry). Kept as they are: the `aeonfun` org,
+  `www.aeon.fun`, `@aeonframework`, Aeon Inc, Aeon Connect, the AeonFee hook contracts and `$AEON`.
 
 - **`validate-pack` checks whether a skill ships a secret off-box.** A new advisory step answers the one
   question a correct capability declaration cannot: does a secret *value* leave the box? A skill can honestly
@@ -1318,8 +1329,9 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   of `scripts/llm-gateway.sh` sets `ANTHROPIC_CUSTOM_HEADERS` so every Claude Code
   request routed through `openrouter.ai` carries `HTTP-Referer: https://www.aeon.fun`
   and `X-Title: Aeon`, ranking the usage on OpenRouter's public app leaderboard
-  instead of counting as anonymous volume. Overridable per fork via the
-  `OPENROUTER_SITE_URL` / `OPENROUTER_APP_TITLE` repo vars; base URL, auth, and
+  instead of counting as anonymous volume. Overridable per fork by setting
+  `OPENROUTER_SITE_URL` / `OPENROUTER_APP_TITLE` in the run environment (the
+  workflows do not pass repo vars of these names through); base URL, auth, and
   model are untouched. (#881)
 - **Documented Langfuse v4 compatibility** in `docs/langfuse.md`: the OTLP
   ingestion contract is identical across v3 and v4, existing `pk-lf-`/`sk-lf-` keys
@@ -1892,5 +1904,5 @@ but interfaces may still shift before 1.0.
 - **Community** — a public template repo with 10 community skill packs listed in
   the registry, installable in one click.
 
-[Unreleased]: https://github.com/aeonfun/aeon/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/aeonfun/aeon/releases/tag/v0.1.0
+[Unreleased]: https://github.com/aeonfun/diel-cloud/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/aeonfun/diel-cloud/releases/tag/v0.1.0

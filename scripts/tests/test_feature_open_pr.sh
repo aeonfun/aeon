@@ -70,8 +70,8 @@ TEST_BRANCH_CODE=200 expect 0 bash "$CHECK" covered acme/demo feat/new
 TEST_PR_LIST_FAIL=1 expect 2 bash "$CHECK" covered acme/demo feat/new 43
 TEST_BRANCH_CODE=502 expect 2 bash "$CHECK" covered acme/demo feat/new
 # the PR list is scoped to the token's own login, never "@me" (which needs /user)
-TEST_USER=aeon-bot expect 1 bash "$CHECK" covered acme/demo feat/new
-grep -q -- '--author aeon-bot ' "$TEST_ARGS" || fail "author not the resolved login: $(cat "$TEST_ARGS")"
+TEST_USER=diel-cloud-bot expect 1 bash "$CHECK" covered acme/demo feat/new
+grep -q -- '--author diel-cloud-bot ' "$TEST_ARGS" || fail "author not the resolved login: $(cat "$TEST_ARGS")"
 # a token that cannot read /user (Actions GITHUB_TOKEN) falls back to the Actions bot
 # instead of failing the list and skipping every run
 expect 1 bash "$CHECK" covered acme/demo feat/new

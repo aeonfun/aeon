@@ -99,7 +99,7 @@ Extract, with evidence (keep a mental note of which tweets support each point �
 
 ### 3. Write `soul/SOUL.md`
 
-Use this structure (a superset of the headings Aeon already reads). Fill every section with **specific, sourced** content — no scaffold comments left in, no `[placeholder]` tokens.
+Use this structure (a superset of the headings Diel Cloud already reads). Fill every section with **specific, sourced** content — no scaffold comments left in, no `[placeholder]` tokens.
 
 ```markdown
 # ${Name or @handle}
@@ -217,7 +217,7 @@ identity: ${one-line identity}
 sources: ${e.g. "X (320 posts) + 2 links + web search"}
 files: soul/SOUL.md, soul/STYLE.md, soul/examples/good-outputs.md
 
-${1-2 sentence read on the voice in Aeon's own plain tone — the single most distinctive trait}
+${1-2 sentence read on the voice in Diel Cloud's own plain tone — the single most distinctive trait}
 
 review + edit in the dashboard Soul tab, then Pull to refresh.
 NOTIF_EOF

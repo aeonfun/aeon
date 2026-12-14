@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CHECK="$ROOT/scripts/dev-loop-proof.sh"
 WORKFLOW="$ROOT/.github/workflows/chain-runner.yml"
-CONFIG="$ROOT/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+CONFIG="$(config_file "$ROOT")"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -53,8 +54,8 @@ success_line=$(grep -n 'CHAIN_STATUS=success' "$WORKFLOW" | head -1 | cut -d: -f
 grep -Fq 'CHAIN_STATUS=proof-missing' "$WORKFLOW"
 grep -Fq 'proof_run=${PROOF_RUN_ID:-none}' "$WORKFLOW"
 grep -Fq 'PROOF_SHA="${REPAIRED_SHA:-$REVIEW_SHA}"' "$WORKFLOW"
-checkout_block=$(sed -n '/name: Checkout repo/,/name: Configure git identity/p' "$ROOT/.github/workflows/aeon.yml")
-commit_block=$(sed -n '/name: Commit results/,/name: Update cron state/p' "$ROOT/.github/workflows/aeon.yml")
+checkout_block=$(sed -n '/name: Checkout repo/,/name: Configure git identity/p' "$(runner_workflow "$ROOT")")
+commit_block=$(sed -n '/name: Commit results/,/name: Update cron state/p' "$(runner_workflow "$ROOT")")
 printf '%s\n' "$checkout_block" | grep -Fq "if: steps.work.outputs.mode != ''"
 if printf '%s\n' "$checkout_block" | grep -Fq "steps.skill.outputs.name != 'create-prove'"; then
   echo 'create-prove checkout is disabled' >&2

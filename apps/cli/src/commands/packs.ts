@@ -2,10 +2,10 @@ import { getPacks } from '../../../dashboard/lib/packs.ts'
 import { runSkill, buildSkillRunArgs } from '../../../dashboard/lib/run-skill.ts'
 import { emit, table, c, fail, isDryRun, requireGh, truncate } from '../output.ts'
 
-const USAGE = `aeon packs — skill packs (first-party + community)
+const USAGE = `diel-cloud packs — skill packs (first-party + community)
 
-  aeon packs ls                          List packs with enabled/installed counts
-  aeon packs install <owner/repo> [slugs…] [--branch <b>]
+  diel-cloud packs ls                          List packs with enabled/installed counts
+  diel-cloud packs install <owner/repo> [slugs…] [--branch <b>]
                                          Install a community pack (dispatches install-skill)
 
 Options:
@@ -13,7 +13,7 @@ Options:
   --json      Machine-readable output
 
 Installed skills land DISABLED and security-scanned — enable them with
-\`aeon skills enable <name>\` after setting any required secrets.`
+\`diel-cloud skills enable <name>\` after setting any required secrets.`
 
 export async function packsCommand(argv: string[]) {
   const sub = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'ls'
@@ -50,7 +50,8 @@ async function list() {
 function install(args: string[]) {
   // Everything after `install` is the install-skill var: `owner/repo [slugs] [flags]`.
   const varArg = args.join(' ').trim()
-  if (!/^[\w.-]+\/[\w.-]+/.test(varArg)) fail('usage: aeon packs install <owner/repo> [skill-slugs…] [--branch <b>]')
+  if (!/^[\w.-]+\/[\w.-]+/.test(varArg))
+    fail('usage: diel-cloud packs install <owner/repo> [skill-slugs…] [--branch <b>]')
 
   if (isDryRun()) {
     const ghArgs = buildSkillRunArgs('install-skill', { var: varArg })
@@ -62,7 +63,8 @@ function install(args: string[]) {
   runSkill('install-skill', { var: varArg })
   emit({ ok: true, installing: varArg }, () =>
     console.log(
-      c.green('✓ ') + `dispatched install-skill for "${varArg}" — it opens an auto-merging PR; watch \`aeon runs ls\``,
+      c.green('✓ ') +
+        `dispatched install-skill for "${varArg}" — it opens an auto-merging PR; watch \`diel-cloud runs ls\``,
     ),
   )
 }

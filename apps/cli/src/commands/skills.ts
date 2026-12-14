@@ -7,22 +7,22 @@ import { runSkill, buildSkillRunArgs } from '../../../dashboard/lib/run-skill.ts
 import { HARNESSES } from '../../../dashboard/lib/types.ts'
 import type { Harness } from '../../../dashboard/lib/types.ts'
 import type { Skill } from '../../../dashboard/lib/types.ts'
-import { emit, table, c, fail, isDryRun, truncate } from '../output.ts'
+import { emit, table, c, fail, isDryRun, truncate, configFile } from '../output.ts'
 import { applyConfig, reportConfig, printSync } from '../mutate.ts'
 
-const USAGE = `aeon skills — inspect and configure the skill roster
+const USAGE = `diel-cloud skills — inspect and configure the skill roster
 
 Read:
-  aeon skills ls [--enabled] [--pack <key>]   List skills with their live config
-  aeon skills <name>                          Show one skill's detail
+  diel-cloud skills ls [--enabled] [--pack <key>]   List skills with their live config
+  diel-cloud skills <name>                          Show one skill's detail
 
-Write (edit aeon.yml, commit + push):
-  aeon skills enable <name>                   Turn a skill on
-  aeon skills disable <name>                  Turn a skill off
-  aeon skills schedule <name> "<cron>"        Set its cron schedule
-  aeon skills set <name> [--var …] [--model …] [--harness <name>]
-  aeon skills rm <name> --yes                 Delete the skill dir + config entry
-  aeon skills run <name> [--var …] [--model …]  Dispatch a run (gh workflow run)
+Write (edit diel-cloud.yml, commit + push):
+  diel-cloud skills enable <name>                   Turn a skill on
+  diel-cloud skills disable <name>                  Turn a skill off
+  diel-cloud skills schedule <name> "<cron>"        Set its cron schedule
+  diel-cloud skills set <name> [--var …] [--model …] [--harness <name>]
+  diel-cloud skills rm <name> --yes                 Delete the skill dir + config entry
+  diel-cloud skills run <name> [--var …] [--model …]  Dispatch a run (gh workflow run)
 
 Options:
   --enabled / --pack <key>   Filter \`ls\`
@@ -74,12 +74,12 @@ function requireName(args: string[]): string {
 }
 
 // Guard the upsert path: `upsertSkillInConfig` creates a missing entry, so a
-// typo'd name would otherwise write a bogus skill into aeon.yml. Skills are
+// typo'd name would otherwise write a bogus skill into the config. Skills are
 // enumerated from disk, so this is the authoritative check.
 async function requireInstalled(name: string) {
   const { skills } = await getSkills()
   if (!skills.some(s => s.name === name)) {
-    fail(`unknown skill: ${name} — no skills/${name}/SKILL.md. Run \`aeon skills ls\` to see what's installed.`)
+    fail(`unknown skill: ${name} — no skills/${name}/SKILL.md. Run \`diel-cloud skills ls\` to see what's installed.`)
   }
 }
 
@@ -100,7 +100,7 @@ async function toggle(args: string[], enabled: boolean) {
 async function schedule(args: string[]) {
   const name = requireName(args)
   const cron = args.filter(a => !a.startsWith('-') && a !== name)[0]
-  if (!cron) fail('usage: aeon skills schedule <name> "<cron>"')
+  if (!cron) fail('usage: diel-cloud skills schedule <name> "<cron>"')
   const invalid = validateSchedule(cron)
   if (invalid) fail(`invalid schedule "${cron}": ${invalid}`)
   await requireInstalled(name)
@@ -150,29 +150,30 @@ async function remove(args: string[]) {
   const yes = args.includes('--yes') || args.includes('-y')
   if (!yes && !isDryRun()) {
     fail(
-      `refusing to delete "${name}" without --yes. This removes skills/${name}/ and its aeon.yml entry, then pushes to main.`,
+      `refusing to delete "${name}" without --yes. This removes skills/${name}/ and its ${configFile()} entry, then pushes to main.`,
     )
   }
   if (isDryRun()) {
     emit({ label: `remove ${name}`, dryRun: true }, () =>
-      console.log(c.yellow('dry-run: ') + `would delete skills/${name}/ and its aeon.yml entry, then push`),
+      console.log(c.yellow('dry-run: ') + `would delete skills/${name}/ and its ${configFile()} entry, then push`),
     )
     return
   }
   await deleteDirectory(`skills/${name}`, `chore: delete ${name} skill`)
   let configError: string | undefined
+  const cfg = configFile()
   try {
-    const { content } = await getFileContent('aeon.yml')
+    const { content } = await getFileContent(cfg)
     const updated = removeSkillFromConfig(content, name)
     if (updated !== content)
-      await saveFile('aeon.yml', updated, { updateMsg: `chore: remove ${name} from config`, createMsg: '' })
+      await saveFile(cfg, updated, { updateMsg: `chore: remove ${name} from config`, createMsg: '' })
   } catch (e) {
-    configError = e instanceof Error ? e.message : 'failed to update aeon.yml'
+    configError = e instanceof Error ? e.message : `failed to update ${cfg}`
   }
-  const sync = commitAndPush(['aeon.yml', `skills/${name}`], `chore: remove ${name} skill`)
+  const sync = commitAndPush([cfg, `skills/${name}`], `chore: remove ${name} skill`)
   emit({ label: `remove ${name}`, synced: sync.synced, syncError: sync.reason, configError }, () => {
     console.log(c.green('✓ ') + `removed skill ${name}`)
-    if (configError) console.log(c.yellow('  aeon.yml: ') + configError)
+    if (configError) console.log(c.yellow(`  ${cfg}: `) + configError)
     printSync(sync)
   })
 }
@@ -201,7 +202,7 @@ function run(args: string[]) {
   }
   runSkill(name, values)
   emit({ ok: true, dispatched: name }, () =>
-    console.log(c.green('✓ ') + `dispatched ${name} — watch it with \`aeon runs ls\``),
+    console.log(c.green('✓ ') + `dispatched ${name} — watch it with \`diel-cloud runs ls\``),
   )
 }
 

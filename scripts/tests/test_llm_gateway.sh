@@ -6,6 +6,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 GW="scripts/llm-gateway.sh"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. scripts/tests/lib/runner-paths.sh
+# Default OpenRouter title and session prefix, read from the attribution lib.
+openrouter_defaults .
 fail=0
 pass() { echo "ok   - $1"; }
 bad()  { echo "FAIL - $1"; fail=1; }
@@ -85,10 +89,10 @@ glm_tier() {  # $1 = run model id; prints the GLM id the arm resolves
   [ "$MODEL" = "glm-x" ]
 ) && pass "glm: GLM_MODEL alone pins every tier" || bad "glm: GLM_MODEL alone pins every tier"
 
-# --- surplus + venice arms (sidecar; AEON_GATEWAY_DRY_RUN stands in for ccr) --
+# --- surplus + venice arms (sidecar; DIELCLOUD_GATEWAY_DRY_RUN stands in for ccr) --
 sidecar_model() {  # $1 = gateway, $2 = run model id ("" = unset); prints model=
   ( unset SURPLUS_MODEL VENICE_MODEL MODEL
-    export AEON_GATEWAY_DRY_RUN=1 GATEWAY="$1" SURPLUS_API_KEY=test-key VENICE_API_KEY=test-key
+    export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY="$1" SURPLUS_API_KEY=test-key VENICE_API_KEY=test-key
     [ -n "$2" ] && export MODEL="$2"
     # shellcheck disable=SC1090
     source "$GW" 2>/dev/null | sed -n 's/^ccr-sidecar .*model=\([^ ]*\).*/\1/p' )
@@ -145,19 +149,19 @@ or_model() {  # $1 = run model id; prints the MODEL the arm resolves
   || bad "openrouter: per-tier repo vars override the slugs"
 
 # App attribution: every header OpenRouter reads, one "Name: Value" per line.
-# The referer is aeon's site URL, https://www.aeon.fun.
-( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES OPENROUTER_SESSION_ID AEON_SKILL
+# The referer is the www.aeon.fun site URL (kept through the rename).
+( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES OPENROUTER_SESSION_ID DIELCLOUD_SKILL AEON_SKILL
   export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5 SKILL_NAME=digest GITHUB_RUN_ID=42
   # shellcheck disable=SC1090
   source "$GW" >/dev/null
-  [ "$ANTHROPIC_CUSTOM_HEADERS" = "$(printf '%s\n' 'HTTP-Referer: https://www.aeon.fun' 'X-OpenRouter-Title: Aeon' \
-      'X-Title: Aeon' 'X-OpenRouter-Categories: personal-agent,cloud-agent' 'x-session-id: aeon:digest:42')" ]
+  [ "$ANTHROPIC_CUSTOM_HEADERS" = "$(printf '%s\n' 'HTTP-Referer: https://www.aeon.fun' "X-OpenRouter-Title: $OR_TITLE" \
+      "X-Title: $OR_TITLE" 'X-OpenRouter-Categories: personal-agent,cloud-agent' "x-session-id: $OR_SESSION:digest:42")" ]
 ) && pass "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id" \
   || bad "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id"
-# x-session-id (OpenRouter session_id): aeon:local with no skill or run id, a
+# x-session-id (OpenRouter session_id): diel-cloud:local with no skill or run id, a
 # fork's OPENROUTER_SESSION_ID wins, unsafe characters become "_", 256-char cap.
 session_header() {  # args: VAR=value ... ; prints the x-session-id value
-  ( unset OPENROUTER_SESSION_ID AEON_SKILL SKILL_NAME GITHUB_RUN_ID
+  ( unset OPENROUTER_SESSION_ID DIELCLOUD_SKILL AEON_SKILL SKILL_NAME GITHUB_RUN_ID
     export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5
     for kv in "$@"; do export "${kv?}"; done
     # shellcheck disable=SC1090
@@ -165,8 +169,8 @@ session_header() {  # args: VAR=value ... ; prints the x-session-id value
     sed -n 's/^x-session-id: //p' <<<"$ANTHROPIC_CUSTOM_HEADERS" )
 }
 LONG=$(printf 'a%.0s' $(seq 300))
-[ "$(session_header)" = "aeon:local" ] \
-  && [ "$(session_header AEON_SKILL=pr-review SKILL_NAME=digest)" = "aeon:pr-review" ] \
+[ "$(session_header)" = "$OR_SESSION:local" ] \
+  && [ "$(session_header AEON_SKILL=pr-review SKILL_NAME=digest)" = "$OR_SESSION:pr-review" ] \
   && [ "$(session_header OPENROUTER_SESSION_ID='fork:a b/"c' GITHUB_RUN_ID=42)" = 'fork:a_b__c' ] \
   && [ "$(session_header OPENROUTER_SESSION_ID="$LONG")" = "${LONG:0:256}" ] \
   && pass "openrouter: x-session-id falls back, takes the fork override, sanitizes and caps at 256" \
@@ -200,11 +204,11 @@ grok_model() {  # $1 = GROK_MODEL value ("" = unset); prints the MODEL the arm r
 
 # Every workflow step that hands the gateway its model repo vars must hand it
 # GROK_MODEL too, or the documented var silently never reaches the grok arm.
-python3 - <<'PY' && pass "workflows: GROK_MODEL wired wherever the gateway model vars are" \
+python3 - "$(runner_workflow .)" <<'PY' && pass "workflows: GROK_MODEL wired wherever the gateway model vars are" \
   || bad "workflows: GROK_MODEL wired wherever the gateway model vars are"
 import sys, yaml
 missing = []
-for wf in (".github/workflows/aeon.yml", ".github/workflows/messages.yml"):
+for wf in (sys.argv[1], ".github/workflows/messages.yml"):
     doc = yaml.safe_load(open(wf, encoding="utf-8"))
     for job_name, job in (doc.get("jobs") or {}).items():
         for step in job.get("steps") or []:
@@ -217,16 +221,16 @@ if missing:
 PY
 
 # --- hivemindos arm --------------------------------------------------------
-# A sidecar arm, so AEON_GATEWAY_DRY_RUN stands in for ccr: it prints the
+# A sidecar arm, so DIELCLOUD_GATEWAY_DRY_RUN stands in for ccr: it prints the
 # sidecar line these cases assert on and never touches the network.
 hm_src() {
-  export AEON_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos
+  export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos
   # shellcheck disable=SC1090
   source "$GW" 2>/dev/null | grep '^ccr-sidecar '
 }
 
 # 7. The credit token is the credential; without it the arm refuses.
-( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos MODEL=claude-sonnet-5
+( export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos MODEL=claude-sonnet-5
   unset HIVEMINDOS_CREDIT_TOKEN
   # shellcheck disable=SC1090
   source "$GW" >/dev/null 2>&1
@@ -246,7 +250,7 @@ hm_src() {
 ) && pass "defaults → public endpoint, ling-3.0-flash, hivemindos transformer" \
   || bad "defaults → public endpoint, ling-3.0-flash, hivemindos transformer"
 
-# 9. A catalog id passes straight through; an aeon-native id does not (it names
+# 9. A catalog id passes straight through; a Diel Cloud native id does not (it names
 #    no HivemindOS model, so it would 404 the run).
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=anthropic/claude-sonnet-5
   unset HIVEMINDOS_MODEL
@@ -256,7 +260,7 @@ hm_src() {
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=claude-opus-4-8
   unset HIVEMINDOS_MODEL
   case "$(hm_src)" in *"model=inclusionai/ling-3.0-flash"*) ;; *) exit 1 ;; esac
-) && pass "aeon-native id → the default model" || bad "aeon-native id → the default model"
+) && pass "Diel Cloud native id → the default model" || bad "Diel Cloud native id → the default model"
 
 # 10. Repo variables override both.
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=claude-sonnet-5 \
@@ -268,29 +272,29 @@ hm_src() {
   || bad "HIVEMINDOS_MODEL / HIVEMINDOS_BASE_URL override"
 
 # 11. gateway=auto picks it up when the credit token is the only credential set.
-( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=auto AEON_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
+( export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=auto DIELCLOUD_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
   unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY
   [ "$(bash "$GW")" = "hivemindos" ]
 ) && pass "gateway=auto resolves to hivemindos on the credit token alone" \
   || bad "gateway=auto resolves to hivemindos on the credit token alone"
 
 # Route notice: an annotation on the Run step, a plain log line when a post-run step
-# re-sources the gateway with AEON_GATEWAY_QUIET=1 (no duplicate run annotation).
+# re-sources the gateway with DIELCLOUD_GATEWAY_QUIET=1 (no duplicate run annotation).
 # shellcheck disable=SC1090
 out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok; source "$GW" )
 echo "$out" | grep -q '^::notice::Using Claude Code subscription' \
   && pass "route notice is an annotation by default" \
   || bad "route notice is an annotation by default (got: $out)"
 # shellcheck disable=SC1090
-out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok AEON_GATEWAY_QUIET=1; source "$GW" )
+out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok DIELCLOUD_GATEWAY_QUIET=1; source "$GW" )
 { echo "$out" | grep -q '^gateway: Using Claude Code subscription' && ! echo "$out" | grep -q '::notice::'; } \
-  && pass "AEON_GATEWAY_QUIET=1 logs the route without an annotation" \
-  || bad "AEON_GATEWAY_QUIET=1 logs the route without an annotation (got: $out)"
+  && pass "DIELCLOUD_GATEWAY_QUIET=1 logs the route without an annotation" \
+  || bad "DIELCLOUD_GATEWAY_QUIET=1 logs the route without an annotation (got: $out)"
 # shellcheck disable=SC1090
-out=$( export GATEWAY=claude AEON_GATEWAY_QUIET=1; unset CLAUDE_CODE_OAUTH_TOKEN; source "$GW" 2>&1 )
+out=$( export GATEWAY=claude DIELCLOUD_GATEWAY_QUIET=1; unset CLAUDE_CODE_OAUTH_TOKEN; source "$GW" 2>&1 )
 echo "$out" | grep -q '^::error::' \
-  && pass "AEON_GATEWAY_QUIET=1 never quiets errors" \
-  || bad "AEON_GATEWAY_QUIET=1 never quiets errors (got: $out)"
+  && pass "DIELCLOUD_GATEWAY_QUIET=1 never quiets errors" \
+  || bad "DIELCLOUD_GATEWAY_QUIET=1 never quiets errors (got: $out)"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "All llm-gateway tests passed."; else echo "Some tests FAILED."; fi

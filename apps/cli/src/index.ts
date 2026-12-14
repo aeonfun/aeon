@@ -1,4 +1,4 @@
-// Aeon CLI — non-interactive control of an Aeon repo. Reuses apps/dashboard/lib
+// Diel Cloud CLI — non-interactive control of a Diel Cloud repo. Reuses apps/dashboard/lib
 // so every command returns/does exactly what the dashboard's /api/* routes do.
 import { setJsonMode, setDryRun, c, fail } from './output.ts'
 import { skillsCommand } from './commands/skills.ts'
@@ -15,20 +15,20 @@ import { mcpCommand } from './commands/mcp.ts'
 import { telegramCommand } from './commands/telegram.ts'
 import { initCommand } from './commands/init.ts'
 
-const USAGE = `${c.bold('aeon')} — command-line control of this Aeon repo
+const USAGE = `${c.bold('diel-cloud')} — command-line control of this Diel Cloud repo
 
-Usage: aeon <command> [subcommand] [options]
+Usage: diel-cloud <command> [subcommand] [options]
 
 Setup:
   init                Create your instance + connect GitHub, a model and Telegram
-                      (interactive, safe to re-run; see \`aeon init --help\`)
+                      (interactive, safe to re-run; see \`diel-cloud init --help\`)
                       No terminal? Set up in the browser: https://www.aeon.fun/connect
 
 Read:
   skills ls|<name>    Skill roster + per-skill detail
   runs ls|logs <id>   Recent workflow runs + a run's log/summary
   secrets ls          Credential vault (names + set-state, never values)
-  config show         Top-level settings (model, harness, gateway) from aeon.yml
+  config show         Top-level settings (model, harness, gateway) from diel-cloud.yml
   memory …            Browse memory (logs, topics, issues, search)
   packs ls            Skill packs (first-party + community)
   mcp ls|catalog      MCP servers in .mcp.json + the featured catalog
@@ -44,7 +44,7 @@ Write:
 Global options:
   --json       Machine-readable JSON output
   --dry-run    Preview a mutating command without writing / dispatching / pushing
-  -h, --help   Help (works per-command too, e.g. \`aeon skills --help\`)`
+  -h, --help   Help (works per-command too, e.g. \`diel-cloud skills --help\`)`
 
 // Partial: `cmd` is argv, so the miss is real — without it the `if (!handler)`
 // guard below is dead code the compiler believes can never fire.
@@ -85,7 +85,7 @@ async function main() {
 
   const handler = COMMANDS[cmd]
   if (!handler) {
-    fail(`unknown command: ${cmd}\n\nRun \`aeon --help\` for the command list.`)
+    fail(`unknown command: ${cmd}\n\nRun \`diel-cloud --help\` for the command list.`)
   }
 
   await handler(argv.slice(1))

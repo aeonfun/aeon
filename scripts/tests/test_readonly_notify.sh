@@ -11,6 +11,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 ROOT=$(pwd)
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. scripts/tests/lib/runner-paths.sh
+WF=$(runner_workflow .)
 M="scripts/skill_mode.sh"
 fail=0
 pass() { echo "ok   - $1"; }
@@ -18,11 +21,11 @@ bad()  { echo "FAIL - $1"; fail=1; }
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-export AEON_PENDING_DIR="$TMP/pending"
+export DIELCLOUD_PENDING_DIR="$TMP/pending"
 unset NOTIFY_MIN_SEVERITY JSONRENDER_ENABLED SKILL_NAME 2>/dev/null
 export AEON_MESSAGES_WF_STATE=active
-reset() { rm -rf "$AEON_PENDING_DIR"; }
-payload() { ls -t "$AEON_PENDING_DIR"/notify-queue/*.json 2>/dev/null | head -1; }
+reset() { rm -rf "$DIELCLOUD_PENDING_DIR"; }
+payload() { ls -t "$DIELCLOUD_PENDING_DIR"/notify-queue/*.json 2>/dev/null | head -1; }
 
 # --- 1. ./notify reads its body from stdin ----------------------------------
 BODY=$'*GitHub Trending*\n- [NVIDIA/OpenShell](https://github.com/NVIDIA/OpenShell) - it\'s `rust` and $HOME stays literal'
@@ -95,13 +98,13 @@ done
 [ "$n" -gt 0 ] && pass "all $n read-only skills that call ./notify get the stdin note" || bad "found no read-only skill calling ./notify"
 
 # --- 3. both dispatch paths pass the note ------------------------------------
-grep -q 'skill_mode.sh run-notes "\$SKILL_MODE"' .github/workflows/aeon.yml \
-  && grep -q 'RH_ARGS+=(--append-system-prompt "\$RUN_NOTES")' .github/workflows/aeon.yml \
-  && pass "aeon.yml appends run-notes on the run-harness call" || bad "aeon.yml appends run-notes on the run-harness call"
+grep -q 'skill_mode.sh run-notes "\$SKILL_MODE"' "$WF" \
+  && grep -q 'RH_ARGS+=(--append-system-prompt "\$RUN_NOTES")' "$WF" \
+  && pass "runner workflow appends run-notes on the run-harness call" || bad "runner workflow appends run-notes on the run-harness call"
 grep -q 'skill_mode.sh" run-notes "\$mode"' scripts/dry-run.sh \
   && pass "dry-run.sh appends the same run-notes" || bad "dry-run.sh appends the same run-notes"
-grep -q "grep '^::warning::claude denied' /tmp/harness-stderr.txt" .github/workflows/aeon.yml \
-  && pass "aeon.yml re-emits the adapter's denial warning" || bad "aeon.yml re-emits the adapter's denial warning"
+grep -q "grep '^::warning::claude denied' /tmp/harness-stderr.txt" "$WF" \
+  && pass "runner workflow re-emits the adapter's denial warning" || bad "runner workflow re-emits the adapter's denial warning"
 
 # --- 4. claude adapter warns on permission_denials ---------------------------
 mkdir -p "$TMP/bin"

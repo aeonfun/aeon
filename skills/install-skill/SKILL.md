@@ -31,7 +31,7 @@ The repo already ships a hardened installer, `bin/install-skill-pack`, which is 
 
 1. Downloads the repo tarball and reads its `skills-pack.json` manifest (per-skill `path`, `schedule`, `default_enabled`, `secrets_required`, `capabilities`). No manifest → it falls back to scanning `skills/*/SKILL.md`.
 2. **Security-scans** every skill from an untrusted source via `scripts/skill-scan.sh`. Sources listed in `skills/security/trusted-sources.txt` skip the deep scan (format checks still run). In CI there is no TTY, so a HIGH-severity finding **blocks** that skill unless `--force` is passed — this is the safety gate, leave it on.
-3. Copies each skill into `skills/<slug>/`, then updates `aeon.yml` (added `enabled: false` so nothing runs until the operator turns it on), `skills.json`, and records provenance in `skills.lock`. It never replaces a `skills/<slug>/` folder that `skills.lock` does not record as installed from this same repo (a first-party skill, a skill from another pack, or a folder `skills.lock` does not know): that skill prints `✗ refused: skills/<slug> already exists and was not installed from <repo>` and is skipped, even with `--force`. Report each refused skill to the operator as not installed; if they really want the pack's version, they must remove that folder by hand first and re-run the install.
+3. Copies each skill into `skills/<slug>/`, then updates `diel-cloud.yml` (added `enabled: false` so nothing runs until the operator turns it on), `skills.json`, and records provenance in `skills.lock`. It never replaces a `skills/<slug>/` folder that `skills.lock` does not record as installed from this same repo (a first-party skill, a skill from another pack, or a folder `skills.lock` does not know): that skill prints `✗ refused: skills/<slug> already exists and was not installed from <repo>` and is skipped, even with `--force`. Report each refused skill to the operator as not installed; if they really want the pack's version, they must remove that folder by hand first and re-run the install.
 
 Your job is to drive that script, regenerate the catalog, and wrap the result in a reviewable PR.
 
@@ -76,7 +76,7 @@ Your job is to drive that script, regenerate the catalog, and wrap the result in
    ```
    Both files should be listed.
 
-6. **Commit, open a PR, and auto-merge it** - never push to `main` directly; the PR is the audit trail and CI gate. Stage **all** install changes so no manifest is missed - `git add -A` (the install touched only skill dirs + `aeon.yml`, `skills.json`, `skills.lock`, `packs.json`, plus the new skills' icons: `catalog/skill-icons.json`, `docs/assets/skill-icons/<slug>.svg`, `apps/dashboard/lib/skill-icons.data.ts`), commit, push the branch, then open the PR and capture its URL. Each git step is its own call:
+6. **Commit, open a PR, and auto-merge it** - never push to `main` directly; the PR is the audit trail and CI gate. Stage **all** install changes so no manifest is missed - `git add -A` (the install touched only skill dirs + `diel-cloud.yml`, `skills.json`, `skills.lock`, `packs.json`, plus the new skills' icons: `catalog/skill-icons.json`, `docs/assets/skill-icons/<slug>.svg`, `apps/dashboard/lib/skill-icons.data.ts`), commit, push the branch, then open the PR and capture its URL. Each git step is its own call:
    ```bash
    git add -A
    ```
@@ -98,7 +98,7 @@ Your job is to drive that script, regenerate the catalog, and wrap the result in
    - Skipped/blocked: <none | list with reason>
 
    ## Secrets required before enabling
-   - `<ENV_VAR>` - set in repo Actions secrets, then flip the skill to `enabled: true` in aeon.yml
+   - `<ENV_VAR>` - set in repo Actions secrets, then flip the skill to `enabled: true` in diel-cloud.yml
 
    ## Provenance
    Recorded in skills.lock (source repo, branch, commit SHA).
@@ -115,7 +115,7 @@ Your job is to drive that script, regenerate the catalog, and wrap the result in
    ```bash
    gh pr merge "<PR_URL>" --squash --delete-branch
    ```
-   If **both** merge attempts fail, the repo's "Allow GitHub Actions to create and approve pull requests" setting is likely still off (the dashboard normally enables it before dispatching this skill; a cron/CLI run may not have). Don't error — leave the PR open and tell the operator to merge it (and to turn that setting on: re-run `./aeon init`, open the instance in Aeon Connect, which turns it on, or enable it under Settings → Actions → General). All installed skills land **disabled** — say so in the PR so the operator knows they must enable them.
+   If **both** merge attempts fail, the repo's "Allow GitHub Actions to create and approve pull requests" setting is likely still off (the dashboard normally enables it before dispatching this skill; a cron/CLI run may not have). Don't error — leave the PR open and tell the operator to merge it (and to turn that setting on: re-run `./diel-cloud init`, open the instance in the Diel Cloud dashboard, which turns it on, or enable it under Settings → Actions → General). All installed skills land **disabled** — say so in the PR so the operator knows they must enable them.
 
 7. **Notify** one concise line with the result. On auto-merge success, point the operator at the dashboard (new skills sit in their pack — enable that pack in the **Packs** view to see them):
    ```bash

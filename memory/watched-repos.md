@@ -1,2 +1,2 @@
 # Watched Repos
-- aeonfun/aeon
+- aeonfun/diel-cloud

@@ -17,7 +17,7 @@ metadata:
 > - **`--brand <handle>`** anywhere → byline/handle for the outreach footer (default: this instance's public identity from `soul/`, else the repo's org).
 > - **`--banner`** anywhere → also generate one 16:9 title banner through the Higgsfield MCP (spends credits; see Step 5). Off by default - a blank run never spends.
 >
-> Examples: `"aeon-update"`, `"rug-scan --brand @myproject --banner"`.
+> Examples: `"diel-cloud-update"`, `"rug-scan --brand @myproject --banner"`.
 
 Today is ${today}. Write a launch article for one skill, modeled on the security-industry "skill announcement" format: the article sells the *insight* the skill encodes, not the file - and then gives the file away.
 

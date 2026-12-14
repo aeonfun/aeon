@@ -81,7 +81,7 @@ export const FAIL = 'fail', WARN = 'warn', PASS = 'pass', INFO = 'info'
 //         Yoast, RankMath and hand-rolled Next.js helpers all emit.
 export const AUDITOR_VERSION = 7
 
-const UA = 'Mozilla/5.0 (compatible; SEOAuditBot/1.0; +https://github.com/aeonfun/aeon) ' +
+const UA = 'Mozilla/5.0 (compatible; SEOAuditBot/1.0; +https://github.com/aeonfun/diel-cloud) ' +
   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
 
 export const finding = (check, status, message, detail = null) =>
