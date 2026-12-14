@@ -1,19 +1,19 @@
-# Aeon secrets and variables - where to get each one
+# Diel Cloud secrets and variables - where to get each one
 
 ## How to set anything
 
 **Secrets** (credentials - write-only, can't be read back):
 
 ```bash
-./aeon secrets set NAME --stdin      # paste the value, then Ctrl-D
-./aeon secrets ls --set              # what's configured
-./aeon secrets ls --unset            # what's missing
-./aeon secrets rm NAME
+./diel-cloud secrets set NAME --stdin  # paste the value, then Ctrl-D
+./diel-cloud secrets ls --set          # what's configured
+./diel-cloud secrets ls --unset        # what's missing
+./diel-cloud secrets rm NAME
 ```
 
 Always `--stdin`. Passing a key as an argument puts it in shell history.
 
-**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or commit one. Never read credential files (`~/.ssh`, `.env`, CLI session files) to fill a secret in. The user enters each value themselves, straight into `./aeon secrets set NAME --stdin` or the dashboard's Connect screens.
+**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or commit one. Never read credential files (`~/.ssh`, `.env`, CLI session files) to fill a secret in. The user enters each value themselves, straight into `./diel-cloud secrets set NAME --stdin` or the dashboard's Connect screens.
 
 **Variables** (non-secret behaviour toggles - readable):
 
@@ -38,7 +38,7 @@ The first two are the direct-to-Anthropic options; the rest are gateways. Settin
 
 | Secret | Where to get it |
 |---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Run `claude setup-token` locally → paste the `sk-ant-oat01-…` (valid 1 year). Or press **Connect a model** in the dashboard (Aeon Connect at https://www.aeon.fun/connect, or the local `./aeon`). Runs on your Pro/Max subscription, no per-token billing |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Run `claude setup-token` locally → paste the `sk-ant-oat01-…` (valid 1 year). Or press **Connect a model** in the dashboard (Aeon Connect at https://www.aeon.fun/connect, or the local `./diel-cloud`). Runs on your Pro/Max subscription, no per-token billing |
 | `ANTHROPIC_API_KEY` | console.anthropic.com - pay-as-you-go `sk-ant-…`. Also accepts any Anthropic-compatible key for a proxy |
 | `OPENROUTER_API_KEY` | openrouter.ai/keys - `sk-or-…` |
 | `BANKR_LLM_KEY` | bankr.bot/api-keys - `bk_…`, discounted Opus |
@@ -54,7 +54,7 @@ The first two are the direct-to-Anthropic options; the rest are gateways. Settin
 | Secret | Where to get it |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | Message @BotFather → `/newbot` → copy the token |
-| `TELEGRAM_CHAT_ID` | Message your new bot, then let `./aeon init` link the chat; it reads the chat id for you |
+| `TELEGRAM_CHAT_ID` | Message your new bot, then let `./diel-cloud init` link the chat; it reads the chat id for you |
 | `DISCORD_WEBHOOK_URL` | Channel Settings → Integrations → Webhooks → New Webhook → Copy URL (outbound only) |
 | `DISCORD_BOT_TOKEN` + `DISCORD_CHANNEL_ID` | discord.com/developers/applications → your app → Bot. Add the `channels:history` scope. Only needed for inbound commands |
 | `SLACK_WEBHOOK_URL` | api.slack.com/apps → Create App → Incoming Webhooks → Install → Copy URL |
@@ -77,7 +77,7 @@ Telegram is the fastest to set up and the only one with inline buttons and slash
 
 `GH_SECRETS_PAT` gotcha: providers rotate the refresh token every run, and the runner needs this PAT to save each rotation back. Without it, auth breaks exactly one run after you connect. After adding it, re-connect any already-connected server once.
 
-**Scope summary (one classic PAT as `GH_GLOBAL`):** `repo` = cross-repo + private read/write, security advisories / PVR, and secrets writeback; `workflow` = pushing `.github/workflows/` changes (`aeon-update`, `spawn-instance`, `auto-workflow`). `read:org` / `admin:org` are not needed. Use a **classic** PAT - the advisories / PVR API is unreliable with fine-grained tokens.
+**Scope summary (one classic PAT as `GH_GLOBAL`):** `repo` = cross-repo + private read/write, security advisories / PVR, and secrets writeback; `workflow` = pushing `.github/workflows/` changes (`diel-cloud-update`, `spawn-instance`, `auto-workflow`). `read:org` / `admin:org` are not needed. Use a **classic** PAT - the advisories / PVR API is unreliable with fine-grained tokens.
 
 ## 4. Skill API keys - all optional
 
@@ -122,10 +122,10 @@ Set with `gh variable set NAME "value"`.
 | `GLM_REASONING_EFFORT` | GLM gateway reasoning depth: `low` / `high` / `max` (default `high`) |
 | `STATE_BACKEND` | `file` (default) · `dual` · `issues` - where run state lives |
 | `HEALTH_ISSUES` | `0` disables the votable per-skill health Issues |
-| `AEON_RUNNER` | Runner label for workflow jobs (default `ubuntu-24.04`), e.g. `blacksmith-2vcpu-ubuntu-2404`. The CI gate and the small catalog checks always run on `ubuntu-24.04` |
+| `DIELCLOUD_RUNNER` | Runner label for workflow jobs (default `ubuntu-24.04`; the old name `AEON_RUNNER` is still read), e.g. `blacksmith-2vcpu-ubuntu-2404`. The CI gate and the small catalog checks always run on `ubuntu-24.04` |
 | `NOTIFY_MIN_SEVERITY` | Suppress notifications below this level |
 | `NOTIFY_EMAIL_FROM` | Default `aeon@notifications.aeon.bot` - **must be a Resend-verified sender** |
-| `NOTIFY_EMAIL_SUBJECT_PREFIX` | Default `[Aeon]` |
+| `NOTIFY_EMAIL_SUBJECT_PREFIX` | Default `[Diel Cloud]` |
 | `LANGFUSE_HOST` | Default `https://cloud.langfuse.com` (EU). Set the US host to switch region |
 | `LANGFUSE_TRACING` | `0` to disable |
 | `LANGFUSE_LOG_CONTENT` | `0` = metadata only, no prompt bodies |

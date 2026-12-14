@@ -19,17 +19,20 @@ the unattended framework catalog. Full setup guide:
 
 ```
 /plugin marketplace add aeonfun/diel-cloud
-/plugin install aeon-agent@aeon
+/plugin install diel-cloud@diel-cloud
 ```
 
 **Codex**
 
 ```
 codex plugin marketplace add aeonfun/diel-cloud
-codex plugin add aeon@aeon
+codex plugin add diel-cloud@diel-cloud
 ```
 
-Then type `/aeon` (or mention Diel Cloud / `diel-cloud.yml` / "schedule a skill") and point it
+Already installed under the old name (`aeon-agent@aeon` in Claude Code, `aeon@aeon` in Codex)?
+The old name stays listed until 2027-03-14; uninstall it and install `diel-cloud` before then.
+
+Then type `/diel-cloud` (or mention Diel Cloud / `diel-cloud.yml` / "schedule a skill") and point it
 at your instance repo when it asks.
 
 ## Connect your agent
