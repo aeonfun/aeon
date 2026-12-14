@@ -24,8 +24,10 @@ bad(){ echo "FAIL - $1"; fail=1; }
 make_root() {
   local d
   d=$(mktemp -d)
-  mkdir -p "$d/bin" "$d/catalog" "$d/skills"
+  mkdir -p "$d/bin" "$d/catalog" "$d/skills" "$d/scripts/lib"
   cp "$ROOT/bin/generate-skills-json" "$ROOT/bin/generate-packs-json" "$d/bin/"
+  # generate-skills-json sources names.sh to skip the renamed skills' stub copies.
+  cp "$ROOT/scripts/lib/names.sh" "$ROOT/scripts/lib/skill-aliases.json" "$d/scripts/lib/"
   cat > "$d/catalog/packs.config.json" <<'EOF'
 {"version":"1.0","packs":[
   {"key":"crypto","name":"Crypto","description":"c","color":"#000","category":"crypto"}
