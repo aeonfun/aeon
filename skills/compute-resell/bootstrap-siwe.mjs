@@ -2,9 +2,9 @@
 /**
  * One-time, LOCAL bootstrap: mint a Surplus Intelligence seller Bearer key via SIWE.
  *
- * This runs on YOUR machine, offline from Aeon/GitHub Actions. Your private key is
+ * This runs on YOUR machine, offline from Diel Cloud/GitHub Actions. Your private key is
  * read from the environment, used once to sign the SIWE challenge, and never printed
- * or persisted. The only output is the `si_seller_...` key - paste that into the Aeon
+ * or persisted. The only output is the `si_seller_...` key - paste that into the Diel Cloud
  * dashboard as the repo secret SURPLUS_SELLER_KEY. The scheduled `compute-resell`
  * skill then runs Bearer-only and never sees a private key.
  *

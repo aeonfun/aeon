@@ -50,7 +50,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
 
    **Research bar (soft):** at least one confirmed source URL or exemplar (a working docs page or a public repo using the API). If none, do **not** hard-abort — log `CREATE_SKILL_INSUFFICIENT_RESEARCH`, ask the operator via `./notify` with what was tried and why each source failed, and stop. The operator can re-dispatch with a clearer prompt or a source hint.
 
-4. **New-secret guard.** Secrets values are never inspectable from the workflow — only names are listed. Use `gh api repos/:owner/:repo/actions/secrets --jq '.secrets[].name'` to read the **names** of secrets already configured (this endpoint returns names only, never values). Cross-reference with env-var usage in `aeon.yml` and existing workflows. For each env var the new skill needs:
+4. **New-secret guard.** Secrets values are never inspectable from the workflow — only names are listed. Use `gh api repos/:owner/:repo/actions/secrets --jq '.secrets[].name'` to read the **names** of secrets already configured (this endpoint returns names only, never values). Cross-reference with env-var usage in `diel-cloud.yml` and existing workflows. For each env var the new skill needs:
    - **Name present** → continue.
    - **Name missing** → record as `NEW_SECRET_REQUIRED`. The generated skill **must** gracefully degrade or skip when the secret is absent (no hard crash). Add a `### Required secrets` section to the PR body listing what the operator must add to GitHub Actions secrets before enabling.
 
@@ -62,7 +62,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
    - **Tags** — pick from: `content`, `crypto`, `dev`, `meta`, `news`, `research`, `social`. Max 3.
    - **Variable behavior** — what `${var}` controls; what happens when empty (sane default OR clean abort with notify).
    - **Steps** — 4-8 numbered, following the standard pattern: read context → fetch/search → process/analyze → write output → log → notify.
-   - **Schedule suggestion** — choose a cron slot. Read existing schedules in `aeon.yml`; avoid co-scheduling at the same minute as heavy skills (article, repo-scanner, deep-research, telegram-digest) unless the new skill is lightweight (<30s expected). Prefer a `:30` minute offset if the natural hour is already crowded.
+   - **Schedule suggestion** — choose a cron slot. Read existing schedules in `diel-cloud.yml`; avoid co-scheduling at the same minute as heavy skills (article, repo-scanner, deep-research, telegram-digest) unless the new skill is lightweight (<30s expected). Prefer a `:30` minute offset if the natural hour is already crowded.
    - **Model** - default `claude-sonnet-5-5`. Pick `claude-haiku-5-5` if the skill is high-frequency aggregation/digestion (cost optimization), or `claude-opus-5-5` if it needs the strongest reasoning. Document the choice in the PR body.
    - **Category** - the pack the skill joins. Pick exactly one of `core` `evolution` `basics` `dev` `crypto` `productivity` (the set `scripts/check-skill-categories.sh` enforces; anything else, or a missing category, fails CI). For a new user-facing skill that is usually `basics`, `dev`, `crypto`, or `productivity`. See `docs/skill-packs.md`.
 
@@ -136,7 +136,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
 
    Any failure → delete the partial file and any other writes, exit `CREATE_SKILL_VALIDATION_FAILED` with a notify listing the failed checks. No partial state.
 
-9. **Register in `aeon.yml`.** Insert the new skill in the appropriate time-slot section:
+9. **Register in `diel-cloud.yml`.** Insert the new skill in the appropriate time-slot section:
    - Format: `  {skill-name}: { enabled: false, schedule: "{suggested_cron}" }`
    - Add `model: "claude-haiku-5-5"` (or `"claude-opus-5-5"`) if chosen in step 5.
    - Add `var: ""` if the skill takes a default var.
@@ -152,7 +152,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
     ```
     - The script writes its verdict to `output/.dry-run/{skill-name}.json` by default. A non-zero exit is expected on a failed gate; read the verdict either way.
     - The script self-checks the `SKILL_DRYRUN` repo variable (default on) and returns a `skipped` verdict when it is `0`.
-    - Read `output/.dry-run/{skill-name}.json`. `passed: true` (or `skipped: true`) means continue. `passed: false` means **delete `skills/{skill-name}/`, revert the `aeon.yml` edit, and exit `CREATE_SKILL_DRYRUN_FAILED`** with a notify listing the verdict `reasons[]`. Do not open the PR.
+    - Read `output/.dry-run/{skill-name}.json`. `passed: true` (or `skipped: true`) means continue. `passed: false` means **delete `skills/{skill-name}/`, revert the `diel-cloud.yml` edit, and exit `CREATE_SKILL_DRYRUN_FAILED`** with a notify listing the verdict `reasons[]`. Do not open the PR.
     - Put the verdict JSON in the PR body under a `## Dry-run` section either way, so a reviewer sees the gate ran.
     The gate is **structural** (exit 0, non-empty output, no write outside the declared `mode`, no secret outside `requires:`), and no real credential is ever placed in the run's environment. It does not re-score content; the Haiku scorer already does that.
 
@@ -161,7 +161,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
     - `catalog/skills.json` + `catalog/packs.json` regenerated with `bin/generate-skills-json` and `bin/generate-packs-json`, in a **separate commit after** the SKILL.md commit (the catalog's `sha`/`updated` come from git history).
     - An `eyebrowlock.json` entry for the new skill: `ci-skill-integrity` hard-fails any skill without one. Run `eyebrow scan` with the version pinned in `.github/workflows/ci-skill-integrity.yml` and splice **only** the new skill's artifact into the committed lockfile.
     - `node scripts/validate-readme-catalog.mjs` passing (README and docs skill counts include the new skill).
-    - The disabled `aeon.yml` entry from step 9.
+    - The disabled `diel-cloud.yml` entry from step 9.
     If this run can't execute a step (e.g. no `eyebrow` binary), list the missing steps under a `## Before merge` heading in the PR body instead of skipping them silently.
 
 10. **Open as a PR (never commit to `main`).** Each command is its own call, with the skill name written in literally where it shows `{skill-name}`:
@@ -169,7 +169,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
     git checkout -b create-skill/{skill-name}
     ```
     ```bash
-    git add skills/{skill-name}/SKILL.md aeon.yml
+    git add skills/{skill-name}/SKILL.md diel-cloud.yml
     ```
     ```bash
     git commit -m "create skill: {skill-name}
@@ -228,7 +228,7 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
     ### create-skill
     - Request: {var, ≤80 chars}
     - Created: skills/{skill-name}/SKILL.md
-    - Registered in aeon.yml: schedule={cron}, model={model}
+    - Registered in diel-cloud.yml: schedule={cron}, model={model}
     - Required secrets: {list or "none"}
     - Quality scores: F/V/A/Fb/O/N = X/X/X/X/X/X
     - PR: {url}
@@ -254,8 +254,8 @@ Today is ${today}. Your task is to generate a complete, production-ready skill f
 | `CREATE_SKILL_NO_VAR` | `${var}` empty | Notify abort reason; stop |
 | `CREATE_SKILL_DUPLICATE` | Existing skill covers the request | Notify with existing-skill suggestion; stop |
 | `CREATE_SKILL_INSUFFICIENT_RESEARCH` | Couldn't confirm ≥1 working data source after WebSearch + WebFetch | Notify with what was tried; stop |
-| `CREATE_SKILL_VALIDATION_FAILED` | Quality enforcement or post-write checks failed | Delete partial files; revert aeon.yml; notify with failed criteria; stop |
-| `CREATE_SKILL_DRYRUN_FAILED` | The dry-run gate (step 9b) returned `passed: false` | Delete partial files; revert aeon.yml; notify with verdict reasons; do NOT open the PR; stop |
+| `CREATE_SKILL_VALIDATION_FAILED` | Quality enforcement or post-write checks failed | Delete partial files; revert diel-cloud.yml; notify with failed criteria; stop |
+| `CREATE_SKILL_DRYRUN_FAILED` | The dry-run gate (step 9b) returned `passed: false` | Delete partial files; revert diel-cloud.yml; notify with verdict reasons; do NOT open the PR; stop |
 
 ## Network note
 
@@ -266,7 +266,7 @@ There is no network sandbox — `curl` works, with **WebFetch** as the fallback 
 ## Constraints
 
 - **Never** commit a generated skill directly to `main`. Always open a PR.
-- **Never** enable a generated skill in `aeon.yml` (`enabled: false` always — operator decides).
+- **Never** enable a generated skill in `diel-cloud.yml` (`enabled: false` always — operator decides).
 - **Never** add an API key/secret to the workflow that isn't already there. Surface as `NEW_SECRET_REQUIRED` and document in the PR body.
 - **Never** ship a skill that fails validation. Aborting cleanly is always better than shipping broken.
 - **Never** overwrite an existing `skills/{name}/SKILL.md` — name collisions are blocking errors.

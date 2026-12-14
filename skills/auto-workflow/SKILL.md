@@ -1,6 +1,6 @@
 ---
 name: auto-workflow
-description: Two-mode aeon.yml workflow builder - analyze inspects URLs and emits a tiered, signal-verified skill-enablement plan plus an aeon.yml diff; enable flips slugs to enabled:true and opens a PR.
+description: Two-mode diel-cloud.yml workflow builder - analyze inspects URLs and emits a tiered, signal-verified skill-enablement plan plus an diel-cloud.yml diff; enable flips slugs to enabled:true and opens a PR.
 metadata:
   title: Auto-Workflow Builder
   category: core
@@ -16,8 +16,8 @@ metadata:
 ---
 <!-- autoresearch: variation B — sharper output (priority tiers + data-verification gates + delta-against-existing + exit taxonomy) + slug-enable execution branch (validate → commit → PR) -->
 > **${var}** — selects the mode:
-> - **Analyze (default):** a URL to analyze (GitHub repo, X account, blog, project site, API docs, etc.). Multiple URLs comma-separated. Prefix a URL with `force:` to re-analyze one already in the ledger. Produces a tiered recommendation article + an `aeon.yml` diff — it does **not** mutate `aeon.yml`.
-> - **Enable:** `enable:slug1,slug2,…` — flip those skills' `enabled: false → true` in `aeon.yml`, validate each against `skills/`, then commit + open a PR. `enable:dry-run:slug1,slug2` validates and reports without editing, committing, or opening a PR.
+> - **Analyze (default):** a URL to analyze (GitHub repo, X account, blog, project site, API docs, etc.). Multiple URLs comma-separated. Prefix a URL with `force:` to re-analyze one already in the ledger. Produces a tiered recommendation article + an `diel-cloud.yml` diff — it does **not** mutate `diel-cloud.yml`.
+> - **Enable:** `enable:slug1,slug2,…` — flip those skills' `enabled: false → true` in `diel-cloud.yml`, validate each against `skills/`, then commit + open a PR. `enable:dry-run:slug1,slug2` validates and reports without editing, committing, or opening a PR.
 >
 > Example values: `https://example.com/blog` · `@vitalikbuterin, github.com/foundry-rs/foundry` · `force:https://mirror.xyz/somedao` · `enable:rss-digest,github-monitor` · `enable:dry-run:price-alert`
 
@@ -25,9 +25,9 @@ metadata:
 
 One skill, two ends of the same loop: **analyze** decides *what to enable* for a new watch target; **enable** actually flips the switch. Dispatch `enable:` with the slugs the analyze run put in its MUST tier and you close the loop — recommendation to merged PR — without a second skill.
 
-**Analyze mode** verifies every recommendation is backed by an *observed* signal on the URL, tiers output into **MUST** (2–3 max) / **SHOULD** / **NICE** with a one-line concrete "why", emits a *delta* against the current `aeon.yml` rather than a full config dump, stays silent when existing config already covers the URL, and anchors skill names in `skills.json` (authoritative), not a stale mapping table. It writes an article + updates a ledger; it never edits `aeon.yml`.
+**Analyze mode** verifies every recommendation is backed by an *observed* signal on the URL, tiers output into **MUST** (2–3 max) / **SHOULD** / **NICE** with a one-line concrete "why", emits a *delta* against the current `diel-cloud.yml` rather than a full config dump, stays silent when existing config already covers the URL, and anchors skill names in `skills.json` (authoritative), not a stale mapping table. It writes an article + updates a ledger; it never edits `diel-cloud.yml`.
 
-**Enable mode** does the mechanical part analyze deliberately leaves to the operator: a slug-scoped `enabled: false → true` substitution in `aeon.yml`, gated by directory presence / current-disabled-state / chain-conflict checks, committed on a fresh branch and shipped as a PR with per-skill rationale. Explicit opt-in only — the operator names the slugs; nothing flips on `main` until they click merge.
+**Enable mode** does the mechanical part analyze deliberately leaves to the operator: a slug-scoped `enabled: false → true` substitution in `diel-cloud.yml`, gated by directory presence / current-disabled-state / chain-conflict checks, committed on a fresh branch and shipped as a PR with per-skill rationale. Explicit opt-in only — the operator names the slugs; nothing flips on `main` until they click merge.
 
 ---
 
@@ -41,7 +41,7 @@ One skill, two ends of the same loop: **analyze** decides *what to enable* for a
 
 ---
 
-## Mode A — Analyze: generate recommendations + aeon.yml diff (default)
+## Mode A — Analyze: generate recommendations + diel-cloud.yml diff (default)
 
 ### A0. Parse input and load context
 
@@ -60,7 +60,7 @@ Parse `${var}`:
 
 Read context:
 - `memory/MEMORY.md` — operator interests
-- `aeon.yml` — CURRENT skill enablement, `var`, `schedule`, `model` per skill (this is the comparison baseline)
+- `diel-cloud.yml` — CURRENT skill enablement, `var`, `schedule`, `model` per skill (this is the comparison baseline)
 - `skills.json` — authoritative installed-skill list
 - `memory/topics/auto-workflow-analyzed.md` (if exists) — for ledger dedup
 
@@ -145,11 +145,11 @@ Dormant URLs (`update_cadence = dormant`): demote all candidates by one tier. If
 
 ---
 
-### A4. Compare against current aeon.yml (delta, not dump)
+### A4. Compare against current diel-cloud.yml (delta, not dump)
 
 For each tiered recommendation, compute the delta:
 
-| Recommended state | Current state in aeon.yml | Action |
+| Recommended state | Current state in diel-cloud.yml | Action |
 |-------------------|--------------------------|--------|
 | enabled:true, var:"X", schedule:"Y" | enabled:false | `ENABLE` |
 | enabled:true, var:"X" | enabled:true, var:"" | `SET_VAR` |
@@ -211,7 +211,7 @@ Output shape (keep it tight — no tables for empty categories):
 
 - **paper-pick** - ...
 
-## aeon.yml diff
+## diel-cloud.yml diff
 
 \`\`\`yaml
 # enable
@@ -289,7 +289,7 @@ Full: output/articles/auto-workflow-${today}.md
 
 Today is ${today}. Skills can sit at `enabled: false` for days while the operator is occupied elsewhere. The human review of "is this skill ready to run" is not what blocks activation — the typing is. This branch makes the typing one dispatch.
 
-Flipping `enabled: false → true` in `aeon.yml` is mechanical:
+Flipping `enabled: false → true` in `diel-cloud.yml` is mechanical:
 - The text-edit is a single regex-safe substitution per skill
 - Validation is straightforward: skill directory exists, current state is `enabled: false`, slug doesn't appear under `chains:` (which would conflict with a top-level entry)
 - The risk is low: the worst case is a noisy skill, fixed by a one-line revert PR
@@ -301,7 +301,7 @@ The input to this branch is the post-`enable:` remainder of `${var}` (call it `E
 ### B1. Parse the slug list
 
 - `ENABLE_INPUT` empty → log `SKILL_ENABLER_NO_INPUT` and exit. **Do not flip anything on empty input.** Send no notification — silence is correct when there's nothing to do. (This preserves the "never flip on empty" safety bar: `enable:` with no slugs is a silent no-op.)
-- `ENABLE_INPUT` starts with `dry-run:` → `MODE=dry-run`. Strip the prefix; the remainder is the slug list. In dry-run: parse + validate + report, but do **not** edit `aeon.yml`, commit, or open a PR.
+- `ENABLE_INPUT` starts with `dry-run:` → `MODE=dry-run`. Strip the prefix; the remainder is the slug list. In dry-run: parse + validate + report, but do **not** edit `diel-cloud.yml`, commit, or open a PR.
 - Otherwise → `MODE=execute`. Treat `ENABLE_INPUT` as the slug list.
 
 Split the slug list on comma. Trim whitespace from each entry. Drop empty entries (handles trailing commas). Lowercase each slug. Deduplicate, preserving first-seen order.
@@ -314,11 +314,11 @@ If after parsing the input list is empty (e.g. it was just commas/whitespace), l
 
 Required reads — all in the current working directory (this fork's repo root):
 
-- `aeon.yml` — the file to patch. Read once at start; rewrite once at end.
+- `diel-cloud.yml` — the file to patch. Read once at start; rewrite once at end.
 - `skills/` directory — `ls skills/` gives the set of skills present in this fork. A slug must have a `skills/${slug}/` directory or it's `MISSING_DIRECTORY`.
 - `skills.json` (optional) — used for the per-skill rationale ("registered skill: <description>"). Missing `skills.json` is a warning, not a failure; rationale falls back to the SKILL.md frontmatter `description` field, then to the slug itself if both are absent.
 
-If `aeon.yml` is missing or unreadable → log `SKILL_ENABLER_NO_CONFIG` and exit with notification (operator can't proceed without it).
+If `diel-cloud.yml` is missing or unreadable → log `SKILL_ENABLER_NO_CONFIG` and exit with notification (operator can't proceed without it).
 
 ### B3. Validate each slug
 
@@ -328,7 +328,7 @@ For each parsed slug, walk these gates **in order**. The first failing gate is t
 |------|----------------|-------------|
 | 1. Format | matches `^[a-z0-9][a-z0-9-]{0,63}$` | `BAD_SLUG_FORMAT` |
 | 2. Directory | `skills/${slug}/SKILL.md` exists | `MISSING_DIRECTORY` |
-| 3. Present in aeon.yml | `aeon.yml` contains a top-level entry `${slug}:` under `skills:` | `NOT_IN_AEON_YML` |
+| 3. Present in diel-cloud.yml | `diel-cloud.yml` contains a top-level entry `${slug}:` under `skills:` | `NOT_IN_CONFIG` |
 | 4. Not under chains | the slug does NOT appear as a `skill:` entry under `chains:` (chains run skills as steps, not standalone — flipping the top-level entry produces double-runs) | `CHAIN_CONFLICT` |
 | 5. Currently disabled | the slug's line currently contains `enabled: false` | `ALREADY_ENABLED` if `enabled: true`; `UNPARSEABLE_STATE` if neither |
 
@@ -338,7 +338,7 @@ For each slug record one of:
 
 ### B4. Apply edits (skip in dry-run)
 
-For each `ELIGIBLE` slug, patch the matching line in `aeon.yml`:
+For each `ELIGIBLE` slug, patch the matching line in `diel-cloud.yml`:
 
 ```
 ${slug}: { enabled: false, ...   →   ${slug}: { enabled: true, ...
@@ -348,7 +348,7 @@ Use an exact-match substitution scoped to the slug — never a global `enabled: 
 
 Preserve every other character on the line — schedule, model, var, the trailing comment — byte-for-byte. The only change is `false` → `true` in the `enabled:` field.
 
-After all eligible slugs are patched, write `aeon.yml` once. Do not write per-slug; one final write avoids partial-state on a mid-loop failure.
+After all eligible slugs are patched, write `diel-cloud.yml` once. Do not write per-slug; one final write avoids partial-state on a mid-loop failure.
 
 If zero slugs are `ELIGIBLE`:
 - If at least one slug was `ALREADY_ENABLED` → log `SKILL_ENABLER_ALL_ALREADY_ENABLED` and notify (operator should know the work is already done).
@@ -359,7 +359,7 @@ If zero slugs are `ELIGIBLE`:
 
 ```bash
 git checkout -b feat/enable-skills-${today}
-git add aeon.yml
+git add diel-cloud.yml
 git commit -m "chore: enable ${N} skill(s) — ${comma_separated_slugs}"
 git push -u origin feat/enable-skills-${today}
 ```
@@ -375,7 +375,7 @@ gh pr create \
   --title "chore: enable ${N} skill(s)" \
   --body "$(cat <<EOF
 ## What
-Flips \`enabled: false → true\` for ${N} skill(s) in \`aeon.yml\`:
+Flips \`enabled: false → true\` for ${N} skill(s) in \`diel-cloud.yml\`:
 
 ${per_skill_table}
 
@@ -393,7 +393,7 @@ EOF
 )"
 ```
 
-`${per_skill_table}` is a Markdown table with columns: `Slug | Schedule | Rationale`. Rationale is pulled from `skills.json` description, or `skills/${slug}/SKILL.md` frontmatter `description`, or the slug itself if neither is available. Schedule is the cron string from the patched aeon.yml line.
+`${per_skill_table}` is a Markdown table with columns: `Slug | Schedule | Rationale`. Rationale is pulled from `skills.json` description, or `skills/${slug}/SKILL.md` frontmatter `description`, or the slug itself if neither is available. Schedule is the cron string from the patched diel-cloud.yml line.
 
 Capture the PR URL from `gh pr create`'s stdout. If `gh pr create` fails, log `SKILL_ENABLER_PR_FAILED` with the error, but **do not roll back the push** — the branch is already on origin and the operator can open the PR manually from the GitHub UI.
 
@@ -404,7 +404,7 @@ Send via `./notify`:
 ```
 *Auto-Workflow (enable) - ${today}*
 
-Enabled ${N} skill(s) in aeon.yml via PR:
+Enabled ${N} skill(s) in diel-cloud.yml via PR:
 ${bullet_list_eligible_slugs}
 
 ${ineligible_section_if_any}
@@ -412,7 +412,7 @@ ${ineligible_section_if_any}
 PR: ${pr_url}
 Branch: feat/enable-skills-${today}
 
-Note: cron picks up the change on next scheduled tick after the PR merges. Use \`gh workflow run aeon.yml -f skill=<slug>\` to fire any of them immediately if you want a same-day signal.
+Note: cron picks up the change on next scheduled tick after the PR merges. Use \`gh workflow run diel-cloud.yml -f skill=<slug>\` to fire any of them immediately if you want a same-day signal.
 ```
 
 `${ineligible_section_if_any}` is omitted entirely if every slug was `ELIGIBLE`. Otherwise, group the ineligible slugs by failure tag and list them:
@@ -421,7 +421,7 @@ Note: cron picks up the change on next scheduled tick after the PR merges. Use \
 Ineligible (${M}):
 - ALREADY_ENABLED (${k}): slug-a, slug-b
 - MISSING_DIRECTORY (${k}): slug-c
-- NOT_IN_AEON_YML (${k}): slug-d
+- NOT_IN_CONFIG (${k}): slug-d
 - ...
 ```
 
@@ -437,7 +437,7 @@ Status mapping (the `Status` field in the log):
 - `SKILL_ENABLER_NO_ELIGIBLE` — zero slugs eligible, but at least one was a real ineligible (operator's input had problems)
 - `SKILL_ENABLER_ALL_ALREADY_ENABLED` — every slug was already `enabled: true` (the work was already done)
 - `SKILL_ENABLER_NO_INPUT` — `enable:` remainder was empty or contained no parseable slugs (silent exit)
-- `SKILL_ENABLER_NO_CONFIG` — `aeon.yml` missing or unreadable
+- `SKILL_ENABLER_NO_CONFIG` — `diel-cloud.yml` missing or unreadable
 - `SKILL_ENABLER_PUSH_FAILED` / `SKILL_ENABLER_PR_FAILED` — the file was patched but git or gh choked downstream
 - `SKILL_ENABLER_DRY_RUN` — `dry-run:` prefix consumed; validation reported, no edits made
 
@@ -468,7 +468,7 @@ Append to `memory/logs/${today}.md` under ONE `### auto-workflow` heading (the h
 - Ineligible: ${M} - ${grouped_by_tag}
 - PR: ${pr_url_or_none}
 - Branch: ${branch_or_none}
-- File touched: aeon.yml
+- File touched: diel-cloud.yml
 - Notification: sent
 - Status: ${SKILL_ENABLER_* status from B8}
 ```
@@ -478,7 +478,7 @@ Append to `memory/logs/${today}.md` under ONE `### auto-workflow` heading (the h
 ## Network note
 
 - **Analyze mode:** use `WebFetch` for untrusted URL content; `gh api` for GitHub (auth handled internally). CoinGecko/DexScreener confirmation of contracts uses `WebFetch`. If a URL is JS-only (SPA), fall back to `/sitemap.xml` or `gh api` equivalents — do not attempt a JS render.
-- **Enable mode:** all work is local file reads + `git`/`gh` CLI; no external HTTP. `gh` handles auth via the workflow's GITHUB_TOKEN (a **workflows-scope PAT is preferred — required for `aeon.yml` edits to land cleanly**; without `workflows` scope, the push fails at B5 and the branch exits with `SKILL_ENABLER_PUSH_FAILED`). If `gh pr create` itself fails (rate-limit, transient 5xx), retry once after 30s; persistent failure → log `SKILL_ENABLER_PR_FAILED` and notify with the error so the operator can open the PR manually from the pushed branch.
+- **Enable mode:** all work is local file reads + `git`/`gh` CLI; no external HTTP. `gh` handles auth via the workflow's GITHUB_TOKEN (a **workflows-scope PAT is preferred — required for `diel-cloud.yml` edits to land cleanly**; without `workflows` scope, the push fails at B5 and the branch exits with `SKILL_ENABLER_PUSH_FAILED`). If `gh pr create` itself fails (rate-limit, transient 5xx), retry once after 30s; persistent failure → log `SKILL_ENABLER_PR_FAILED` and notify with the error so the operator can open the PR manually from the pushed branch.
 
 ## Security
 
@@ -497,7 +497,7 @@ Append to `memory/logs/${today}.md` under ONE `### auto-workflow` heading (the h
 - **Silence on no-op.** If no recommendation changes current config, notify nothing. Log the skip for audit.
 - Default conservative schedules. Do not propose new env vars beyond those already referenced in `.github/workflows/*.yml`.
 - Ledger is append-only; do not rewrite prior entries. Use the `force:` input prefix to bypass dedup, not direct edits.
-- **Analyze never mutates `aeon.yml`.** It emits a diff and an `enable:` line; applying it is the operator's decision (via enable mode or a manual merge).
+- **Analyze never mutates `diel-cloud.yml`.** It emits a diff and an `enable:` line; applying it is the operator's decision (via enable mode or a manual merge).
 
 **Enable mode:**
 - **Never flip a switch on empty input.** This is the load-bearing safety rule. Enable mode is explicit opt-in; an empty `enable:` dispatch must produce zero edits and zero PRs.
@@ -508,10 +508,10 @@ Append to `memory/logs/${today}.md` under ONE `### auto-workflow` heading (the h
 
 ## Edge cases (enable mode)
 
-- **Slug appears twice in `aeon.yml` (e.g. defined as a top-level skill AND referenced inside a `chains:` block):** gate 4 catches this and tags `CHAIN_CONFLICT`. The slug is not patched. The operator must resolve the duplication manually.
+- **Slug appears twice in `diel-cloud.yml` (e.g. defined as a top-level skill AND referenced inside a `chains:` block):** gate 4 catches this and tags `CHAIN_CONFLICT`. The slug is not patched. The operator must resolve the duplication manually.
 - **Slug's `enabled:` line uses unusual whitespace (e.g. `enabled : false` or `enabled:false` with no space):** the substitution should be tolerant — match `enabled\s*:\s*false`. If no match is found despite gate 5 reporting `enabled: false`, tag `UNPARSEABLE_STATE` and report it in the ineligible breakdown.
 - **Branch-name collision** (`feat/enable-skills-${today}` already exists locally because the operator ran enable twice in one day): pick a numeric suffix — `feat/enable-skills-${today}-${run_count}` — and proceed. The existing branch is left untouched; a separate PR is opened.
 - **Skill is `enabled: false` AND has `schedule: workflow_dispatch`:** still eligible. The operator's intent is to mark it as "active in this fork" so heartbeat treats it as expected-but-on-demand rather than `disabled-and-ignored`. The PR is the right outcome.
-- **`aeon.yml` line has a trailing comment that mentions `false`:** the substitution must scope to the `enabled:` key only — match `enabled\s*:\s*false`, do not touch other `false` tokens on the line. The most likely format is `${slug}: { enabled: false, ... } # comment` and the substitution should change `enabled: false,` (with the comma) without touching the comment.
+- **`diel-cloud.yml` line has a trailing comment that mentions `false`:** the substitution must scope to the `enabled:` key only — match `enabled\s*:\s*false`, do not touch other `false` tokens on the line. The most likely format is `${slug}: { enabled: false, ... } # comment` and the substitution should change `enabled: false,` (with the comma) without touching the comment.
 - **Operator passes the same slug twice in the list (e.g. `slug-a,slug-a`):** deduplicate during parsing in B1 — second occurrence is dropped silently. Don't fail the run.
 - **`MODE=dry-run` with a valid slug list:** report all gates as if executing, but include `[DRY RUN]` in every log line and notification, and DO NOT branch / commit / push / open a PR. Status: `SKILL_ENABLER_DRY_RUN`.

@@ -175,19 +175,19 @@ Models (`sort=trendingScore` returns the same ranking that backs the HF front pa
 ```bash
 curl -sf -o /tmp/hf-models.json "https://huggingface.co/api/models?sort=trendingScore&direction=-1&limit=20" \
   -H "accept: application/json" \
-  -H "user-agent: aeon/1.0 (+https://github.com/aeonfun/aeon)"
+  -H "user-agent: diel-cloud/1.0 (+https://github.com/aeonfun/diel-cloud)"
 ```
 Datasets:
 ```bash
 curl -sf -o /tmp/hf-datasets.json "https://huggingface.co/api/datasets?sort=trendingScore&direction=-1&limit=15" \
   -H "accept: application/json" \
-  -H "user-agent: aeon/1.0 (+https://github.com/aeonfun/aeon)"
+  -H "user-agent: diel-cloud/1.0 (+https://github.com/aeonfun/diel-cloud)"
 ```
 Spaces:
 ```bash
 curl -sf -o /tmp/hf-spaces.json "https://huggingface.co/api/spaces?sort=trendingScore&direction=-1&limit=15" \
   -H "accept: application/json" \
-  -H "user-agent: aeon/1.0 (+https://github.com/aeonfun/aeon)"
+  -H "user-agent: diel-cloud/1.0 (+https://github.com/aeonfun/diel-cloud)"
 ```
 
 If the sub-scope is `models` / `datasets` / `spaces`, fetch only that endpoint.
@@ -336,4 +336,4 @@ This skill is `read-only`, so the workflow's read-only guard writes its `### git
 
 ## Why this exists
 
-aeon already has `paper-pick` (one daily HF Papers pick) and `paper-digest` (multiple paper summaries). Both surface *research*. Neither surfaces *artifacts* — the models, datasets, and spaces that ship alongside (and frequently before) the paper. The GitHub branch covers the repo layer; the Hugging Face branch covers the model / dataset / space layer that lives one floor above on the AI stack. Together they give a complete picture of where the ecosystem's attention is moving today: papers (theory) → repos (code) → HF Hub (artifacts).
+Diel Cloud already has `paper-pick` (one daily HF Papers pick) and `paper-digest` (multiple paper summaries). Both surface *research*. Neither surfaces *artifacts* — the models, datasets, and spaces that ship alongside (and frequently before) the paper. The GitHub branch covers the repo layer; the Hugging Face branch covers the model / dataset / space layer that lives one floor above on the AI stack. Together they give a complete picture of where the ecosystem's attention is moving today: papers (theory) → repos (code) → HF Hub (artifacts).

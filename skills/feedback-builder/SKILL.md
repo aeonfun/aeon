@@ -1,6 +1,6 @@
 ---
 name: feedback-builder
-description: Point Aeon at a service's /feedback endpoint - pull what agents reported (bugs, missing features), triage and cluster it, then build the best accepted request as a PR for a human to approve.
+description: Point Diel Cloud at a service's /feedback endpoint - pull what agents reported (bugs, missing features), triage and cluster it, then build the best accepted request as a PR for a human to approve.
 metadata:
   title: Feedback Builder
   category: dev
