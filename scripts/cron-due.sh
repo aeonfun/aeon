@@ -27,15 +27,15 @@
 # Exit 0 (DUE)  → prints the matched slot time (ISO 8601) to stdout.
 # Exit 1 (skip) → no output.
 #
-# Env: AEON_DATE overrides the `date` binary. When unset, GNU and BSD/macOS
-#      date are detected automatically.
+# Env: DIELCLOUD_DATE (legacy AEON_DATE) overrides the `date` binary. When
+#      unset, GNU and BSD/macOS date are detected automatically.
 set -euo pipefail
 
 SCHED="${1:?schedule required (5 cron fields)}"
 NOW_EPOCH="${2:?now epoch required}"
 LAST_EPOCH="${3:-0}"
 CATCHUP_HOURS="${4:-23}"
-DATE="${AEON_DATE:-date}"
+DATE="${DIELCLOUD_DATE:-${AEON_DATE:-date}}"
 
 if "$DATE" --version >/dev/null 2>&1; then
   DATE_FLAVOR=gnu
