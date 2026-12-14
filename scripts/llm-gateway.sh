@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# llm-gateway.sh — resolve LLM routing for an Aeon run.
+# llm-gateway.sh — resolve LLM routing for a Diel Cloud run.
 #
-# SOURCED (not executed) by the "Run"-type steps in .github/workflows/aeon.yml,
+# SOURCED (not executed) by the "Run"-type steps in .github/workflows/diel-cloud.yml,
 # so exported env vars AND any background sidecar persist into the `claude -p`
 # call in the same shell. Place at: scripts/llm-gateway.sh
 #
 # Inputs already present in the step environment:
 #   $GATEWAY                    auto | direct | bankr | openrouter | usepod | surplus | venice | grok | glm | hivemindos
 #                               (auto = resolve at run time from which secrets are set)
-#   $MODEL                      aeon's resolved model id (may be rewritten here)
+#   $MODEL                      Diel Cloud's resolved model id (may be rewritten here)
 #   <PROVIDER> secret           the secret for the selected gateway (see below)
 #   vars.ANTHROPIC_BASE_URL     optional Anthropic-compatible endpoint (direct path)
 #   HIVEMINDOS_REASONING        'keep' sends Claude Code's reasoning-off flag as asked
@@ -24,22 +24,22 @@
 #
 # NOTE: `grok` here is the GATEWAY path — Claude Code (`claude -p`) pointed at
 # xAI's Anthropic-compatible API. It is distinct from the grok CLI *harness*
-# (harness: grok in aeon.yml → harness-adapter/adapters/grok.sh), which runs the grok binary
+# (harness: grok in diel-cloud.yml → harness-adapter/adapters/grok.sh), which runs the grok binary
 # itself and never sources this file.
 #
 # NOTE: do not add `set -e/-u` here — this file is sourced and must not change
 # the caller's shell options. A hard config error calls `exit 1`, which fails
-# the step by design (mirrors aeon's existing behavior).
+# the step by design (mirrors Diel Cloud's existing behavior).
 
 CCR_PORT="${CCR_PORT:-3456}"
 HIVEMINDOS_DEFAULT_MODEL="inclusionai/ling-3.0-flash"
 
 # Route notices. The Run step sources this file once per attempt; post-run steps
 # (scorer, feed convert) source it again for their own claude call and set
-# AEON_GATEWAY_QUIET=1, so the route prints as a plain log line there instead of a
+# DIELCLOUD_GATEWAY_QUIET=1 (legacy AEON_GATEWAY_QUIET=1), so the route prints as a plain log line there instead of a
 # second, identical run annotation. Warnings and errors are never quieted.
 gw_notice() {
-  if [ -n "${AEON_GATEWAY_QUIET:-}" ]; then echo "gateway: $*"; else echo "::notice::$*"; fi
+  if [ -n "${DIELCLOUD_GATEWAY_QUIET:-${AEON_GATEWAY_QUIET:-}}" ]; then echo "gateway: $*"; else echo "::notice::$*"; fi
 }
 
 require_secret() {
@@ -66,7 +66,7 @@ require_secret() {
 #     one the client never sees. So each run gets its own random key, which is
 #     what Claude Code sends as ANTHROPIC_API_KEY.
 #   * custom request code is a core-gateway plugin module now:
-#     scripts/ccr-aeon-gateway.mjs pins every request to the one model this
+#     scripts/ccr-diel-cloud-gateway.mjs pins every request to the one model this
 #     sidecar serves (what the Router slots used to do) and runs
 #     ccr-sanitize.js; on hivemindos it also applies ccr-hivemindos.js.
 #   * 3.x's default "global profiles" REWRITE ~/.claude/settings.json (an
@@ -99,10 +99,10 @@ start_ccr_sidecar() {
     gw_notice "VENICE_CLEANCACHE is a no-op on claude-code-router 3.x (cache markers are dropped upstream)" >&2
   fi
 
-  # AEON_GATEWAY_DRY_RUN prints what this sidecar WOULD run and returns, so the
+  # DIELCLOUD_GATEWAY_DRY_RUN (legacy AEON_GATEWAY_DRY_RUN) prints what this sidecar WOULD run and returns, so the
   # routing of a sidecar arm can be tested without installing or starting ccr
   # (scripts/tests/test_llm_gateway.sh). Never set in a real run.
-  if [ -n "${AEON_GATEWAY_DRY_RUN:-}" ]; then
+  if [ -n "${DIELCLOUD_GATEWAY_DRY_RUN:-${AEON_GATEWAY_DRY_RUN:-}}" ]; then
     echo "ccr-sidecar name=${name} url=${base_url} model=${model} hooks=[${hooks}]"
     export ANTHROPIC_BASE_URL="http://127.0.0.1:${CCR_PORT}"
     export ANTHROPIC_API_KEY="sk-ccr-local"
@@ -141,7 +141,7 @@ start_ccr_sidecar() {
   jq -n \
     --arg key "$client_key" --argjson port "$CCR_PORT" \
     --arg name "$name" --arg url "$base_url" --arg upkey "$api_key" --arg model "$model" \
-    --arg plugin "${script_dir}/ccr-aeon-gateway.mjs" --argjson hivemindos "$hivemindos" '
+    --arg plugin "${script_dir}/ccr-diel-cloud-gateway.mjs" --argjson hivemindos "$hivemindos" '
     {
       APIKEY: $key, HOST: "127.0.0.1", PORT: $port, API_TIMEOUT_MS: 600000,
       profile: { enabled: false, profiles: [],
@@ -152,9 +152,9 @@ start_ccr_sidecar() {
         capabilities: [{ type: "openai_chat_completions", baseUrl: $url }]
       }],
       plugins: [{
-        id: "aeon-gateway", permissions: ["core-gateway-plugins"],
+        id: "diel-cloud-gateway", permissions: ["core-gateway-plugins"],
         coreGateway: { plugins: [{
-          key: "aeon-gateway", enabled: true, modulePath: $plugin,
+          key: "diel-cloud-gateway", enabled: true, modulePath: $plugin,
           config: { pinModel: $model, hivemindos: $hivemindos }
         }] }
       }]
@@ -197,7 +197,7 @@ start_ccr_sidecar() {
 #
 # `claude` and `anthropic` are NATIVE direct-API tiers (handled by the case
 # below). `direct` is the implicit final fallback (errors later if no usable key).
-aeon_present() {  # is the secret for provider $1 set?
+dielcloud_present() {  # is the secret for provider $1 set?
   case "$1" in
     claude)     [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] ;;
     anthropic)  [ -n "${ANTHROPIC_API_KEY:-}" ] ;;
@@ -214,16 +214,16 @@ aeon_present() {  # is the secret for provider $1 set?
 }
 if [ -z "${GATEWAY:-}" ] || [ "${GATEWAY}" = "auto" ]; then
   # Ordered list of every provider whose secret is set (priority via GATEWAY_ORDER).
-  AEON_CANDIDATES=""
+  DIELCLOUD_CANDIDATES=""
   for provider in ${GATEWAY_ORDER:-claude anthropic openrouter bankr usepod venice surplus grok glm hivemindos}; do
-    if aeon_present "$provider"; then AEON_CANDIDATES="${AEON_CANDIDATES:+$AEON_CANDIDATES }$provider"; fi
+    if dielcloud_present "$provider"; then DIELCLOUD_CANDIDATES="${DIELCLOUD_CANDIDATES:+$DIELCLOUD_CANDIDATES }$provider"; fi
   done
-  [ -z "$AEON_CANDIDATES" ] && AEON_CANDIDATES="direct"
-  # List mode (RUN, not sourced): print the cascade order and stop. aeon.yml's
+  [ -z "$DIELCLOUD_CANDIDATES" ] && DIELCLOUD_CANDIDATES="direct"
+  # List mode (RUN, not sourced): print the cascade order and stop. diel-cloud.yml's
   # Run step uses this to fail over from one provider to the next on any failure.
-  if [ -n "${AEON_LIST_CANDIDATES:-}" ]; then printf '%s\n' "$AEON_CANDIDATES"; exit 0; fi
+  if [ -n "${DIELCLOUD_LIST_CANDIDATES:-${AEON_LIST_CANDIDATES:-}}" ]; then printf '%s\n' "$DIELCLOUD_CANDIDATES"; exit 0; fi
   # Single-shot: set up the first present provider (preserves prior behavior).
-  GATEWAY="${AEON_CANDIDATES%% *}"
+  GATEWAY="${DIELCLOUD_CANDIDATES%% *}"
   gw_notice "gateway=auto resolved to '${GATEWAY}'"
 fi
 
@@ -272,7 +272,7 @@ case "${GATEWAY:-direct}" in
       *)       MODEL="$ANTHROPIC_DEFAULT_SONNET_MODEL" ;;
     esac
     # App attribution (HTTP-Referer, X-OpenRouter-Title + legacy X-Title,
-    # X-OpenRouter-Categories, x-session-id) puts aeon's OpenRouter traffic on its app page.
+    # X-OpenRouter-Categories, x-session-id) puts Diel Cloud's OpenRouter traffic on its app page.
     # Claude Code forwards ANTHROPIC_CUSTOM_HEADERS (one "Name: Value" per line)
     # to the upstream even on a third-party gateway base URL. The values (and the
     # OPENROUTER_SITE_URL / OPENROUTER_APP_TITLE overrides) live in
@@ -289,7 +289,7 @@ case "${GATEWAY:-direct}" in
     export ANTHROPIC_BASE_URL="https://api.usepod.ai/proxy/${USEPOD_TOKEN}"
     export ANTHROPIC_AUTH_TOKEN="unused"    # UsePod auths via the path token
     unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
-    # UsePod mirrors the upstream Anthropic surface, so aeon's own claude-* ids
+    # UsePod mirrors the upstream Anthropic surface, so Diel Cloud's own claude-* ids
     # (e.g. claude-opus-5-5) are passed through by default. If UsePod needs marketplace-specific ids, set
     # USEPOD_MODEL (+ _SONNET / _HAIKU) to override.
     if [ -n "${USEPOD_MODEL:-}" ]; then MODEL="$USEPOD_MODEL"; fi
@@ -357,8 +357,8 @@ case "${GATEWAY:-direct}" in
 
   surplus)  # SIDECAR — OpenAI-compatible (dot-form ids); carries the full catalog
     require_secret SURPLUS_API_KEY
-    # The sidecar pins ONE model across every ccr slot, so derive it from aeon's
-    # resolved $MODEL (the UI / aeon.yml choice) instead of hardcoding one. Surplus
+    # The sidecar pins ONE model across every ccr slot, so derive it from Diel Cloud's
+    # resolved $MODEL (the UI / config choice) instead of hardcoding one. Surplus
     # uses dot-form ids: drop any trailing -YYYYMMDD date, then convert each
     # <digit>-<digit> to <digit>.<digit> (claude-opus-5-5 -> claude-opus-5.5).
     # SURPLUS_MODEL overrides; opus-5.5 is the fallback when $MODEL is unset.
@@ -379,8 +379,8 @@ case "${GATEWAY:-direct}" in
     require_secret VENICE_API_KEY
     # VENICE_CLEANCACHE=1 used to add ccr 2.x's cleancache transformer; on ccr
     # 3.x it is a no-op (cache_control never reaches the upstream).
-    # The sidecar pins ONE model, so track aeon's $MODEL. Venice names models with
-    # aeon's own dash-form ids, so the picker's ids pass straight through (date
+    # The sidecar pins ONE model, so track Diel Cloud's $MODEL. Venice names models with
+    # Diel Cloud's own dash-form ids, so the picker's ids pass straight through (date
     # suffix stripped) when Venice carries them. It carries NO haiku at all, so
     # haiku, and anything else off-catalog, falls back to sonnet-5-5 rather than
     # 404ing on a model Venice never had. VENICE_MODEL overrides.
@@ -407,11 +407,11 @@ case "${GATEWAY:-direct}" in
     # every call is deducted from that balance. The endpoint refuses a paid
     # request it cannot safely retry, so the hivemindos transformer gives
     # each one a fresh key and sends it non-streamed (scripts/ccr-hivemindos.js,
-    # applied by the ccr-aeon-gateway.mjs plugin); ccr replays the JSON answer
+    # applied by the ccr-diel-cloud-gateway.mjs plugin); ccr replays the JSON answer
     # as the SSE frames Claude Code expects.
     #
     # The catalog is addressed by its own ids (vendor/model, e.g.
-    # anthropic/claude-sonnet-5.5), so aeon's native claude-*/grok-* ids mean
+    # anthropic/claude-sonnet-5.5), so Diel Cloud's native claude-*/grok-* ids mean
     # nothing here and fall back to the default below. HIVEMINDOS_MODEL pins one;
     # HIVEMINDOS_BASE_URL points at another deployment (same override pattern as
     # VENICE_BASE_URL).

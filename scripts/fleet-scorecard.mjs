@@ -26,7 +26,7 @@ async function gh(path, { raw = false } = {}) {
   const headers = {
     Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'aeon-fleet-scorecard',
+    'User-Agent': 'diel-cloud-fleet-scorecard',
   };
   if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
   return fetch(`https://api.github.com/${path}`, { headers });

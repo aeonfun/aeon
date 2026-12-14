@@ -88,7 +88,7 @@ ARGS=(-p "Convert this skill output into a json-render spec. Skill: ${SKILL}"
 # Same ~1s first-turn hold as harness-adapter/adapters/claude.sh, so Claude
 # Code's own spans land under the root span (see the comment there).
 if [ -n "${RH_ROOT_SPAN_ID:-}" ] && [ "${CLAUDE_CODE_ENABLE_TELEMETRY:-}" = 1 ]; then
-  _delay="${AEON_OTEL_STARTUP_DELAY:-1}"
+  _delay="${DIELCLOUD_OTEL_STARTUP_DELAY:-${AEON_OTEL_STARTUP_DELAY:-1}}"
   if [[ "$_delay" =~ ^[0-9]+(\.[0-9]+)?$ ]] && [ "$_delay" != 0 ]; then
     ARGS+=(--settings "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sleep $_delay\"}]}]}}")
   fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lint-shell.sh - shellcheck gate for the repo's shell scripts.
 #
-# The shell surface (root `aeon`, scripts/**, bin/**, harness-adapter/**, and a
+# The shell surface (root `diel-cloud` and its `aeon` shim, scripts/**, bin/**, harness-adapter/**, and a
 # few skill helpers) is the load-bearing half of every run - the read-only
 # sandbox, the harness adapters, the notify path - yet nothing linted it. This
 # gates it.

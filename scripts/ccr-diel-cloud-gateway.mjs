@@ -1,4 +1,4 @@
-// ccr-aeon-gateway.mjs - claude-code-router 3.x core-gateway plugin for aeon's
+// ccr-diel-cloud-gateway.mjs - claude-code-router 3.x core-gateway plugin for Diel Cloud's
 // sidecar gateway arms (surplus / venice / hivemindos in scripts/llm-gateway.sh).
 //
 // ccr 3.x replaced 2.x's custom transformer classes (config.json "transformers":
@@ -27,7 +27,7 @@ export default function createGatewayPlugin({ plugin } = {}) {
   const cfg = (plugin && plugin.config) || {}
   const hooks = {
     requestTransforms: [{
-      key: 'aeon-sanitize-and-pin',
+      key: 'diel-cloud-sanitize-and-pin',
       stage: 'beforeRouting',
       transform({ requestBody }) {
         if (!requestBody || typeof requestBody !== 'object') return undefined
@@ -39,7 +39,7 @@ export default function createGatewayPlugin({ plugin } = {}) {
   }
   if (cfg.hivemindos) {
     hooks.providerPlugins = [{
-      key: 'aeon-hivemindos',
+      key: 'diel-cloud-hivemindos',
       transformRequest({ upstreamRequest }) {
         const { body, headers } = prepareRequest(upstreamRequest.body || {})
         return { ok: true, value: { ...upstreamRequest, body, headers: { ...upstreamRequest.headers, ...headers } } }

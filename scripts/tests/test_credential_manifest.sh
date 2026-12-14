@@ -282,10 +282,10 @@ route = gateway_src[route_at:] if route_at >= 0 else ""
 route_arms = list(re.finditer(r'^  ([a-z|"]+)\)', route, re.M))
 for g in gateways:
     gid = g["id"]
-    check(gid in present, f"llm-gateway.sh aeon_present has no arm for {gid}")
+    check(gid in present, f"llm-gateway.sh dielcloud_present has no arm for {gid}")
     if gid in present:
         check(re.findall(r'\$\{([A-Z][A-Z0-9_]*)', present[gid]) == g["secrets"],
-              f"{gid}: gateways.json secrets {g['secrets']} != llm-gateway.sh aeon_present {present[gid]}")
+              f"{gid}: gateways.json secrets {g['secrets']} != llm-gateway.sh dielcloud_present {present[gid]}")
     arm = next((m for m in route_arms if gid in m.group(1).split("|")), None)
     check(arm is not None, f"llm-gateway.sh has no route arm for {gid}")
     if arm and g["transport"] != "native":

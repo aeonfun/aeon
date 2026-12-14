@@ -5,7 +5,7 @@
 #   usage: harness-config-snapshot.sh snapshot           (before the skill runs)
 #          harness-config-snapshot.sh restore <sha256>    (before the next harness call)
 #
-# Why: aeon.yml's "Run" step executes the skill through run-harness. A read-only
+# Why: diel-cloud.yml's "Run" step executes the skill through run-harness. A read-only
 # skill runs inside lib/sandbox.sh's bwrap sandbox, which keeps the harness's
 # own $HOME state writable on purpose (sessions, token refresh). But that same
 # state holds config that makes a harness EXECUTE things: ~/.claude.json
@@ -22,7 +22,7 @@
 # sha256 travels as a step OUTPUT (which nothing in the sandbox can rewrite), and
 # restore refuses an archive that does not match it. The archive directory is
 # also read-only inside the sandbox (lib/sandbox.sh locks
-# $AEON_HARNESS_CONFIG_SNAPSHOT).
+# $DIELCLOUD_HARNESS_CONFIG_SNAPSHOT, legacy $AEON_HARNESS_CONFIG_SNAPSHOT).
 #
 # Auth/token files a harness legitimately REFRESHES during the run are kept
 # from the live copy (only when they already existed at snapshot time, and only
@@ -34,7 +34,7 @@
 # rewrite the config after it is restored.
 set -euo pipefail
 
-SNAP="${AEON_HARNESS_CONFIG_SNAPSHOT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/aeon-harness-config}"
+SNAP="${DIELCLOUD_HARNESS_CONFIG_SNAPSHOT:-${AEON_HARNESS_CONFIG_SNAPSHOT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/diel-cloud-harness-config}}"
 ARCHIVE="$SNAP/home.tar"
 
 # PATH-under-$HOME|kept-live-entries (comma-separated, relative to PATH; a
