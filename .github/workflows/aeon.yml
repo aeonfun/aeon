@@ -180,7 +180,7 @@ concurrency:
 jobs:
   run:
     if: github.event_name != 'issues' || github.event.label.name == 'ai-build'
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 50
 
     steps:
@@ -226,6 +226,54 @@ jobs:
         run: |
           git config user.name "aeonframework"
           git config user.email "aeonframework@proton.me"
+
+      # Diel Cloud rename bridge (scripts/lib/names.sh, scripts/lib/skill-aliases.json):
+      # the dispatched name stays the run's key (cron state, labels, concurrency), but
+      # an old key runs the renamed skills/<dir> once it exists (else the old dir), and
+      # config lookups use whichever spelling the config file has. The config file is
+      # the resolver's pick (the legacy name while it exists). Identity for any other
+      # skill. Tests: scripts/tests/test_workflow_skill_alias.sh.
+      - name: Resolve skill alias
+        id: skilldir
+        if: steps.work.outputs.mode != ''
+        env:
+          SKILL_KEY: ${{ steps.skill.outputs.name }}
+        run: |
+          set -euo pipefail
+          . scripts/lib/names.sh
+          CONFIG=$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          CONFIG="${CONFIG#./}"
+          if dielcloud_both_configs .; then
+            echo "::warning::both $DIELCLOUD_CONFIG_LEGACY and $DIELCLOUD_CONFIG_NEW exist; $CONFIG is the one in use"
+          fi
+          DIR=$(dielcloud_skill_name "$SKILL_KEY" .)
+          LEGACY=$(dielcloud_legacy_skill_name "$SKILL_KEY" .)
+          NEW=$(dielcloud_skill_alias "$SKILL_KEY" .)
+          # Only a plain skill name may come out (the alias map is repo content).
+          for v in "$DIR" "$LEGACY" "$NEW"; do
+            if ! grep -qE '^[a-zA-Z0-9_-]+$' <<< "$v"; then
+              echo "::warning::skill alias map gave an invalid name ($v); running $SKILL_KEY as is"
+              DIR="$SKILL_KEY"; LEGACY="$SKILL_KEY"; NEW="$SKILL_KEY"
+            fi
+          done
+          CONFIG_KEY="$SKILL_KEY"
+          if [ -f "$CONFIG" ] && [ -z "$(bash scripts/skill_entry.sh "$SKILL_KEY" "$CONFIG" 2>/dev/null || true)" ]; then
+            for other in "$LEGACY" "$NEW"; do
+              if [ "$other" != "$SKILL_KEY" ] && [ -n "$(bash scripts/skill_entry.sh "$other" "$CONFIG" 2>/dev/null || true)" ]; then
+                CONFIG_KEY="$other"
+                break
+              fi
+            done
+          fi
+          if [ "$DIR" != "$SKILL_KEY" ] || [ "$CONFIG_KEY" != "$SKILL_KEY" ]; then
+            echo "::notice::skill $SKILL_KEY runs skills/$DIR (config entry: $CONFIG_KEY)"
+          fi
+          {
+            echo "dir=$DIR"
+            echo "config_key=$CONFIG_KEY"
+            echo "legacy=$LEGACY"
+            echo "config=$CONFIG"
+          } >> "$GITHUB_OUTPUT"
 
       # memory-flush with nothing new to fold in: skip the model call. `idle` exits 0
       # only when no daily log changed since the last flush (fingerprints recorded by
@@ -320,7 +368,7 @@ jobs:
         env:
           INPUT_HARNESS: ${{ inputs.harness }}
           INPUT_MODEL: ${{ inputs.model }}
-          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
           HARNESS_MODEL: ${{ vars.HARNESS_MODEL }}
           # Native-auth secrets — used ONLY to detect which provider each harness
           # should run on (native login/key > OpenRouter). Never echoed.
@@ -450,7 +498,7 @@ jobs:
           REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
-          SKILL_FILE="skills/${{ steps.skill.outputs.name }}/SKILL.md"
+          SKILL_FILE="skills/${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}/SKILL.md"
           [ ! -f "$SKILL_FILE" ] && exit 0
 
           # Extract secret references (VAR_API_KEY, VAR_TOKEN, etc.)
@@ -706,7 +754,7 @@ jobs:
         # the agent allowlist blocks in-run pip/apt, so install librsvg2-bin
         # (rsvg-convert) here - render_card.py's fallback picks it up. Best-effort: never
         # fails the run; without it the skill ships the SVG alone.
-        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'weekly-aeoncard'
+        if: steps.work.outputs.mode != '' && steps.skilldir.outputs.legacy == 'weekly-aeoncard'
         # Best-effort, but `|| true` only catches a non-zero exit, not a hang on the
         # dpkg lock, so bound the lock wait too and an apt stall can't eat the job wall.
         timeout-minutes: 5
@@ -918,7 +966,9 @@ jobs:
           YOUCOM_FRESHNESS: ${{ vars.YOUCOM_FRESHNESS }}
           YOUCOM_LIVECRAWL: ${{ vars.YOUCOM_LIVECRAWL }}
           SKILL_VAR: ${{ inputs.var }}
-          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
+          SKILL_CONFIG_KEY: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
+          CONFIG_FILE: ${{ steps.skilldir.outputs.config || 'aeon.yml' }}
           INPUT_MODEL: ${{ inputs.model }}
           RESOLVED_HARNESS: ${{ steps.harness.outputs.HARNESS }}
           RH_MODEL_ARG: ${{ steps.harness.outputs.MODEL_ARG }}
@@ -928,7 +978,7 @@ jobs:
         run: |
           TODAY=$(date -u +%Y-%m-%d)
           export SKILL_NAME
-          CONFIG_MODEL=$(grep -E '^model:' aeon.yml | sed 's/^model: *//' | tr -d ' ')
+          CONFIG_MODEL=$(grep -E '^model:' "$CONFIG_FILE" | sed 's/^model: *//' | tr -d ' ')
           # Per-skill model override in aeon.yml. Must handle BOTH entry shapes:
           #   single-line   name: { enabled: true, model: "x", ... }
           #   block         name:
@@ -936,7 +986,7 @@ jobs:
           #                     model: "x", ... }
           # scripts/skill_entry.sh captures the whole entry (shared with
           # resolve-harness.sh), so a block entry's model: is not missed.
-          SKILL_MODEL=$(bash scripts/skill_entry.sh "$SKILL_NAME" | sed -n 's/.*model:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+          SKILL_MODEL=$(bash scripts/skill_entry.sh "$SKILL_CONFIG_KEY" "$CONFIG_FILE" | sed -n 's/.*model:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
           if [ -n "$INPUT_MODEL" ] && [ "$INPUT_MODEL" != "(config default)" ]; then
             MODEL="$INPUT_MODEL"
           elif [ -n "$SKILL_MODEL" ]; then
@@ -987,7 +1037,7 @@ jobs:
             # steps.run.outputs.GATEWAY are gated on HARNESS == 'claude'.
             echo "GATEWAY=$HARNESS" >> "$GITHUB_OUTPUT"
           else
-            GATEWAY=$(grep -A1 '^gateway:' aeon.yml | grep 'provider:' | sed 's/.*provider:[[:space:]]*//' | sed "s/[\"' ]//g" || true)
+            GATEWAY=$(grep -A1 '^gateway:' "$CONFIG_FILE" | grep 'provider:' | sed 's/.*provider:[[:space:]]*//' | sed "s/[\"' ]//g" || true)
             GATEWAY="${GATEWAY:-auto}"
             if [ "$GATEWAY" = "auto" ]; then
               CANDIDATES=$(AEON_LIST_CANDIDATES=1 bash "$GW")
@@ -1113,7 +1163,7 @@ jobs:
 
           unset ALL_SECRETS   # drop the secrets blob before any skill/Claude code runs
 
-          SKILL_NAME="${{ steps.skill.outputs.name }}"
+          SKILL_NAME="${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}"
           VAR="$SKILL_VAR"
 
           # Inject path-contained chain context when present. (GHSA-cqvj-gr78-24mc)
@@ -1543,7 +1593,9 @@ jobs:
         env:
           ATTEST_ENABLED: ${{ vars.ATTEST_ENABLED || 'false' }}
           JSONRENDER_ENABLED: ${{ vars.JSONRENDER_ENABLED || 'true' }}
-          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
+          SKILL_CONFIG_KEY: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
+          CONFIG_FILE: ${{ steps.skilldir.outputs.config || 'aeon.yml' }}
         run: |
           set -euo pipefail
           ATTEST=false
@@ -1556,7 +1608,7 @@ jobs:
             # file touched). Same whole-entry reader as model:/harness: (block
             # entries too), with ERE alternation (sed -nE) so (true|false) is
             # portable across BSD/GNU sed.
-            SKILL_ATTEST=$(bash scripts/skill_entry.sh "$SKILL" \
+            SKILL_ATTEST=$(bash scripts/skill_entry.sh "$SKILL_CONFIG_KEY" "$CONFIG_FILE" \
               | sed -nE 's/.*attest:[[:space:]]*(true|false).*/\1/p' | head -1 || true)
 
             # Tier 2 — SKILL.md frontmatter (author intent, travels with the skill).
@@ -1601,7 +1653,7 @@ jobs:
         id: manifest
         if: steps.attest-gate.outputs.attest == 'true'
         env:
-          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
           SKILL_MODEL: ${{ steps.run.outputs.SKILL_MODEL }}
           SKILL_MODEL_REQUESTED: ${{ steps.run.outputs.SKILL_MODEL_REQUESTED }}
           SKILL_MODEL_SOURCE: ${{ steps.run.outputs.SKILL_MODEL_SOURCE }}
@@ -1741,7 +1793,7 @@ jobs:
           # skill opts out in its own SKILL.md instead of by editing a name regex
           # here (which had drifted: skill-analytics/reflect/self-review/cost-report
           # no longer exist as skills).
-          SKILL_MD="skills/${SKILL}/SKILL.md"
+          SKILL_MD="skills/${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}/SKILL.md"
           if [ -f "$SKILL_MD" ] && [ -n "$(awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f&&/^scorable:[[:space:]]*false([[:space:]#]|$)/{print 1;exit}' "$SKILL_MD")" ]; then
             echo "Skipping analysis for non-scorable skill"; exit 0
           fi

@@ -168,8 +168,10 @@ grep -q 'RUN_OUTPUT=\$(dispatch_skill' "$TMP/run-chain.sh" && grep -q 'CHAIN_STA
 
 run_chain() {
   local on_error="$1" dir="$TMP/chain-$1"
-  mkdir -p "$dir/bin"
+  mkdir -p "$dir/bin" "$dir/scripts/lib"
   cp "$TMP/bin/gh-chain" "$dir/bin/gh"
+  # The step reads the config through the Diel Cloud name resolver.
+  cp "$(dirname "$WORKFLOW")/../../scripts/lib/names.sh" "$(dirname "$WORKFLOW")/../../scripts/lib/skill-aliases.json" "$dir/scripts/lib/"
   printf 'chains:\n  t:\n    on_error: %s\n    steps:\n      - skill: broken\n      - skill: good\n' "$on_error" > "$dir/aeon.yml"
   : > "$dir/dispatches"
   : > "$dir/env"
