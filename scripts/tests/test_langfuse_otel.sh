@@ -13,12 +13,13 @@ bad()  { echo "FAIL - $1"; fail=1; }
 
 # Guarantee a clean slate for the vars we assert on (inherited env would lie).
 unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_HOST LANGFUSE_BASE_URL \
-      LANGFUSE_TRACING LANGFUSE_LOG_CONTENT AEON_OTEL_COMPONENT SKILL_NAME \
+      LANGFUSE_TRACING LANGFUSE_LOG_CONTENT AEON_OTEL_COMPONENT DIELCLOUD_OTEL_COMPONENT SKILL_NAME \
       CLAUDE_CODE_ENABLE_TELEMETRY OTEL_TRACES_EXPORTER OTEL_EXPORTER_OTLP_ENDPOINT \
       OTEL_EXPORTER_OTLP_HEADERS OTEL_LOG_USER_PROMPTS OTEL_LOG_TOOL_CONTENT \
-      OTEL_RESOURCE_ATTRIBUTES LANGFUSE_TRACING_ENVIRONMENT AEON_LF_VERSION \
+      OTEL_RESOURCE_ATTRIBUTES LANGFUSE_TRACING_ENVIRONMENT AEON_LF_VERSION DIELCLOUD_LF_VERSION \
       GITHUB_REF_NAME GITHUB_EVENT_PATH GITHUB_EVENT_NAME GITHUB_WORKSPACE GITHUB_SHA \
-      GITHUB_REPOSITORY AEON_DISPATCH_TRIGGER GATEWAY AEON_GATEWAY_ATTEMPT 2>/dev/null || true
+      GITHUB_REPOSITORY AEON_DISPATCH_TRIGGER DIELCLOUD_DISPATCH_TRIGGER GATEWAY \
+      AEON_GATEWAY_ATTEMPT DIELCLOUD_GATEWAY_ATTEMPT DIELCLOUD_LF_TRACE_ID AEON_LF_TRACE_ID 2>/dev/null || true
 
 # 1. No keys → complete no-op (nothing exported), and returns success under -e.
 ( set -e
@@ -90,7 +91,7 @@ unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_HOST LANGFUSE_BASE_URL \
 ) && pass "LANGFUSE_TRACING=0 → force-disabled" || bad "LANGFUSE_TRACING=0 → force-disabled"
 
 # 11. Component + skill land in resource attributes for Langfuse-side context.
-( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk AEON_OTEL_COMPONENT=scorer SKILL_NAME=my-skill
+( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk DIELCLOUD_OTEL_COMPONENT=scorer SKILL_NAME=my-skill
   source "$LF" 2>/dev/null
   case "${OTEL_RESOURCE_ATTRIBUTES:-}" in
     *aeon.component=scorer*) : ;; *) exit 1 ;;
@@ -100,7 +101,7 @@ unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_HOST LANGFUSE_BASE_URL \
   esac
 ) && pass "resource attrs include component + skill" || bad "resource attrs include component + skill"
 
-# 12. GITHUB_RUN_ID → langfuse.session.id, so a whole Aeon run groups into one
+# 12. GITHUB_RUN_ID → langfuse.session.id, so a whole Diel Cloud run groups into one
 #     Langfuse session (skill-run + scorer + feed share the run id).
 ( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk GITHUB_RUN_ID=123456789
   source "$LF" 2>/dev/null
@@ -118,27 +119,30 @@ unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_HOST LANGFUSE_BASE_URL \
 
 # 14. A call site with no skill (the feed) still gets a readable trace name; a
 #     skill adds trace metadata Langfuse can filter on.
-( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk AEON_OTEL_COMPONENT=feed
+( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk DIELCLOUD_OTEL_COMPONENT=feed
   source "$LF" 2>/dev/null
-  case "${OTEL_RESOURCE_ATTRIBUTES:-}" in *langfuse.trace.name=aeon:feed*) exit 0 ;; *) exit 1 ;; esac
-) && pass "no skill → trace name aeon:<component>" || bad "no skill → trace name aeon:<component>"
+  case "${OTEL_RESOURCE_ATTRIBUTES:-}" in *langfuse.trace.name=diel-cloud:feed*) exit 0 ;; *) exit 1 ;; esac
+) && pass "no skill → trace name diel-cloud:<component>" || bad "no skill → trace name diel-cloud:<component>"
 ( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk SKILL_NAME=heartbeat
   source "$LF" 2>/dev/null
   case "${OTEL_RESOURCE_ATTRIBUTES:-}" in *langfuse.trace.metadata.skill=heartbeat*) exit 0 ;; *) exit 1 ;; esac
 ) && pass "skill → langfuse.trace.metadata.skill" || bad "skill → langfuse.trace.metadata.skill"
 
-# 15. AEON_LF_TRACE_ID: 32 hex, derived from run/attempt/component/skill, so it is
+# 15. DIELCLOUD_LF_TRACE_ID (also exported as the legacy AEON_LF_TRACE_ID): 32 hex, derived from run/attempt/component/skill, so it is
 #     stable within a run and differs per call site.
 tid_for() { ( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk GITHUB_RUN_ID=42 GITHUB_RUN_ATTEMPT=1 SKILL_NAME="$2"
-  if [ -n "$1" ]; then export AEON_OTEL_COMPONENT="$1"; fi
-  source "$LF" 2>/dev/null; echo "${AEON_LF_TRACE_ID:-}" ); }
+  if [ -n "$1" ]; then export DIELCLOUD_OTEL_COMPONENT="$1"; fi
+  source "$LF" 2>/dev/null; echo "${DIELCLOUD_LF_TRACE_ID:-}" ); }
 a=$(tid_for "" heartbeat); b=$(tid_for "" heartbeat); c=$(tid_for scorer heartbeat)
-want=$(printf '%s' "aeon:42:1:skill-run:heartbeat" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-32)
+want=$(printf '%s' "diel-cloud:42:1:skill-run:heartbeat" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-32)
 { [[ "$a" =~ ^[0-9a-f]{32}$ ]] && [ "$a" = "$b" ] && [ "$a" = "$want" ] && [ "$a" != "$c" ]; } \
-  && pass "AEON_LF_TRACE_ID = sha256(run:attempt:component:skill)[:32]" || bad "AEON_LF_TRACE_ID derivation ($a / $c)"
+  && pass "DIELCLOUD_LF_TRACE_ID = sha256(run:attempt:component:skill)[:32]" || bad "DIELCLOUD_LF_TRACE_ID derivation ($a / $c)"
+( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk GITHUB_RUN_ID=42 GITHUB_RUN_ATTEMPT=1 AEON_OTEL_COMPONENT=scorer SKILL_NAME=heartbeat
+  source "$LF" 2>/dev/null; [ "${AEON_LF_TRACE_ID:-}" = "$c" ] && [ "${DIELCLOUD_LF_TRACE_ID:-}" = "$c" ]
+) && pass "legacy AEON_OTEL_COMPONENT still read; trace id exported under both names" || bad "legacy component / both trace id names"
 ( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk; unset GITHUB_RUN_ID
-  source "$LF" 2>/dev/null; [ -z "${AEON_LF_TRACE_ID:-}" ]
-) && pass "no GITHUB_RUN_ID → no AEON_LF_TRACE_ID" || bad "no GITHUB_RUN_ID → no AEON_LF_TRACE_ID"
+  source "$LF" 2>/dev/null; [ -z "${DIELCLOUD_LF_TRACE_ID:-}" ] && [ -z "${AEON_LF_TRACE_ID:-}" ]
+) && pass "no GITHUB_RUN_ID → no DIELCLOUD_LF_TRACE_ID" || bad "no GITHUB_RUN_ID → no DIELCLOUD_LF_TRACE_ID"
 
 # 16. Slicing handles. WS is a fake workspace (state file, a skill) and EV an
 #     event payload naming the default branch.
@@ -149,7 +153,7 @@ printf -- '---\nname: heartbeat\n---\nbody\n' > "$WS/skills/heartbeat/SKILL.md"
 printf '{"repository":{"default_branch":"trunk"}}' > "$WS/event.json"
 # shellcheck disable=SC2163  # "$@" holds VAR=value pairs to export
 attrs_for() { ( export LANGFUSE_PUBLIC_KEY=pk LANGFUSE_SECRET_KEY=sk GITHUB_WORKSPACE="$WS" "$@"
-  source "$LF" 2>/dev/null; echo "${OTEL_RESOURCE_ATTRIBUTES:-}|${AEON_LF_VERSION:-}" ); }
+  source "$LF" 2>/dev/null; echo "${OTEL_RESOURCE_ATTRIBUTES:-}|${DIELCLOUD_LF_VERSION:-}" ); }
 has() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 r=$(attrs_for GITHUB_REF_NAME=main)
 has "$r" "deployment.environment=production," && pass "env: default branch (main fallback) → production" || bad "env production ($r)"
@@ -167,14 +171,14 @@ r=$(attrs_for SKILL_NAME=heartbeat GITHUB_REPOSITORY=aaronjmars/aeon-agent GITHU
 { has "$r" "langfuse.user.id=heartbeat," && has "$r" "langfuse.trace.metadata.instance=aeon-agent" \
   && has "$r" "langfuse.trace.metadata.trigger=workflow_dispatch"; } \
   && pass "userId = skill; instance + trigger metadata" || bad "user/metadata ($r)"
-# trigger: aeon.yml sets AEON_DISPATCH_TRIGGER from its trigger input (maybe empty).
+# trigger: diel-cloud.yml sets DIELCLOUD_DISPATCH_TRIGGER (legacy AEON_DISPATCH_TRIGGER) from its trigger input (maybe empty).
 # The trigger is the last attribute here, or followed by aeon.run_attempt in CI.
 trig() { has "$1" "langfuse.trace.metadata.trigger=$2," || has "$1" "langfuse.trace.metadata.trigger=$2|"; }
-r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch AEON_DISPATCH_TRIGGER=cron)
+r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch DIELCLOUD_DISPATCH_TRIGGER=cron)
 trig "$r" cron && pass "trigger: Scheduler dispatch -> cron" || bad "trigger cron ($r)"
 r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch AEON_DISPATCH_TRIGGER=chain)
 trig "$r" chain && pass "trigger: chain-runner dispatch -> chain" || bad "trigger chain ($r)"
-r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch AEON_DISPATCH_TRIGGER=)
+r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch DIELCLOUD_DISPATCH_TRIGGER=)
 trig "$r" manual && pass "trigger: plain Run now -> manual" || bad "trigger manual ($r)"
 r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch AEON_DISPATCH_TRIGGER='cron2,langfuse.user.id=x')
 { trig "$r" manual && ! has "$r" "cron2"; } \
@@ -182,15 +186,15 @@ r=$(attrs_for GITHUB_EVENT_NAME=workflow_dispatch AEON_DISPATCH_TRIGGER='cron2,l
 r=$(attrs_for GITHUB_EVENT_NAME=issues AEON_DISPATCH_TRIGGER=)
 trig "$r" issues && pass "trigger: non-dispatch event keeps its name" || bad "trigger issues ($r)"
 # gateway: the provider llm-gateway.sh resolved + the cascade attempt number.
-r=$(attrs_for GATEWAY=glm AEON_GATEWAY_ATTEMPT=2)
+r=$(attrs_for GATEWAY=glm DIELCLOUD_GATEWAY_ATTEMPT=2)
 { has "$r" "aeon.gateway=glm," && has "$r" "aeon.gateway_attempt=2|"; } \
   && pass "gateway + attempt in the resource attributes" || bad "gateway attrs ($r)"
 r=$(attrs_for GATEWAY=auto AEON_GATEWAY_ATTEMPT=x)
 { ! has "$r" "aeon.gateway"; } && pass "gateway: unresolved auto / bad attempt left out" || bad "gateway auto ($r)"
 r=$(attrs_for GATEWAY='glm,langfuse.user.id=x')
 { ! has "$r" "aeon.gateway"; } && pass "gateway: unsafe value never copied" || bad "gateway free text ($r)"
-r=$(attrs_for AEON_OTEL_COMPONENT=feed)
-has "$r" "langfuse.user.id=aeon:feed," && pass "no skill → userId aeon:<component>" || bad "feed user ($r)"
+r=$(attrs_for DIELCLOUD_OTEL_COMPONENT=feed)
+has "$r" "langfuse.user.id=diel-cloud:feed," && pass "no skill → userId diel-cloud:<component>" || bad "feed user ($r)"
 r=$(attrs_for GITHUB_SHA=0123456789abcdef0123456789abcdef01234567)
 has "$r" "langfuse.release=canon-df013db" && pass "release = canon-<baseline sha7>, not GITHUB_SHA" || bad "release baseline ($r)"
 # Diel Cloud bridge: the state moves to the new path on the first bridge sync;
@@ -206,13 +210,13 @@ r=$(attrs_for GITHUB_WORKSPACE="$WS2")
 has "$r" "langfuse.release=canon-abcdef0" && pass "new state path wins over the old one" || bad "release new wins ($r)"
 rm -rf "$WS2"
 r=$(attrs_for GITHUB_WORKSPACE=/nonexistent GITHUB_SHA=0123456789abcdef0123456789abcdef01234567)
-has "$r" "langfuse.release=0123456," && pass "no aeon-update state → release = short GITHUB_SHA" || bad "release fallback ($r)"
+has "$r" "langfuse.release=0123456," && pass "no update state → release = short GITHUB_SHA" || bad "release fallback ($r)"
 r=$(attrs_for GITHUB_WORKSPACE=/nonexistent)
 has "$r" "langfuse.release=" && bad "no state, no sha → no release ($r)" || pass "no state, no sha → no release attribute"
 want=$(git hash-object "$WS/skills/heartbeat/SKILL.md" | cut -c1-7)
 r=$(attrs_for SKILL_NAME=heartbeat)
 { [ "${r##*|}" = "$want" ] && ! has "${r%|*}" "langfuse.version"; } \
-  && pass "AEON_LF_VERSION = SKILL.md blob hash, kept out of resource attrs" || bad "version ($r, want $want)"
+  && pass "DIELCLOUD_LF_VERSION = SKILL.md blob hash, kept out of resource attrs" || bad "version ($r, want $want)"
 r=$(attrs_for SKILL_NAME=no-such-skill)
 [ -z "${r##*|}" ] && pass "no SKILL.md → no version" || bad "version without SKILL.md ($r)"
 ( set -e -o pipefail

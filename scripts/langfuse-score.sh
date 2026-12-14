@@ -4,7 +4,7 @@
 # Usage: scripts/langfuse-score.sh <skill> <score 1-5> <assessment> <flags-json> [harness] [score-model]
 #        scripts/langfuse-score.sh --run-ok <skill> <1|0> [harness] [error]
 #
-# Called by the aeon.yml scorer step right after it settles QUALITY_SCORE. Posts a
+# Called by the diel-cloud.yml scorer step right after it settles QUALITY_SCORE. Posts a
 # NUMERIC score `quality` plus one CATEGORICAL score `quality_flag` per flag.
 # With --run-ok (the "Update cron state" step, every run that reached the Run
 # step) it posts one BOOLEAN score `run_ok` instead: 1 = the Run step succeeded. For
@@ -56,7 +56,7 @@ fi
 # Same seed as scripts/langfuse-otel.sh for the Run step (component skill-run).
 tid=""
 if [ "$HARNESS" = claude ]; then
-  seed="aeon:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT:-1}:skill-run:${SKILL}"
+  seed="diel-cloud:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT:-1}:skill-run:${SKILL}"
   tid=$({ printf '%s' "$seed" | sha256sum 2>/dev/null || printf '%s' "$seed" | shasum -a 256 2>/dev/null; } | cut -c1-32)
   [[ "$tid" =~ ^[0-9a-f]{32}$ ]] || tid=""
 fi
