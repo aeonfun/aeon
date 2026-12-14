@@ -131,7 +131,7 @@ class TestStampIO(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "memory"))
             with open(os.path.join(root, mp.MEMORY_MD), "w") as fh:
-                fh.write("# Aeon Memory\n\n*Last consolidated: never*\n")
+                fh.write("# Diel Cloud Memory\n\n*Last consolidated: never*\n")
             mp.do_stamp(root, D(2026, 8, 22))
             with open(os.path.join(root, mp.STATE_FILE)) as fh:
                 state = json.load(fh)

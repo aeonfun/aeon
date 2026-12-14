@@ -83,11 +83,11 @@ RT="$SBX/work/_temp"
 mkdir -p "$SBX/bin" "$SBX/home" "$SBX/work/_temp/_runner_file_commands" \
   "$SBX/work/_actions" "$SBX/work/repo/repo/memory" "$SBX/work/repo/repo/output" \
   "$SBX/home/.foundry/bin" "$SBX/home/.local/bin" "$SBX/home/.local/share/pipx" \
-  "$SBX/toolcache/node/bin" "$SBX/work/_temp/snap" "$SBX/work/_temp/aeon-pending" "$TMP"
+  "$SBX/toolcache/node/bin" "$SBX/work/_temp/snap" "$SBX/work/_temp/diel-cloud-pending" "$TMP"
 printf '#!/bin/sh\nexit 0\n' > "$SBX/bin/bwrap"; chmod +x "$SBX/bin/bwrap"
 FC="$SBX/work/_temp/_runner_file_commands"
 SNAP="$SBX/work/_temp/snap"
-PEND="$SBX/work/_temp/aeon-pending"
+PEND="$SBX/work/_temp/diel-cloud-pending"
 prefix=$(
   cd "$SBX/work/repo/repo" || exit 1
   # shellcheck disable=SC2329  # invoked indirectly by sandbox_prefix

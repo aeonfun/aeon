@@ -19,7 +19,7 @@ fail=0
 pass(){ echo "ok   - $1"; }
 bad(){ echo "FAIL - $1"; fail=1; }
 
-# ── Helper: a minimal Aeon repo root that the two generators can run against ──
+# ── Helper: a minimal Diel Cloud repo root that the two generators can run against ──
 # Copies in the real scripts so the test exercises shipped code, not a copy.
 make_root() {
   local d

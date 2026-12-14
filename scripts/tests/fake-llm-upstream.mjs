@@ -137,7 +137,7 @@ const server = http.createServer((req, res) => {
     if (LOG) fs.appendFileSync(LOG, JSON.stringify({ method: req.method, path: req.url, headers: req.headers, body }) + "\n");
     const path = (req.url || "").split("?")[0].replace(/\/+$/, "");
     if (req.method === "GET" && /\/models$/.test(path)) {
-      return json(res, 200, { object: "list", data: [{ id: "smoke-model", object: "model", created: now(), owned_by: "aeon-smoke" }] });
+      return json(res, 200, { object: "list", data: [{ id: "smoke-model", object: "model", created: now(), owned_by: "diel-cloud-smoke" }] });
     }
     if (req.method === "GET" && /\/(health|healthz)$/.test(path)) return json(res, 200, { ok: true });
     if (req.method !== "POST") return json(res, 404, { error: { message: `no route for ${req.method} ${path}` } });

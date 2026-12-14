@@ -12,7 +12,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$ROOT/scripts/tests/lib/runner-paths.sh"
-AEON="$(runner_workflow "$ROOT")"
+RUNNER="$(runner_workflow "$ROOT")"
 CHAIN="$ROOT/.github/workflows/chain-runner.yml"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -31,12 +31,12 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
     on && /^          SKILL="\$\{\{ steps\.skill\.outputs\.name \}\}"$/ { started=1 }
     on && started && /^      # Votable health/ { exit }
     on && started { print }
-  ' "$AEON" | sed 's/^          //' \
+  ' "$RUNNER" | sed 's/^          //' \
     | sed 's/\${{ steps\.skill\.outputs\.name }}/digest/; s/\${{ steps\.run\.outcome }}/$T_OUTCOME/; s/\${{ steps\.analyze\.outputs\.QUALITY_SCORE }}//'
-} > "$TMP/aeon-step.sh"
-grep -q 'apply_state_update' "$TMP/aeon-step.sh" && grep -q 'Failed to commit cron state' "$TMP/aeon-step.sh" \
-  && ! grep -q '\${{' "$TMP/aeon-step.sh" \
-  || { echo "FAIL: runner workflow extraction anchor drifted" >&2; cat "$TMP/aeon-step.sh" >&2; exit 1; }
+} > "$TMP/runner-step.sh"
+grep -q 'apply_state_update' "$TMP/runner-step.sh" && grep -q 'Failed to commit cron state' "$TMP/runner-step.sh" \
+  && ! grep -q '\${{' "$TMP/runner-step.sh" \
+  || { echo "FAIL: runner workflow extraction anchor drifted" >&2; cat "$TMP/runner-step.sh" >&2; exit 1; }
 
 {
   echo 'sleep() { :; }'
@@ -101,7 +101,7 @@ remote_state() { git -C "$1/remote.git" show main:memory/cron-state.json; }
 
 # --- runner: push race -------------------------------------------------------
 D="$TMP/a1"; setup "$D"; arm_race_on_first_push "$D"
-out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/aeon-step.sh" 2>&1)
+out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/runner-step.sh" 2>&1)
 S=$(remote_state "$D")
 echo "$out" | grep -q 'Cron state updated: digest=failed' && pass "runner: cron stamp pushed after losing the push race" \
   || { bad "runner: cron stamp not pushed after race"; echo "$out"; }
@@ -112,7 +112,7 @@ echo "$out" | grep -q 'Cron state updated: digest=failed' && pass "runner: cron 
 # --- runner: failed write-mode run left a dirty tree + upstream moved --------
 D="$TMP/a2"; setup "$D"; race "$D"
 printf 'half-edited\n' >> "$D/run/notes.txt"
-out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/aeon-step.sh" 2>&1)
+out=$(cd "$D/run" && T_OUTCOME=failure bash -e "$TMP/runner-step.sh" 2>&1)
 S=$(remote_state "$D")
 [ "$(jq -r '.digest.last_status' <<<"$S")" = failed ] && [ "$(jq -r '.racer.last_status' <<<"$S")" = success ] \
   && pass "runner: failure recorded despite a dirty tree" || { bad "runner: dirty tree blocked the failure stamp: $S"; echo "$out"; }
@@ -122,7 +122,7 @@ git -C "$D/remote.git" show main:notes.txt | grep -q 'half-edited' && bad "runne
 
 # --- runner: idle-gated memory-flush (Run step skipped) counts as a success ---
 D="$TMP/a3"; setup "$D"
-out=$(cd "$D/run" && T_OUTCOME=skipped IDLE_SKIP=true bash -e "$TMP/aeon-step.sh" 2>&1)
+out=$(cd "$D/run" && T_OUTCOME=skipped IDLE_SKIP=true bash -e "$TMP/runner-step.sh" 2>&1)
 [ "$(jq -r '.digest.last_status' <<<"$(remote_state "$D")")" = success ] \
   && pass "runner: idle skip recorded as success" || { bad "runner: idle skip not recorded as success"; echo "$out"; }
 
