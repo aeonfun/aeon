@@ -11,7 +11,7 @@ bash scripts/dry-run.sh run <skill> '<input>' --harness claude --model sonnet
 Only Claude and Codex are supported by this local gate. With no options it retains
 Claude as the default; no model argument means the selected CLI's own default.
 `DRYRUN_HARNESS` and `DRYRUN_MODEL` also work; explicit flags take precedence.
-This does not change `aeon.yml`, Actions model choices, dashboard settings, or login
+This does not change `diel-cloud.yml`, Actions model choices, dashboard settings, or login
 state. The selected CLI must already be installed and authenticated. An unavailable
 model fails through that CLI; there is no retry on a different harness. Receipt
 `requested_model` records the request, not independent server-side model attestation.
@@ -64,7 +64,7 @@ All three mutations were restored before rerunning the full green suite.
 Real local probes used the actual dispatcher, adapters, installed CLIs and existing
 logins in an isolated fixture, with `mode: read-only`, no task credentials, no tools
 requested, and a 90-second ceiling. Both returned exactly
-`AEON_DRYRUN_ROUTING_OK_20260905`:
+`DIELCLOUD_DRYRUN_ROUTING_OK_20260905`:
 
 ```text
 dry-run: harness=codex model=gpt-6-astra mode=read-only timeout=90s
@@ -78,7 +78,7 @@ Earlier attempts are not hidden: empty requirements first triggered Bash 3.2's
 also needed a newline for an empty list. Both cases have regression coverage. The
 parent execution sandbox rejected the first nested sandbox attempt with exit 71,
 `sandbox-exec: sandbox_apply: Operation not permitted`. An approved execution outside
-that parent sandbox succeeded **with Aeon's read-only wrapper still enabled**.
+that parent sandbox succeeded **with Diel Cloud's read-only wrapper still enabled**.
 
 These probes prove live routing and responses, not game acceptance, self-healing,
 CI authentication or the cause of the previous arena skill's 180-second timeout.
