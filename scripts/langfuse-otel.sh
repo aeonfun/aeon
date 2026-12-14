@@ -125,7 +125,17 @@ if [ -z "$_lf_env" ]; then
   else _lf_env=branch; fi
 fi
 _lf_rel=""
-_lf_state="${GITHUB_WORKSPACE:-.}/memory/topics/aeon-update-state.json"
+# Update state through the Diel Cloud name resolver (new path, then old), so the
+# label survives the bridge sync that moves the file. Subshell: this file is
+# sourced, so the resolver's helpers stay out of the caller's shell.
+_lf_ws="${GITHUB_WORKSPACE:-.}"
+_lf_names="$(dirname "${BASH_SOURCE[0]}")/lib/names.sh"
+if [ -f "$_lf_names" ]; then
+  # shellcheck source=scripts/lib/names.sh
+  _lf_state=$(. "$_lf_names" && dielcloud_update_state_path "$_lf_ws")
+else
+  _lf_state="$_lf_ws/memory/topics/aeon-update-state.json"
+fi
 if [ -f "$_lf_state" ] && command -v jq >/dev/null 2>&1; then
   _lf_rel=$(jq -r '.baseline_sha // empty | strings' "$_lf_state" 2>/dev/null | cut -c1-7 || true)
 fi
@@ -209,5 +219,5 @@ if [ -n "${SKILL_NAME:-}" ] && [ -f "$_lf_md" ]; then
 fi
 
 echo "::notice::Langfuse tracing on → ${_lf_host} (component=${AEON_OTEL_COMPONENT:-skill-run}, env=${_lf_env}, content=${LANGFUSE_LOG_CONTENT:-1})" >&2
-unset _lf_host _lf_auth _lf_attrs _lf_seed _lf_tid _lf_env _lf_default _lf_rel _lf_state _lf_md _lf_ver _lf_trig
+unset _lf_host _lf_auth _lf_attrs _lf_seed _lf_tid _lf_env _lf_default _lf_rel _lf_state _lf_ws _lf_names _lf_md _lf_ver _lf_trig
 return 0 2>/dev/null || exit 0

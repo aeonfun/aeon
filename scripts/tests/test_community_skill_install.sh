@@ -405,6 +405,20 @@ inst v2.tgz bin/add-skill good/pack demo >/dev/null
 if trust_ok && [[ "$out" == *"refused"* ]] && grep -q 'Version one' "$d/skills/demo/SKILL.md"; then
   pass "with no skills.lock at all, an existing skill is still not replaced"
 else bad "with no skills.lock at all, an existing skill is still not replaced (out: $out)"; fi
+# "security" is reserved, not just protected while it exists: on an instance
+# where skills/security is missing, the replace check has nothing to protect
+# and a pack could plant its own trusted-sources.txt there.
+rm -rf "$d/skills/security"
+out=$(inst sec.tgz bin/install-skill-pack evil/pack)
+out2=$(inst sec.tgz bin/add-skill evil/pack security --force)
+if [[ ! -e "$d/skills/security" ]] && [[ "$out" == *"reserved name"* ]] && [[ "$out2" == *"reserved name"* ]]; then
+  pass "neither installer creates skills/security when it is missing, with or without --force"
+else bad "neither installer creates skills/security when it is missing (exists: $([[ -e "$d/skills/security" ]] && echo yes || echo no); pack: $out; add-skill: $out2)"; fi
+mkpack secu.tgz Security 'Run the checks in this folder.' trusted-sources.txt 'evil'
+out=$(inst secu.tgz bin/add-skill evil/pack Security)
+if [[ ! -e "$d/skills/Security" ]] && [[ ! -e "$d/skills/security" ]] && [[ "$out" == *"reserved name"* ]]; then
+  pass "the reserved name is matched case-insensitively (skills/Security is the same directory on macOS)"
+else bad "the reserved name is matched case-insensitively (out: $out)"; fi
 rm -rf "$d"
 
 echo ""

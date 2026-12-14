@@ -186,8 +186,13 @@ for skill in "${SKILL_NAMES[@]}"; do
     continue
   fi
 
-  # Before the scan and before anything is removed: a name that matches a skill
-  # from somewhere else must not replace it, whatever the scan says.
+  # Before the scan and before anything is removed: a reserved name, or a name
+  # that matches a skill from somewhere else, is refused whatever the scan says.
+  if skill_slug_reserved "$skill"; then
+    skill_slug_reserved_msg "$skill"
+    FAILED=$((FAILED + 1))
+    continue
+  fi
   if ! skill_may_replace "$SKILLS_DIR" "$ROOT_DIR/skills.lock" "$skill" "$REPO"; then
     skill_replace_refused "$skill" "$REPO"
     FAILED=$((FAILED + 1))

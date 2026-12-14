@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated": "2026-12-07",
+  "updated": "2026-12-11",
   "description": "Machine-readable registry of community skill packs installable via bin/install-skill-pack. Mirrors the human-readable table in README.md.",
   "packs": [
     {
@@ -397,6 +397,26 @@
       ],
       "secrets_required": [],
       "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    },
+    {
+      "repo": "enclaus/aeon-skills",
+      "name": "Enclaus Pack",
+      "description": "Exploit checks on live Robinhood Chain (4663) contracts: a free, keyless check by address that returns exploit-found, none-found or could-not-check with its limits, and a sealed proof-of-exploit task draft (run on a pinned fork of the real state, paid only if the exploit works) that a human posts and funds. Read-only, never signs.",
+      "author": "enclaus",
+      "license": "MIT",
+      "homepage": "https://enclaus.dev",
+      "category": "crypto",
+      "trust_level": "community",
+      "skills": [
+        "enclaus-check",
+        "enclaus-prove"
+      ],
+      "secrets_required": [],
+      "capabilities": [
+        "read_only",
         "external_api",
         "sends_notifications"
       ]

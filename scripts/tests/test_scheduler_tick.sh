@@ -74,6 +74,7 @@ git config user.name t; git config user.email t@example.com
 git checkout -q -b main
 mkdir -p scripts memory
 for f in cron-due.sh breaker.sh reactive_when.sh parse-aeon-config.sh; do cp "$REPO/scripts/$f" scripts/; done
+cp -R "$REPO/scripts/lib" scripts/
 cat > aeon.yml <<'EOF'
 skills:
   digest: { enabled: true, schedule: "0 6 * * *" }

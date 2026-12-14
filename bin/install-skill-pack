@@ -727,8 +727,13 @@ for i in "${!SLUGS[@]}"; do
     desc=$(skill_fm "$src_dir/SKILL.md" description)
   fi
 
-  # Before the scan and before anything is removed: a slug that matches a skill
-  # from somewhere else must not replace it, whatever the scan says.
+  # Before the scan and before anything is removed: a reserved slug, or a slug
+  # that matches a skill from somewhere else, is refused whatever the scan says.
+  if skill_slug_reserved "$slug"; then
+    skill_slug_reserved_msg "$slug"
+    FAILED=$((FAILED + 1))
+    continue
+  fi
   if ! skill_may_replace "$SKILLS_DIR" "$SKILLS_LOCK" "$slug" "$REPO"; then
     skill_replace_refused "$slug" "$REPO"
     FAILED=$((FAILED + 1))

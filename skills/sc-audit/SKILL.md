@@ -72,6 +72,7 @@ Parse the selector in your head, not in a shell script. `REPO` = `${var}`, one o
     | `scroll` | 534352 | `linea` | 59144 |
     | `zksync` | 324 | `blast` | 81457 |
     | `sepolia` | 11155111 | `base-sepolia` | 84532 |
+    | `robinhood`, `rhc` | 4663 | | |
 
   - Any other CHAIN: log `unknown-chain: <CHAIN> (add its Etherscan V2 chainid to S1 to support it)` and exit clean.
   - Record `onchain target: chain=<CHAIN> cid=<CID> addr=<ADDR>` in the run output.
@@ -137,7 +138,7 @@ Run this only when `MODE=onchain`. It fetches the contract's **verified** source
 
 **1. Fetch the verified source.** Prefer Etherscan V2 (one key, ~60 chains, best coverage); fall back to Sourcify (keyless), then to Blockscout's keyless REST for Blockscout-explorer chains that are on neither. The Etherscan key goes through `./secretcurl` as a `{ETHERSCAN_API_KEY}` placeholder (it ends `_KEY`, so it substitutes) - never put the raw key on the command line. Check whether `ETHERSCAN_API_KEY` and `BLOCKSCOUT_API_KEY` are set: read the "Keys set for this run" line in your run notes, never a shell test (those are refused and cost a turn). A key on that line is set; a key not on it is unset. Each command below is its own Bash call (SCRATCH from §S2 step 2, CID and ADDR from §S1, all written in literally).
 
-- **BLOCKSCOUT** = the Blockscout base URL for chains NOT on Etherscan V2 (keyless REST), one line per chain. No chain has one yet, so BLOCKSCOUT is empty for every chain until a host is added here.
+- **BLOCKSCOUT** = the Blockscout base URL for chains NOT on Etherscan V2 (keyless REST), one line per chain. No chain has one yet, so BLOCKSCOUT is empty for every chain until a host is added here. Robinhood Chain (4663) needs none: it is on Etherscan V2 (paid plan only: on a free key source comes from Sourcify and the step 4 balance and proxy reads come back empty) and Sourcify, and its public Blockscout explorer answers a keyless `curl` with a bot challenge, so leave it unset there.
 - Start with `VERIFIED=no`.
 
 **(a) Etherscan V2 getsourcecode** - only if `ETHERSCAN_API_KEY` is set:
