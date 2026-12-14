@@ -28,3 +28,18 @@ config_file() {
   # shellcheck source=scripts/lib/names.sh
   (. "$root/scripts/lib/names.sh" && DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$root")
 }
+
+# openrouter_defaults ROOT -> sets OR_TITLE (the default app title) and
+# OR_SESSION (the default session id prefix, e.g. "diel-cloud") from
+# harness-adapter/lib/openrouter-attribution.sh with no fork overrides, so the
+# attribution tests follow that file through the rename.
+openrouter_defaults() {
+  local root="${1:-.}" out
+  out=$(env -u OPENROUTER_APP_TITLE -u OPENROUTER_SESSION_ID -u DIELCLOUD_SKILL -u AEON_SKILL \
+    -u SKILL_NAME -u GITHUB_RUN_ID bash -c '. "$1/harness-adapter/lib/openrouter-attribution.sh" \
+      && printf "%s\n%s\n" "$OR_ATTR_TITLE" "$OR_ATTR_SESSION_ID"' _ "$root")
+  OR_TITLE=${out%%$'\n'*}
+  OR_SESSION=${out#*$'\n'}
+  OR_SESSION=${OR_SESSION%:local}
+  export OR_TITLE OR_SESSION
+}

@@ -37,7 +37,7 @@ STUB
   [ "${NO_CHANNEL:-0}" = 1 ] && hook=""
   ( cd "$TMP/w" && env -u TELEGRAM_BOT_TOKEN -u TELEGRAM_CHAT_ID -u SLACK_WEBHOOK_URL \
       -u BUZZ_PRIVATE_KEY -u BUZZ_CHANNEL_ID -u RESEND_API_KEY -u NOTIFY_EMAIL_TO \
-      DISCORD_WEBHOOK_URL="$hook" AEON_PENDING_DIR="$TMP/w/pending" SKILL_NAME=demo-skill \
+      DISCORD_WEBHOOK_URL="$hook" DIELCLOUD_PENDING_DIR="$TMP/w/pending" AEON_PENDING_DIR="$TMP/w/pending" SKILL_NAME=demo-skill \
       bash --noprofile --norc "$TMP/step.sh" ) > "$TMP/out" 2>&1
 }
 
