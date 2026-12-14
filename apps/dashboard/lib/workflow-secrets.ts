@@ -1,8 +1,8 @@
-import { getFileContent, saveFile } from './github'
+import { getFileContent, isMissingFileError, saveFile } from './github'
 
 // Auto-allowlist MCP secret names into the workflow ALL_SECRETS blob.
 //
-// The run workflows (.github/workflows/aeon.yml + messages.yml) expose secrets to
+// The run workflows (.github/workflows/diel-cloud.yml + messages.yml) expose secrets to
 // .mcp.json ${VAR} refs and per-skill `requires:` from a single explicit
 // allowlist - a minified JSON blob under `ALL_SECRETS: >-`, one "NAME":${{
 // toJSON(secrets.NAME) }} pair per secret. It is an allowlist rather than
@@ -18,7 +18,14 @@ import { getFileContent, saveFile } from './github'
 // both workflow files. Adding a single named toJSON(secrets.NAME) keeps the same
 // safe shape the scanner already accepts.
 
-const WORKFLOW_FILES = ['.github/workflows/aeon.yml', '.github/workflows/messages.yml']
+// aeon.yml is the old runner: on a repo not synced yet it still holds the blob;
+// after the rename it is a dispatch-only shim with no blob (skipped), and a
+// missing file is skipped too.
+const WORKFLOW_FILES = [
+  '.github/workflows/diel-cloud.yml',
+  '.github/workflows/aeon.yml',
+  '.github/workflows/messages.yml',
+]
 
 // Secret names are `[A-Z_][A-Z0-9_]*` (matches the runtime loop's own extraction
 // regex). Anything else is rejected so a malformed ref can't corrupt the blob.
@@ -104,6 +111,7 @@ export async function ensureSecretsAllowlisted(names: string[]): Promise<Allowli
         result.reason = sync.reason
       }
     } catch (e) {
+      if (isMissingFileError(e)) continue // e.g. diel-cloud.yml on a repo not synced yet
       result.synced = false
       result.reason = e instanceof Error ? e.message : String(e)
     }

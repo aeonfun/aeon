@@ -29,7 +29,7 @@ function capture(
   extra: (home: string) => void = () => {},
   env: Record<string, string> = { COPYFILE_DISABLE: "1" },
 ): string {
-  const home = mkdtempSync(join(tmpdir(), "aeon-cap-"));
+  const home = mkdtempSync(join(tmpdir(), "diel-cloud-cap-"));
   for (const [rel, body] of Object.entries(files)) {
     mkdirSync(join(home, rel, ".."), { recursive: true });
     writeFileSync(join(home, rel), body);
@@ -157,7 +157,7 @@ describe("detectPaste: keys by prefix (from the manifest)", () => {
 });
 
 describe("commands come from the manifest", () => {
-  it("captures exactly the manifest cred_paths and uses its login/aeon commands", () => {
+  it("captures exactly the manifest cred_paths and uses its login/CLI commands", () => {
     for (const spec of CAPTURE_SPECS) {
       const cred = credentialsFor(spec.harness).find(c => c.secret === spec.secret)!;
       assert.deepEqual(spec.paths, cred.cred_paths);
@@ -178,7 +178,7 @@ describe("commands come from the manifest", () => {
     );
     assert.equal(captureCommand("claude", "mac"), "claude setup-token");
     assert.equal(captureCommand("pi", "mac"), null);
-    assert.equal(guideFor("codex").cli, "./aeon auth --harness codex");
+    assert.match(guideFor("codex").cli ?? "", /^\.\/(aeon|diel-cloud) auth --harness codex$/);
     assert.ok(guideFor("vibe").keys.some(k => k.url === credentialsFor("vibe")[0].get_url));
   });
 });
@@ -208,7 +208,7 @@ describe("login captures", () => {
       assert.ok(!/\s/.test(value));
       assert.deepEqual(entryNames(value).sort(), Object.keys(files).sort());
       // The runner's own restore (`base64 -d | tar xzf - -C $HOME`) reads it back intact.
-      const home = mkdtempSync(join(tmpdir(), "aeon-restore-"));
+      const home = mkdtempSync(join(tmpdir(), "diel-cloud-restore-"));
       execFileSync("sh", ["-c", 'printf "%s" "$1" | base64 -d | tar xzf - -C "$2"', "sh", value, home]);
       for (const [rel, body] of Object.entries(files))
         assert.equal(execFileSync("cat", [join(home, rel)]).toString(), body);

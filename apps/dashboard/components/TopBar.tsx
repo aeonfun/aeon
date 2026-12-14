@@ -35,7 +35,7 @@ export function viewTitle(skill: Skill | null, view: DashboardView, repo: string
   if (view === 'strategy') return 'Strategy'
   if (view === 'mcp') return 'MCP'
   if (view === 'soul') return 'Soul'
-  return repo ? (repo.split('/').pop() ?? 'Aeon') : 'Aeon'
+  return repo ? (repo.split('/').pop() ?? 'Diel Cloud') : 'Diel Cloud'
 }
 
 // A glass select: a g-chip pill with a chevron, 16px text on phones (no iOS zoom). Sized to its

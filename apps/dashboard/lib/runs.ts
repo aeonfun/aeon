@@ -8,11 +8,11 @@ type GhRunListItem = Pick<
 >
 type GhRunView = Pick<GhRunJson, 'status' | 'conclusion' | 'displayTitle' | 'jobs'>
 
-// Events that represent genuine Aeon skill activity, from the `on:` blocks of the
-// workflows Aeon owns (aeon.yml, scheduler.yml, messages.yml, chain-runner.yml).
-// Allow-listing these keeps the feed to Aeon-launched runs and structurally
+// Events that represent genuine Diel Cloud skill activity, from the `on:` blocks of the
+// workflows Diel Cloud owns (diel-cloud.yml, scheduler.yml, messages.yml, chain-runner.yml).
+// Allow-listing these keeps the feed to Diel Cloud-launched runs and structurally
 // excludes repo CI (push / pull_request) and managed noise like Dependabot.
-const AEON_EVENTS = new Set(['workflow_dispatch', 'workflow_call', 'schedule', 'repository_dispatch', 'issues'])
+const RUN_EVENTS = new Set(['workflow_dispatch', 'workflow_call', 'schedule', 'repository_dispatch', 'issues'])
 
 export interface RunLogs {
   id: string
@@ -23,7 +23,7 @@ export interface RunLogs {
   summary: string
 }
 
-// Recent Aeon-launched runs, newest first. Shared by GET /api/runs and `aeon runs ls`.
+// Recent Diel Cloud-launched runs, newest first. Shared by GET /api/runs and `diel-cloud runs ls`.
 export function listRuns(limit = 30): Run[] {
   const out = execFileSync(
     'gh',
@@ -41,8 +41,8 @@ export function listRuns(limit = 30): Run[] {
   const raw = JSON.parse(out) as GhRunListItem[]
   return (
     raw
-      // Keep only Aeon-launched runs; drop CI, Dependabot, and other managed noise.
-      .filter(r => AEON_EVENTS.has(r.event))
+      // Keep only Diel Cloud-launched runs; drop CI, Dependabot, and other managed noise.
+      .filter(r => RUN_EVENTS.has(r.event))
       // "Sync from upstream" is schedule-triggered fork maintenance, not skill activity.
       .filter(r => r.name !== 'Sync from upstream')
       .map(r => ({
@@ -58,7 +58,7 @@ export function listRuns(limit = 30): Run[] {
 
 // A single run's status plus the interesting slice of its logs: the Claude "Run"
 // step output and the trailing `## Summary` block. Shared by GET /api/runs/[id]/logs
-// and `aeon runs logs <id>`. Throws on an invalid id or a gh failure.
+// and `diel-cloud runs logs <id>`. Throws on an invalid id or a gh failure.
 export function getRunLogs(id: string): RunLogs {
   if (!/^\d+$/.test(id)) throw new Error('Invalid run ID')
 

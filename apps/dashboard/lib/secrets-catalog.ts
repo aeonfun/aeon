@@ -16,7 +16,7 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
     name: 'CLAUDE_CODE_OAUTH_TOKEN',
     group: 'Core',
     description:
-      'How Claude Code signs in - option 1 of 2. Runs Aeon on your Claude Pro/Max subscription (no per-token billing). Easiest: click Connect a model above; or run claude setup-token locally and paste the token here.',
+      'How Claude Code signs in - option 1 of 2. Runs Diel Cloud on your Claude Pro/Max subscription (no per-token billing). Easiest: click Connect a model above; or run claude setup-token locally and paste the token here.',
     either: 'auth',
   },
   {
@@ -44,37 +44,37 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
       'OpenRouter API key (sk-or-...) - dual purpose: (1) routes Claude Code through openrouter.ai (a gateway provider), and (2) the shared fallback auth for the codex, pi, vibe and kimi harnesses, which all run on OpenRouter via run-harness. One key covers all four. Create at openrouter.ai/keys',
   },
   // Native harness auth - each run-harness harness can use its own provider.
-  // OAuth captures are set by `aeon auth --harness <h>` or the dashboard's
+  // OAuth captures are set by `diel-cloud auth --harness <h>` or the dashboard's
   // Connect button, which drives the CLI login and stores the captured session.
   {
     name: 'CODEX_AUTH',
     group: 'Core',
     description:
-      'Codex (ChatGPT) login captured for CI - a base64 tar of ~/.codex/auth.json. Set it with `aeon auth --harness codex` or the dashboard "Connect ChatGPT" button (runs `codex login`, stores the session here). Runs the codex harness on your ChatGPT plan instead of OpenRouter.',
+      'Codex (ChatGPT) login captured for CI - a base64 tar of ~/.codex/auth.json. Set it with `diel-cloud auth --harness codex` or the dashboard "Connect ChatGPT" button (runs `codex login`, stores the session here). Runs the codex harness on your ChatGPT plan instead of OpenRouter.',
   },
   {
     name: 'KIMI_AUTH',
     group: 'Core',
     description:
-      'Kimi (Moonshot) device login captured for CI - a base64 tar of ~/.kimi-code/credentials and config.toml. Set it with `aeon auth --harness kimi` or the dashboard "Connect Kimi" button. Runs the kimi harness on your Moonshot account instead of OpenRouter.',
+      'Kimi (Moonshot) device login captured for CI - a base64 tar of ~/.kimi-code/credentials and config.toml. Set it with `diel-cloud auth --harness kimi` or the dashboard "Connect Kimi" button. Runs the kimi harness on your Moonshot account instead of OpenRouter.',
   },
   {
     name: 'CURSOR_API_KEY',
     group: 'Core',
     description:
-      'Cursor API key for the Cursor CLI harness. Set it here or with `aeon auth --harness cursor --key`; the key is stored as a GitHub Actions secret and never committed. Create one in Cursor settings.',
+      'Cursor API key for the Cursor CLI harness. Set it here or with `diel-cloud auth --harness cursor --key`; the key is stored as a GitHub Actions secret and never committed. Create one in Cursor settings.',
   },
   {
     name: 'HERMES_AUTH',
     group: 'Core',
     description:
-      'Hermes Nous Portal login captured for CI - a base64 tar of ~/.hermes/auth.json and config.yaml. Set it with `aeon auth --harness hermes` or the dashboard "Connect Nous Portal" button, which opens the official Nous OAuth flow and stores the resulting session.',
+      'Hermes Nous Portal login captured for CI - a base64 tar of ~/.hermes/auth.json and config.yaml. Set it with `diel-cloud auth --harness hermes` or the dashboard "Connect Nous Portal" button, which opens the official Nous OAuth flow and stores the resulting session.',
   },
   {
     name: 'FACTORY_API_KEY',
     group: 'Core',
     description:
-      'Factory API key for the Droid CLI harness. Set it here or with `aeon auth --harness droid --key`; the key is stored as a GitHub Actions secret and never committed. Create one at app.factory.ai/settings/api-keys.',
+      'Factory API key for the Droid CLI harness. Set it here or with `diel-cloud auth --harness droid --key`; the key is stored as a GitHub Actions secret and never committed. Create one at app.factory.ai/settings/api-keys.',
   },
   {
     name: 'GLM_API_KEY',
@@ -142,7 +142,7 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
     name: 'NOTIFY_EMAIL_TO',
     group: 'Email',
     description:
-      'Recipient address for the email notification channel - pairs with RESEND_API_KEY to email you (the operator) every skill notification, alongside Telegram/Discord/Slack. Optional repo variables: NOTIFY_EMAIL_FROM (default aeon@notifications.aeon.bot, must be a Resend-verified sender), NOTIFY_EMAIL_SUBJECT_PREFIX (default [Aeon]).',
+      'Recipient address for the email notification channel - pairs with RESEND_API_KEY to email you (the operator) every skill notification, alongside Telegram/Discord/Slack. Optional repo variables: NOTIFY_EMAIL_FROM (default aeon@notifications.aeon.bot, must be a Resend-verified sender), NOTIFY_EMAIL_SUBJECT_PREFIX (default [Diel Cloud]).',
   },
   // Observability - optional. Set both keys to stream every Claude Code run to a
   // Langfuse project as a trace (LLM calls, tokens, cost, prompts/responses) via

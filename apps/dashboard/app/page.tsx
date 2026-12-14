@@ -57,7 +57,7 @@ import { ImportModal } from '../components/ImportModal'
 import { ConnectModal, type SavedCredential } from '../components/ConnectModal'
 import { OnboardingChecklist, type NotifyChannel } from '../components/OnboardingChecklist'
 import { PanelError } from '../components/PanelError'
-import { AeonFrame } from '../components/AeonFrame'
+import { DielCloudFrame } from '../components/DielCloudFrame'
 import { Opener } from '../components/glass/connect/opener'
 import { useFocusTrap } from '../components/glass/connect/use-focus-trap'
 import { cn } from '@/lib/cn'
@@ -113,7 +113,7 @@ export default function Dashboard() {
   // Which packs are *visible* across the dashboard. A pack is a visibility lens:
   // by default only Core shows everywhere; enabling a pack reveals its skills in
   // the sidebar + HQ. Pure client-side view preference - it never changes what
-  // runs (that's the per-skill `enabled` toggle in aeon.yml). Persisted below.
+  // runs (that's the per-skill `enabled` toggle in diel-cloud.yml). Persisted below.
   const [enabledPacks, setEnabledPacks] = useState<string[]>(Array.from(DEFAULT_VISIBLE_PACKS))
 
   const [showImport, setShowImport] = useState(false)
@@ -235,7 +235,9 @@ export default function Dashboard() {
     restoredRepoRef.current = repo
     let saved: string[] = []
     try {
-      const raw = localStorage.getItem(`aeon.enabledPacks:${repo}`)
+      // Old `aeon.` key read as a fallback, so a saved pick survives the rename.
+      const raw =
+        localStorage.getItem(`diel-cloud.enabledPacks:${repo}`) ?? localStorage.getItem(`aeon.enabledPacks:${repo}`)
       if (raw) {
         const arr: unknown = JSON.parse(raw)
         if (Array.isArray(arr)) saved = arr.filter((k: unknown): k is string => typeof k === 'string')
@@ -338,11 +340,11 @@ export default function Dashboard() {
     const top = el.getBoundingClientRect().top
     if (top < 96) window.scrollTo({ top: top + window.scrollY - 96 })
   }, [view, selectedSkill])
-  // Keep the tab title in step with where you are: "Digest · Aeon", "Keys · Aeon"...
+  // Keep the tab title in step with where you are: "Digest · Diel Cloud", "Keys · Diel Cloud"...
   useEffect(() => {
     const sel = selectedSkill ? skills.find(s => s.name === selectedSkill) || null : null
     const label = sel || view !== 'hq' ? viewTitle(sel, view, repo) : 'HQ'
-    document.title = [...new Set([label, repo ? repo.split('/').pop() : '', 'Aeon'].filter(Boolean))].join(' · ')
+    document.title = [...new Set([label, repo ? repo.split('/').pop() : '', 'Diel Cloud'].filter(Boolean))].join(' · ')
   }, [view, selectedSkill, skills, repo])
 
   const toggleSkill = async (n: string, en: boolean) => {
@@ -500,7 +502,7 @@ export default function Dashboard() {
     }
   }
   // A credential saved from the Connect modal (paste, OpenRouter, Do it for me,
-  // Found on this machine). A login capture also switched aeon.yml's harness.
+  // Found on this machine). A login capture also switched diel-cloud.yml's harness.
   // No test run follows: the next skill run uses it.
   const onCredentialSaved = (c: SavedCredential) => {
     if (c.secret) markSecretSet(c.secret, 'Core')
@@ -571,7 +573,7 @@ export default function Dashboard() {
       try {
         if (repo)
           localStorage.setItem(
-            `aeon.enabledPacks:${repo}`,
+            `diel-cloud.enabledPacks:${repo}`,
             JSON.stringify(next.filter(k => !DEFAULT_VISIBLE_PACKS.has(k))),
           )
       } catch {}
@@ -695,7 +697,7 @@ export default function Dashboard() {
 
   // --- Derived ---
   const skill = selectedSkill ? skills.find(s => s.name === selectedSkill) || null : null
-  // Any model/provider key set means Aeon can authenticate - the "Auth" CTA hides.
+  // Any model/provider key set means Diel Cloud can authenticate - the "Auth" CTA hides.
   // Harness-aware: the grok harness needs its OWN auth (X-account session or an
   // xAI key), so a Claude token doesn't count when grok is selected - that's what
   // surfaces the Auth CTA → "Connect X account". Derived from live `secrets`.
@@ -722,7 +724,7 @@ export default function Dashboard() {
   })
   const enabledCount = visibleSkills.filter(s => s.enabled).length
   // "Skills picked" on the setup checklist: a skill the operator turned on
-  // beyond heartbeat, which a fresh aeon.yml ships enabled.
+  // beyond heartbeat, which a fresh diel-cloud.yml ships enabled.
   const skillsPicked = skills.some(s => s.enabled && s.name !== 'heartbeat')
   const workingCount = runs.filter(r => r.status === 'in_progress').length
 
@@ -739,7 +741,7 @@ export default function Dashboard() {
   }
   const ready = !loading && !error
   const frame = (body: React.ReactNode) => (
-    <AeonFrame
+    <DielCloudFrame
       navLead={
         ready ? (
           <div className="hidden items-center gap-2 lg:flex">
@@ -750,7 +752,7 @@ export default function Dashboard() {
       navExtra={ready ? <RepoActions tone="nav" {...repoActions} /> : undefined}
     >
       {body}
-    </AeonFrame>
+    </DielCloudFrame>
   )
 
   if (loading) return frame(<LoadingScreen />)

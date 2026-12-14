@@ -1,5 +1,5 @@
 /**
- * OpenTelemetry registration for the Aeon dashboard.
+ * OpenTelemetry registration for the Diel Cloud dashboard.
  *
  * Opt-in + no-op, mirroring scripts/langfuse-otel.sh: nothing is exported unless
  * OTEL_EXPORTER_OTLP_ENDPOINT is set. `@vercel/otel` reads the standard OTEL_*
@@ -15,5 +15,5 @@
 export async function register() {
   if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) return
   const { registerOTel } = await import('@vercel/otel')
-  registerOTel({ serviceName: process.env.OTEL_SERVICE_NAME || 'aeon-dashboard' })
+  registerOTel({ serviceName: process.env.OTEL_SERVICE_NAME || 'diel-cloud-dashboard' })
 }

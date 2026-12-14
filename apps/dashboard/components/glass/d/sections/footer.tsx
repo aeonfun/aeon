@@ -60,7 +60,7 @@ export function Footer({ home = '#top' }: { home?: string } = {}) {
                   <ul className="mt-2 sm:mt-3">
                     {col.links.map(l => (
                       <li key={l.href}>
-                        {/* TextLink: an outside link (Run Aeon, on Connect) opens a new tab, as from the nav. */}
+                        {/* TextLink: an outside link (Run Diel Cloud, on Connect) opens a new tab, as from the nav. */}
                         <TextLink
                           href={l.href}
                           className="-mx-2 inline-flex min-h-9 items-center rounded-lg px-2 text-[14px] transition-[color] sm:min-h-11 sm:text-[15px] duration-150 hover:text-muted-foreground"

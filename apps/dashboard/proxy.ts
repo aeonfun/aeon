@@ -14,9 +14,9 @@ import { gateRequest } from '@/lib/security/api-gate'
  * unauthenticated-write surface without this gate.
  *
  * Operators can extend the allowlist via
- * `AEON_DASHBOARD_ALLOWED_HOSTS=host1,host2,…` or bypass the gate
- * entirely via `AEON_DASHBOARD_ALLOW_ANY_HOST=1` (intended only for
- * trusted-reverse-proxy setups).
+ * `DIELCLOUD_DASHBOARD_ALLOWED_HOSTS=host1,host2,…` or bypass the gate
+ * entirely via `DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1` (intended only for
+ * trusted-reverse-proxy setups). The old AEON_DASHBOARD_* names still work.
  */
 export function proxy(req: NextRequest) {
   const rejected = gateRequest(req)

@@ -12,7 +12,7 @@ import { MenuActions, MenuOverlay, MenuToggle } from '@/components/glass/d/menu'
 import { Footer } from '@/components/glass/d/sections/footer'
 import { site } from '@/content/d-site'
 
-function AeonNav({ lead, extra }: { lead?: React.ReactNode; extra?: React.ReactNode }) {
+function DielCloudNav({ lead, extra }: { lead?: React.ReactNode; extra?: React.ReactNode }) {
   const [scrolled, setScrolled] = useState(false)
   // Past the sky: the content columns can reach the strip above the bar.
   const [pastSky, setPastSky] = useState(false)
@@ -62,11 +62,11 @@ function AeonNav({ lead, extra }: { lead?: React.ReactNode; extra?: React.ReactN
         >
           <Link
             href="/"
-            aria-label="Aeon - dashboard home"
+            aria-label="Diel Cloud - dashboard home"
             className="d-turn relative -ml-1 flex h-11 min-w-0 shrink-0 items-center gap-2.5 rounded-full px-1"
           >
             <MetalMark className="size-8" />
-            <span className="font-display text-[1.6rem] leading-none tracking-[-0.02em] italic">Aeon</span>
+            <span className="font-display text-[1.6rem] leading-none tracking-[-0.02em] italic">Diel Cloud</span>
           </Link>
           {lead && <div className="ml-3 flex min-w-0 items-center gap-2 group-data-[menu-open]/nav:hidden">{lead}</div>}
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -81,7 +81,7 @@ function AeonNav({ lead, extra }: { lead?: React.ReactNode; extra?: React.ReactN
   )
 }
 
-export function AeonFrame({
+export function DielCloudFrame({
   navLead,
   navExtra,
   children,
@@ -100,7 +100,7 @@ export function AeonFrame({
       >
         {site.ui.skipToContent}
       </a>
-      <AeonNav lead={navLead} extra={navExtra} />
+      <DielCloudNav lead={navLead} extra={navExtra} />
       <main id="main">
         {/* The nav turns to glass once this leaves the screen. */}
         <div id="top" aria-hidden className="absolute top-0 left-0 h-4 w-px" />

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: result.chatId,
-          text: 'Aeon is linked to this chat. Notifications will arrive here.',
+          text: 'Diel Cloud is linked to this chat. Notifications will arrive here.',
         }),
       }).catch(() => {})
     }

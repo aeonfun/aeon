@@ -1,5 +1,13 @@
 import { NextResponse } from 'next/server'
-import { createFile, getFileContent, updateFile, commitAndPush, withFileLock } from '@/lib/github'
+import {
+  createFile,
+  getFileContent,
+  updateFile,
+  commitAndPush,
+  withFileLock,
+  configFile,
+  CONFIG_LOCK,
+} from '@/lib/github'
 import { errorResponse, syncFields } from '@/lib/http'
 import { isRecord, slugify } from '@/lib/utils'
 import { assertSkillDestPath, deriveSkillName, isOsJunk } from '@/lib/skill-upload'
@@ -115,24 +123,29 @@ export async function POST(request: Request) {
 
     let configUpdated = true
     let configError: string | undefined
-    // Locked so this read-modify-write of aeon.yml can't interleave with another
+    // Locked so this read-modify-write of the config can't interleave with another
     // request's own unlocked read-modify-write of the same file (see withFileLock).
-    const sync = await withFileLock('aeon.yml', async () => {
+    const sync = await withFileLock(CONFIG_LOCK, async () => {
+      let file = ''
       try {
-        const config = await getFileContent('aeon.yml')
+        file = await configFile()
+        const config = await getFileContent(file)
         const updated = addSkillToConfig(config.content, skillName)
         if (updated !== config.content) {
-          await updateFile('aeon.yml', updated, config.sha, `chore: add ${skillName} to config`)
+          await updateFile(file, updated, config.sha, `chore: add ${skillName} to config`)
         }
       } catch (e: unknown) {
-        // The aeon.yml write is a real GitHub-API/file-IO boundary that can throw;
+        // The config write is a real GitHub-API/file-IO boundary that can throw;
         // the skill files are already on disk, so don't fail the whole upload —
         // but surface it instead of swallowing it silently.
         configUpdated = false
-        configError = e instanceof Error ? e.message : 'Failed to update aeon.yml'
-        console.error('upload: failed to add %s to aeon.yml:', skillName, e)
+        configError = e instanceof Error ? e.message : 'Failed to update the config'
+        console.error('upload: failed to add %s to the config:', skillName, e)
       }
-      return commitAndPush(['aeon.yml', `skills/${skillName}`], `feat: upload ${skillName} skill`)
+      return commitAndPush(
+        file ? [file, `skills/${skillName}`] : [`skills/${skillName}`],
+        `feat: upload ${skillName} skill`,
+      )
     })
 
     // Detect secrets referenced in skill content

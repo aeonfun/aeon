@@ -1,7 +1,7 @@
 // Single source of truth for the LLM-gateway providers. Each one routes Claude
 // Code at a fixed base URL via its mapped repo secret; the workflow resolves
 // which provider is live at run time (scripts/llm-gateway.sh), so the dashboard
-// keeps aeon.yml's gateway.provider on `auto` rather than pinning one.
+// keeps diel-cloud.yml's gateway.provider on `auto` rather than pinning one.
 //
 // Add a provider HERE and it flows everywhere: the GatewayProvider union and
 // GATEWAY_PROVIDERS list (lib/types), CLAUDE_AUTH_SECRETS (lib/constants), the
@@ -10,7 +10,7 @@ export const GATEWAY_REGISTRY = {
   bankr: { label: 'Bankr', secretName: 'BANKR_LLM_KEY', prefixes: ['bk_'], domain: 'bankr.bot' },
   openrouter: { label: 'OpenRouter', secretName: 'OPENROUTER_API_KEY', prefixes: ['sk-or-'], domain: 'openrouter.ai' },
   // UsePod and Venice have no distinctive key/token prefix, so they can't be
-  // detected from the key alone — they must be pinned explicitly (`aeon config
+  // detected from the key alone — they must be pinned explicitly (`diel-cloud config
   // set gateway <provider>`). (UsePod's token is embedded in the base URL by the
   // workflow, not sent as a header.)
   usepod: { label: 'UsePod', secretName: 'USEPOD_TOKEN', prefixes: [], domain: 'usepod.ai' },

@@ -19,6 +19,8 @@ import {
   removeSkillFromConfig,
   addSkillToConfig,
   upsertSkillInConfig,
+  configKey,
+  skillConfig,
 } from "./config";
 
 // ── Minimal valid config ─────────────────────────────────────────────
@@ -29,7 +31,7 @@ const MINIMAL_YAML = `skills:
 model: claude-sonnet-5-5
 `;
 
-const FULL_YAML = `# Aeon configuration
+const FULL_YAML = `# Diel Cloud configuration
 skills:
   morning-brief: { enabled: false, schedule: "0 7 * * *" }
   market-pulse: { enabled: true, schedule: "0 12 * * *", model: "claude-sonnet-5-5" }
@@ -386,7 +388,7 @@ describe("round-trip config mutations", () => {
 
 describe("upsertSkillInConfig", () => {
   it("creates and enables an entry that does not exist yet", () => {
-    // The regression: updateSkillInConfig no-ops here, so `aeon skills enable`
+    // The regression: updateSkillInConfig no-ops here, so `diel-cloud skills enable`
     // silently did nothing for a freshly created SKILL.md.
     assert.equal(updateSkillInConfig(MINIMAL_YAML, "brand-new", { enabled: true }), MINIMAL_YAML);
 
@@ -426,7 +428,7 @@ describe("upsertSkillInConfig", () => {
 
 // ── Scheduler parseability ───────────────────────────────────────────
 //
-// .github/workflows/scheduler.yml reads aeon.yml with a bash regex that only
+// .github/workflows/scheduler.yml reads diel-cloud.yml with a bash regex that only
 // matches a DOUBLE-QUOTED cron:
 //     [[ "$INLINE" =~ schedule:\ *\"([^\"]+)\" ]]
 // An unquoted `schedule: 0 12 * * *` is valid YAML but invisible to it, and the
@@ -461,7 +463,7 @@ describe("generated entries are readable by the scheduler", () => {
     assert.match(scheduleLine(yaml, "market-pulse"), SCHEDULER_INLINE_RE);
   });
 
-  // The other CI readers (chain-runner var, resolve-harness.sh harness, aeon.yml
+  // The other CI readers (chain-runner var, resolve-harness.sh harness, diel-cloud.yml
   // model) also only match `key: "value"`. A key the entry did not have yet used
   // to be written plain, so a dashboard/CLI edit was silently ignored in CI.
   it("updateSkillInConfig double-quotes new var/model/harness keys", () => {
@@ -486,5 +488,26 @@ describe("generated entries are readable by the scheduler", () => {
     );
     assert.match(line, SCHEDULER_INLINE_RE);
     assert.match(line, /model: "claude-opus-5-5"/);
+  });
+});
+
+// ── Renamed skills read and write their old key ─────────────────────
+
+describe("configKey / skillConfig (renamed skills)", () => {
+  const OLD_KEY = `skills:
+  aeon-update: { enabled: true, schedule: "0 6 * * 1" }
+  heartbeat: { enabled: true, schedule: "0 12 * * *" }
+`;
+  it("a new name falls back to its old key when only that one is set", () => {
+    const config = parseConfig(OLD_KEY);
+    assert.equal(configKey(config, "diel-cloud-update"), "aeon-update");
+    assert.equal(skillConfig(config, "diel-cloud-update")?.schedule, "0 6 * * 1");
+  });
+  it("the new key wins once it is there, and other names map to themselves", () => {
+    const config = parseConfig(`${OLD_KEY}  diel-cloud-update: { enabled: false, schedule: "0 7 * * 1" }\n`);
+    assert.equal(configKey(config, "diel-cloud-update"), "diel-cloud-update");
+    assert.equal(configKey(config, "heartbeat"), "heartbeat");
+    assert.equal(configKey(config, "weekly-card"), "weekly-card");
+    assert.equal(skillConfig(config, "missing"), undefined);
   });
 });

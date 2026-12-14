@@ -219,7 +219,7 @@ export function ConnectModal({ harness, patSet, onClose, onSaved, onGoToSecret }
     setError('')
     setOrLink('')
     stopOpenRouter.current?.()
-    const popup = window.open('', 'aeon-openrouter', 'width=520,height=760')
+    const popup = window.open('', 'diel-cloud-openrouter', 'width=520,height=760')
     const { ok, data } = await postJson<{ url?: string; state?: string; error?: string }>('/api/openrouter-auth', {
       harness,
     })
@@ -265,7 +265,7 @@ export function ConnectModal({ harness, patSet, onClose, onSaved, onGoToSecret }
     }
     const onMessage = (e: MessageEvent) => {
       const m = e.data as { type?: string; state?: string } | null
-      if (m?.type === 'aeon-openrouter' && m.state === state) check()
+      if (m?.type === 'diel-cloud-openrouter' && m.state === state) check()
     }
     window.addEventListener('message', onMessage)
     const started = Date.now()
@@ -286,7 +286,7 @@ export function ConnectModal({ harness, patSet, onClose, onSaved, onGoToSecret }
       ) : (
         <>
           <p className={cn(BODY, 'mb-6')}>
-            Give Aeon a model to run on. It is saved as an encrypted GitHub secret, and the next run uses it.
+            Give Diel Cloud a model to run on. It is saved as an encrypted GitHub secret, and the next run uses it.
           </p>
 
           {/* Step 1 */}
@@ -326,8 +326,8 @@ export function ConnectModal({ harness, patSet, onClose, onSaved, onGoToSecret }
                   {guide.cli && (
                     <>
                       {' '}
-                      Inside your Aeon folder? <code className={cn(INLINE_CODE, 'whitespace-nowrap')}>{guide.cli}</code>{' '}
-                      does it all.
+                      Inside your Diel Cloud folder?{' '}
+                      <code className={cn(INLINE_CODE, 'whitespace-nowrap')}>{guide.cli}</code> does it all.
                     </>
                   )}
                 </p>

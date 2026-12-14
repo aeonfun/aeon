@@ -3,7 +3,7 @@ import { errorResponse } from '@/lib/http'
 import { runSkill } from '@/lib/run-skill'
 
 // The name validation, var/model sanitization, install-skill PR-permission
-// guarantee, and gh dispatch live in lib/run-skill.ts so `aeon skills run` and
+// guarantee, and gh dispatch live in lib/run-skill.ts so `diel-cloud skills run` and
 // this route dispatch identically.
 export async function POST(request: Request, { params }: { params: Promise<{ name: string }> }) {
   try {

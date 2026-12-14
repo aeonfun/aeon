@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const harness = typeof body.harness === 'string' && /^[a-z]+$/.test(body.harness) ? body.harness : 'claude'
     const origin = request.headers.get('origin') || new URL(request.url).origin
     const repo = ghArgsRepo()[1]
-    const label = `Aeon${repo ? ` (${repo})` : ''}`
+    const label = `Diel Cloud${repo ? ` (${repo})` : ''}`
     return NextResponse.json(await startFlow(getConnectStore(), { origin, harness, label }))
   } catch (error: unknown) {
     return errorResponse(error, 'Failed to start OpenRouter connect')

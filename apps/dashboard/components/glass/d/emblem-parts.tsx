@@ -1,4 +1,4 @@
-// The two parts of Aaron's aeon mark, each on its own, for pages that use the star in one
+// The two parts of Aaron's Diel Cloud mark, each on its own, for pages that use the star in one
 // place and the ouroboros in another. Same exact paths as components/emblem-tile.tsx (no
 // redraw); only the viewBox is cropped tight to each part so it can be sized and placed freely.
 import { useId, type SVGProps } from 'react'
