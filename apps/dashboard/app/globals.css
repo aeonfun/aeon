@@ -6,7 +6,7 @@
 @source "../content/**/*.{ts,tsx}";
 
 /* ==========================================================================
-   DIEL CLOUD DASHBOARD - the www.aeon.fun "glass" look (same as Aeon Connect).
+   DIEL CLOUD DASHBOARD - the www.aeon.fun "glass" look (same as the hosted Diel Cloud dashboard).
    This is the website's app/globals.css (Tailwind tokens, shadcn base, easing, reduced motion);
    the glass tokens and surfaces live in theme.css + skin.css (copied verbatim, scoped to
    [data-variant="v94"][data-skin="glass"]), the type in components/glass/type/type.css.

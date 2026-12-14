@@ -4,7 +4,7 @@
 // restart (the operator just clicks again, or the run log is read again).
 //
 // The local dashboard is one Node process, so an in-memory map is enough. The
-// hosted fork (aeon-connect) runs serverless with Upstash Redis, so callers only
+// hosted Diel Cloud dashboard (repo aeon-connect) runs serverless with Upstash Redis, so callers only
 // ever talk to the KvStore interface below; the hosted port swaps in a Redis
 // implementation (SET key value EX ttl / GET / GETDEL / DEL) and nothing else
 // changes.

@@ -2,7 +2,7 @@
 
 The local web UI for running Diel Cloud — enable skills, browse community packs, set schedules, manage secrets, pick the agent harness and per-skill model, and watch skill output in real time. It's the first screen you see after `./diel-cloud`, and the one that turns "edit `diel-cloud.yml` and `skills.json` by hand" into point-and-click.
 
-> **Don't want to run it locally?** [Aeon Connect](https://www.aeon.fun/connect) is the hosted, multi-tenant version of this same UI: sign in with GitHub and it creates your instance, connects a model, and lets you pick skills from the browser, through a GitHub App instead of your `gh` login.
+> **Don't want to run it locally?** [The hosted Diel Cloud dashboard](https://www.aeon.fun/connect) is the multi-tenant version of this same UI: sign in with GitHub and it creates your instance, connects a model, and lets you pick skills from the browser, through a GitHub App instead of your `gh` login.
 
 ## What it is
 
@@ -87,7 +87,7 @@ The gate also rejects state-changing requests whose `Origin` isn't allowlisted. 
 - **Frontend:** Next.js App Router (`app/`) with React client components in `components/`. State is the repo itself — the UI reads `catalog/skills.json`, `catalog/packs.json`, `diel-cloud.yml` (or `aeon.yml` on a fork that has not moved yet), and `STRATEGY.md`, and writes back through the API.
 - **API:** route handlers under `app/api/*` are the only place the dashboard touches your repo. They shell out to `gh` (`lib/gh.ts`) for secrets, workflow dispatch, and content reads, and run behind the loopback gate (`proxy.ts`).
 - **Skill output feed:** skill runs drop json-render specs into `outputs/`; the feed renders them as cards with a small built-in spec renderer (`components/SpecNode.tsx`). `./notify-jsonrender` (a post-run workflow step) produces those specs.
-- **Deploy:** the repo auto-deploys `apps/dashboard/` to Vercel on push to `main` — no manual step. Run it locally with `./diel-cloud`; for a hosted, sign-in-with-GitHub version of the same UI, use [Aeon Connect](https://www.aeon.fun/connect).
+- **Deploy:** the repo auto-deploys `apps/dashboard/` to Vercel on push to `main` — no manual step. Run it locally with `./diel-cloud`; for a hosted, sign-in-with-GitHub version of the same UI, use [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect).
 
 ## Sandbox / deployment note
 

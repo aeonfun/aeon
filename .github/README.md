@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
-  <a href="https://www.aeon.fun/connect"><img src="../docs/assets/btn-run.svg" alt="Run now: start your Diel Cloud agent in the browser with Aeon Connect" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://www.aeon.fun/connect"><img src="../docs/assets/btn-run.svg" alt="Run now: start your Diel Cloud agent in the browser" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://github.com/aeonfun/diel-cloud/stargazers"><img src="../docs/assets/btn-star.svg" alt="Star Diel Cloud on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://www.aeon.fun"><img src="../docs/assets/btn-site.svg" alt="aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://www.aeon.fun/docs"><img src="../docs/assets/btn-docs.svg" alt="Diel Cloud docs" height="34" align="absmiddle"></a>&nbsp;&nbsp;
@@ -45,7 +45,7 @@
   <img src="../docs/assets/quickstart-diel-cloud.jpg" alt="Quick start in four steps: Sign in, Connect, Pick, Run. 1 Sign in - log in with GitHub at www.aeon.fun/connect and get your own repo. 2 Connect - connect a model, such as your Claude subscription. 3 Pick skills - toggle skills on and set their schedule. 4 Runs itself - Diel Cloud runs unattended on GitHub Actions." width="100%" />
 </p>
 
-**In your browser (recommended): [Aeon Connect](https://www.aeon.fun/connect).** Sign in with GitHub at **[www.aeon.fun/connect](https://www.aeon.fun/connect)** and click **Create your aeon**: it makes **your own repo** (public = a fork of `aeonfun/diel-cloud`, free Actions minutes; private = a copy, on your own minutes) and turns GitHub Actions on. Install the [Aeon Connect GitHub App](https://github.com/apps/aeon-connect) on that one repo (GitHub's page opens with it pre-selected), then **connect a model** (a Claude subscription token from `claude setup-token`, an API key, a ChatGPT login, or OpenRouter in one click), **pick skills**, and press **Run**. Keys go straight into your repo's encrypted secrets; Aeon Connect only hosts the dashboard, and every run happens on your own GitHub Actions.
+**In your browser (recommended): [the Diel Cloud dashboard](https://www.aeon.fun/connect).** Sign in with GitHub at **[www.aeon.fun/connect](https://www.aeon.fun/connect)** and click **Create your Diel Cloud agent**: it makes **your own repo** (public = a fork of `aeonfun/diel-cloud`, free Actions minutes; private = a copy, on your own minutes) and turns GitHub Actions on. Install the [Diel Cloud GitHub App](https://github.com/apps/aeon-connect) on that one repo (GitHub's page opens with it pre-selected), then **connect a model** (a Claude subscription token from `claude setup-token`, an API key, a ChatGPT login, or OpenRouter in one click), **pick skills**, and press **Run**. Keys go straight into your repo's encrypted secrets; the hosted Diel Cloud dashboard only hosts the UI, and every run happens on your own GitHub Actions.
 
 **Using a coding agent?** Paste this into Claude Code, Codex, Hermes or OpenClaw: `read https://www.aeon.fun/skills/aeon.md and follow the instructions to set up your Diel Cloud agent`.
 
@@ -68,7 +68,7 @@ git clone https://github.com/aeonfun/diel-cloud && cd diel-cloud
 <details>
 <summary><strong>Prefer to do it by hand?</strong></summary>
 
-1. Click **Use this template** on [the repo page](https://github.com/aeonfun/diel-cloud) (keep it public; Actions minutes are free). A template copy starts with GitHub Actions on. If you fork by hand instead, open the fork's **Actions** tab and enable workflows first: a fork starts with Actions off and its schedules never fire until you do. ([Aeon Connect](https://www.aeon.fun/connect) forks public instances and turns Actions on for you.)
+1. Click **Use this template** on [the repo page](https://github.com/aeonfun/diel-cloud) (keep it public; Actions minutes are free). A template copy starts with GitHub Actions on. If you fork by hand instead, open the fork's **Actions** tab and enable workflows first: a fork starts with Actions off and its schedules never fire until you do. ([The Diel Cloud dashboard](https://www.aeon.fun/connect) forks public instances and turns Actions on for you.)
 2. Clone it and point `gh` at it - without this, secrets you set land on `aeonfun/diel-cloud` instead of your repo:
 
    ```bash
@@ -87,7 +87,7 @@ Everything is also a `./diel-cloud` command ([CLI](../apps/cli/README.md)) or a 
 <details>
 <summary><strong>No admin rights / can't install <code>gh</code>?</strong></summary>
 
-You don't need either: [Aeon Connect](https://www.aeon.fun/connect) sets everything up from the browser. For the terminal path, grab the `gh_*_macOS_arm64.zip` (or your platform's binary) from [github.com/cli/cli/releases](https://github.com/cli/cli/releases) and drop it on your `PATH` (e.g. `~/.local/bin`). Then `gh auth login`.
+You don't need either: [the Diel Cloud dashboard](https://www.aeon.fun/connect) sets everything up from the browser. For the terminal path, grab the `gh_*_macOS_arm64.zip` (or your platform's binary) from [github.com/cli/cli/releases](https://github.com/cli/cli/releases) and drop it on your `PATH` (e.g. `~/.local/bin`). Then `gh auth login`.
 
 </details>
 
@@ -196,7 +196,7 @@ Read-only skills can't touch the repo, irreversible actions fail closed, an opti
 
 Muse, Grok, and Hermes Cloud run around the clock too, but on their own servers, and they train on your chats unless you opt out ([Muse](https://www.engadget.com/2256577/how-to-get-started-with-meta-s-new-ai-agent-muse/), [Grok](https://x.ai/legal/faq), [Hermes Cloud](https://portal.nousresearch.com/privacy)). Diel Cloud runs on your own GitHub Actions: memory is files in your repo, keys are your repo's encrypted secrets, there is no Diel Cloud server in the loop, and nothing is sent anywhere unless you point tracing at your own collector. Keep it fully private with a **private** instance ([two-repo strategy](../docs/CONFIGURATION.md#two-repo-strategy)) and your own model key - your model provider's terms still apply.
 
-The hosted MCP server is opt-in: when you connect it, Aeon Connect reads what you ask for (runs, outputs, memory) from your repo and hands it to your chat client.
+The hosted MCP server is opt-in: when you connect it, the Diel Cloud dashboard reads what you ask for (runs, outputs, memory) from your repo and hands it to your chat client.
 
 ---
 
@@ -216,7 +216,7 @@ skills:
 
 Full reference - scheduling, `var`, models, [authentication](../docs/CONFIGURATION.md#authentication), [notification channels](../docs/CONFIGURATION.md#notifications), API keys, guardrails: **[Configuration](../docs/CONFIGURATION.md)**.
 
-**GitHub permissions:** the built-in `GITHUB_TOKEN` covers same-repo work; add **one classic PAT** as `GH_GLOBAL` with **`repo`** + **`workflow`** scopes to drive every cross-repo, private, disclosure, and workflow-editing skill. No `read:org` / `admin:org`. See [Cross-repo access](../docs/CONFIGURATION.md#cross-repo-access). Set up with [Aeon Connect](https://www.aeon.fun/connect)? The dashboard reaches your repo through the Aeon Connect GitHub App, so no PAT is needed to get going; `GH_GLOBAL` is only for the cross-repo skills above.
+**GitHub permissions:** the built-in `GITHUB_TOKEN` covers same-repo work; add **one classic PAT** as `GH_GLOBAL` with **`repo`** + **`workflow`** scopes to drive every cross-repo, private, disclosure, and workflow-editing skill. No `read:org` / `admin:org`. See [Cross-repo access](../docs/CONFIGURATION.md#cross-repo-access). Set up with [the Diel Cloud dashboard](https://www.aeon.fun/connect)? It reaches your repo through the Diel Cloud GitHub App, so no PAT is needed to get going; `GH_GLOBAL` is only for the cross-repo skills above.
 
 ---
 

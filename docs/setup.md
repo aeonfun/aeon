@@ -17,7 +17,7 @@ You don't have to learn `diel-cloud.yml`, cron syntax, or the CLI flags. Mention
 
 | Mode | Ask it when you want to… |
 |---|---|
-| **Start** | Stand up a brand-new instance and get one real notification on your phone, fast (it sends you to [Aeon Connect](https://www.aeon.fun/connect) if you'd rather not use a terminal) |
+| **Start** | Stand up a brand-new instance and get one real notification on your phone, fast (it sends you to [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect) if you'd rather not use a terminal) |
 | **Reschedule** | Change when a skill runs, its cadence, or what it focuses on ("move the digest to 7am", "weekdays only") |
 | **Unblock** | Figure out why a skill "didn't run" — it walks the ordered checklist (disabled? invalid cron? Actions off? wrong repo?) |
 | **Chat → skill** | Turn something you just did in the agent into a scheduled skill |
@@ -56,7 +56,7 @@ codex plugin marketplace add aeonfun/diel-cloud
 codex plugin add diel-cloud@diel-cloud
 ```
 
-From version 0.2.0, the plugin also bundles the [hosted Aeon Connect MCP connection](https://www.aeon.fun/connect/mcp) and a `get-started` onboarding skill. Sign in with GitHub and choose your agent repo, then ask it to check setup, run a skill, follow a run or read its output. Onboarding names missing keys without reading their values and offers a first `heartbeat` run. Changes to skills, strategy, soul, packs or instance settings require confirmation. Switching reaches only other Diel Cloud repos you allowed when connecting. See the [plugin README](../plugin/README.md).
+From version 0.2.0, the plugin also bundles the [hosted Diel Cloud MCP connection](https://www.aeon.fun/connect/mcp) and a `get-started` onboarding skill. Sign in with GitHub and choose your agent repo, then ask it to check setup, run a skill, follow a run or read its output. Onboarding names missing keys without reading their values and offers a first `heartbeat` run. Changes to skills, strategy, soul, packs or instance settings require confirmation. Switching reaches only other Diel Cloud repos you allowed when connecting. See the [plugin README](../plugin/README.md).
 
 ### Option C - install it globally by hand (use it from any folder)
 
@@ -76,7 +76,7 @@ The skill is a standard `SKILL.md` (plus a `references/` folder). Any agent that
 
 Five front doors, one engine - all of them work on the same repo, `diel-cloud.yml` and secrets (the hosted MCP server never reads or writes secret values):
 
-- **Aeon Connect** ([www.aeon.fun/connect](https://www.aeon.fun/connect)) - the dashboard, hosted: sign in with GitHub, create your repo, connect a model, pick skills. Nothing to install; best for a first run. See [Quick start](../.github/README.md#quick-start).
+- **Diel Cloud in your browser** ([www.aeon.fun/connect](https://www.aeon.fun/connect)) - the dashboard, hosted: sign in with GitHub, create your repo, connect a model, pick skills. Nothing to install; best for a first run. See [Quick start](../.github/README.md#quick-start).
 - **Hosted MCP** ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) - drive an existing agent from ChatGPT, Claude, Claude Code or Cursor: add the URL as a connector, sign in with GitHub, then run skills, read output and memory, and edit strategy and soul from the chat. See [Hosted or local?](../apps/mcp-server/README.md#hosted-or-local).
 - **Local dashboard** (`./diel-cloud` → `localhost:5555`) - the same click-driven UI, run from your clone.
 - **CLI** (`./diel-cloud skills …`, `./diel-cloud secrets …`) — scriptable, `--json`-friendly. See [Command line](../apps/cli/README.md).
