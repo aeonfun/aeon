@@ -1,6 +1,6 @@
 # Diel Cloud operator console (plugin)
 
-> Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company.
+> AI agents that ship PRs, find bugs and write your reports, 24/7.
 
 The operator-facing skill for [Diel Cloud](https://github.com/aeonfun/diel-cloud). This
 plugin ships that skill so you can drive a Diel Cloud instance straight from your
