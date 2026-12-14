@@ -395,11 +395,12 @@ def _rhs_after_assign(line: str, eq_end: int) -> str:
 
 # Every name reference on a line: `${name}`, `$name` (the whole word, so alias
 # `K` is not read inside `$KUBE_TOKEN`), or a bare `name` token for JS/Python
-# arguments (not a member access like `obj.name` or `name.prop`).
+# arguments (not a member access like `obj.name` or `name.prop`, and not a URL
+# path segment like `/K/v1`, which is literal text).
 _NAME_REF = re.compile(
     r"\$\{\s*([A-Za-z_]\w*)\s*\}"
     r"|\$([A-Za-z_]\w*)"
-    r"|(?<![\w$.])([A-Za-z_]\w*)(?![\w.])"
+    r"|(?<![\w$./])([A-Za-z_]\w*)(?![\w./])"
 )
 # Cheap pre-filter: if no word on the line is a tracked alias, skip the
 # precise (and slower, look-around) reference scan entirely.

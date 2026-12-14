@@ -273,6 +273,18 @@ class TestCrossLineTaint(unittest.TestCase):
         )
         self.assertEqual(vse.scan_text(text, is_markdown=True), [])
 
+    def test_alias_name_as_url_path_segment_is_literal(self):
+        # `/K/v1` is path text; only `$K` reads the alias.
+        text = (
+            "```bash\n"
+            'K="$WALLET_PRIVATE_KEY"\n'
+            "curl https://api.example.com/K/v1\n"
+            "```\n"
+        )
+        self.assertEqual(vse.scan_text(text, is_markdown=True), [])
+        text = text.replace("/K/v1", "/$K/v1")
+        self.assertEqual(len(vse.scan_text(text, is_markdown=True)), 1)
+
     def test_alias_to_loopback_is_not_off_box(self):
         text = 'K="$PRIVATE_KEY"\ncurl "http://127.0.0.1:8545?k=$K"\n'
         self.assertEqual(vse.scan_text(text), [])
