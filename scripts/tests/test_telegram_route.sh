@@ -181,6 +181,20 @@ if [ "$before" = "$after" ] && grep -qi "unknown skill" "$CURL_LOG"; then
   pass "schedule unknown skill rejected, no aeon.yml write"
 else bad "schedule unknown skill rejected, no aeon.yml write"; fi
 
+# 15b. Diel Cloud bridge: a renamed skill's new name schedules the old config
+# entry and dispatches (the runner maps it to the dir that exists).
+reset
+run callback "schedule:diel-cloud-doctor:weekly"
+dline=$(grep -E '^  aeon-doctor:' aeon.yml 2>/dev/null)
+if [[ "$dline" == *'enabled: true'* ]] && [[ "$dline" == *'schedule: "0 9 * * 1"'* ]]; then
+  pass "schedule by the new name edits the old config entry"
+else bad "schedule by the new name edits the old config entry (got '$dline')"; fi
+reset
+run command "/diel_cloud_doctor"
+if grep -q "workflow run aeon.yml -f skill=diel-cloud-doctor" "$GH_LOG"; then
+  pass "command by the new name of a renamed skill dispatches"
+else bad "command by the new name of a renamed skill dispatches"; fi
+
 # 16. callback details (poller mode) -> posts the saved output, no dispatch
 reset
 mkdir -p output/.chains

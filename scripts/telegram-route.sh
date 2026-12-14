@@ -35,7 +35,20 @@ CALLBACK_ACTIONS="run snooze mute save dismiss schedule details"
 
 # --- helpers ---------------------------------------------------------------
 
+# Diel Cloud name resolver: config file (legacy aeon.yml while it exists) and
+# old/new skill names (scripts/lib/skill-aliases.json).
+# shellcheck source=scripts/lib/names.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/names.sh"
+CONFIG_FILE="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)"
+CONFIG_FILE="${CONFIG_FILE#./}"
+
 log() { echo "route: $*" >&2; }
+
+# A skill name is known when its dir exists under either name (an old key runs
+# the renamed dir; the runner does the same mapping).
+skill_known() {
+  [ -d "skills/$(dielcloud_skill_name "$1" .)" ]
+}
 
 # Send a plain message back to the owner chat. Best-effort; never fatal.
 send_tg() {
@@ -57,7 +70,7 @@ dispatch_skill() {
     send_tg "Unknown command."
     return 1
   fi
-  if [ ! -d "skills/$skill" ]; then
+  if ! skill_known "$skill"; then
     log "no such skill: '$skill'"
     send_tg "Unknown command: /${skill//-/_}"
     return 1
@@ -103,7 +116,7 @@ dispatch_dev_loop() {
 # in the test sandbox is swapped for a private copy rather than written through.
 schedule_skill() {
   local skill="${1//_/-}" cadence="${2:-weekly}" cron
-  if ! [[ "$skill" =~ ^[a-z0-9-]+$ ]] || [ ! -d "skills/$skill" ]; then
+  if ! [[ "$skill" =~ ^[a-z0-9-]+$ ]] || ! skill_known "$skill"; then
     log "schedule: unknown skill '$skill'"
     send_tg "Can't schedule an unknown skill."
     return 1
@@ -112,21 +125,26 @@ schedule_skill() {
     daily)  cron="0 9 * * *" ;;
     weekly|*) cron="0 9 * * 1"; cadence="weekly" ;;
   esac
-  AEON_SKILL="$skill" AEON_CRON="$cron" python3 - <<'PY'
+  # The config entry may use the other spelling of a renamed skill.
+  AEON_SKILL="$skill" AEON_CRON="$cron" AEON_CONFIG_FILE="$CONFIG_FILE" \
+    AEON_SKILL_ALT="$(dielcloud_skill_alias "$skill" .) $(dielcloud_legacy_skill_name "$skill" .)" python3 - <<'PY'
 import os, re, sys
-skill = os.environ['AEON_SKILL']; cron = os.environ['AEON_CRON']; path = 'aeon.yml'
+skill = os.environ['AEON_SKILL']; cron = os.environ['AEON_CRON']; path = os.environ['AEON_CONFIG_FILE']
+names = [skill] + [n for n in os.environ.get('AEON_SKILL_ALT', '').split() if n != skill]
 try:
     text = open(path).read()
 except OSError:
     sys.exit(4)
 lines = text.split('\n')
 # Match only the inline flow-map form: `  <skill>: { ... } [# comment]`
-inline = re.compile(r'^(\s{2})(' + re.escape(skill) + r'):\s*\{(.*?)\}(.*)$')
+inline = re.compile(r'^(\s{2})(' + '|'.join(re.escape(n) for n in names) + r'):\s*\{(.*?)\}(.*)$')
 done = False
-for i, ln in enumerate(lines):
+hits = [i for i, ln in enumerate(lines) if inline.match(ln)]
+# Prefer the exact name, else the first other spelling found.
+hits.sort(key=lambda i: 0 if inline.match(lines[i]).group(2) == skill else 1)
+for i in hits[:1]:
+    ln = lines[i]
     m = inline.match(ln)
-    if not m:
-        continue
     indent, name, body, rest = m.groups()
     if re.search(r'enabled:\s*\w+', body):
         body = re.sub(r'enabled:\s*\w+', 'enabled: true', body, count=1)
@@ -150,7 +168,7 @@ os.replace(tmp, path)
 PY
   local rc=$?
   if [ "$rc" -ne 0 ]; then
-    log "schedule: could not edit aeon.yml for '$skill' (rc=$rc)"
+    log "schedule: could not edit $CONFIG_FILE for '$skill' (rc=$rc)"
     send_tg "Couldn't schedule /${skill//-/_} automatically — set its schedule from the dashboard."
     return 1
   fi
@@ -160,15 +178,15 @@ PY
 
 # Best-effort list of enabled skills for /settings. yaml if available, grep fallback.
 enabled_skills() {
-  python3 - <<'PY' 2>/dev/null && return 0
-import yaml
-d = yaml.safe_load(open('aeon.yml')) or {}
+  AEON_CONFIG_FILE="$CONFIG_FILE" python3 - <<'PY' 2>/dev/null && return 0
+import os, yaml
+d = yaml.safe_load(open(os.environ['AEON_CONFIG_FILE'])) or {}
 for n, m in (d.get('skills') or {}).items():
     if isinstance(m, dict) and m.get('enabled'):
         print(n)
 PY
   # Fallback: single-line inline `name: { enabled: true, ... }` entries only.
-  grep -oE '^  [a-zA-Z0-9_-]+: *\{[^}]*enabled: *true' aeon.yml 2>/dev/null \
+  grep -oE '^  [a-zA-Z0-9_-]+: *\{[^}]*enabled: *true' "$CONFIG_FILE" 2>/dev/null \
     | sed -E 's/^  ([a-zA-Z0-9_-]+):.*/\1/'
 }
 
@@ -189,7 +207,7 @@ route_command() {
         local payload="$args" dl_skill dl_arg
         dl_skill="${payload%%__*}"
         if [ "$dl_skill" != "$payload" ]; then dl_arg="${payload#*__}"; else dl_arg=""; fi
-        if [ -d "skills/${dl_skill//_/-}" ]; then
+        if skill_known "${dl_skill//_/-}"; then
           dispatch_skill "$dl_skill" "$dl_arg" && send_tg "Running /${dl_skill} from deep link…"
         else
           send_tg "Unknown deep link: ${payload}"
