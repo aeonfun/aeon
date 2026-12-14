@@ -40,6 +40,8 @@
 #       Which skills/<dir> runs for a config key: an old key maps to its new
 #       name when ROOT/skills/<new>/SKILL.md exists, else stays old; a new key
 #       whose dir is missing falls back to the old dir when that exists.
+#   dielcloud_legacy_skill_name NAME [ROOT]
+#       The old name for a new skill name from the alias map (identity otherwise).
 
 DIELCLOUD_CONFIG_LEGACY=aeon.yml
 DIELCLOUD_CONFIG_NEW=diel-cloud.yml
@@ -173,6 +175,17 @@ dielcloud_skill_name() {
       return 0
     fi
     if [ "$new" = "$name" ] && [ ! -f "$root/skills/$new/SKILL.md" ] && [ -f "$root/skills/$old/SKILL.md" ]; then
+      printf '%s\n' "$old"
+      return 0
+    fi
+  done < <(_dielcloud_alias_pairs "$root")
+  printf '%s\n' "$name"
+}
+
+dielcloud_legacy_skill_name() {
+  local name="$1" root="${2:-.}" old new
+  while read -r old new; do
+    if [ "$new" = "$name" ]; then
       printf '%s\n' "$old"
       return 0
     fi
