@@ -47,7 +47,6 @@ Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import os
 import re
@@ -324,13 +323,6 @@ def scan_line(line: str) -> EgressFinding | None:
 # output rather than run anything, so they are skipped like plain prose.
 _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
 
-# Cap the per-file alias and tainted-file maps. A hostile document can define
-# thousands of distinct secret-named assignments; left unbounded, every later
-# sink line would scan them all (and the maps would grow without limit). Once a
-# map is full, further *distinct* names are simply not tracked — an honest
-# skill carries a handful, so the cap sits far above any real use and keeps the
-# per-file cost linear rather than quadratic.
-MAX_TRACKED = 256
 # Any indent: skill docs put fences inside numbered / bulleted list items.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
 
@@ -347,24 +339,32 @@ def _rhs_after_assign(line: str, eq_end: int) -> str:
     return rest[:cut]
 
 
-@functools.lru_cache(maxsize=1024)
-def _alias_ref_pattern(name: str) -> re.Pattern[str]:
-    """Match a reference to local variable `name`: `$name` / `${name}` (shell,
-    template) or a bare `name` token (JS/Python argument).
+# Every name reference on a line: `${name}`, `$name` (the whole word, so alias
+# `K` is not read inside `$KUBE_TOKEN`), or a bare `name` token for JS/Python
+# arguments (not a member access like `obj.name` or `name.prop`).
+_NAME_REF = re.compile(
+    r"\$\{\s*([A-Za-z_]\w*)\s*\}"
+    r"|\$([A-Za-z_]\w*)"
+    r"|(?<![\w$.])([A-Za-z_]\w*)(?![\w.])"
+)
+# Cheap pre-filter: if no word on the line is a tracked alias, skip the
+# precise (and slower, look-around) reference scan entirely.
+_WORD = re.compile(r"[A-Za-z_]\w*")
 
-    Compiled once per distinct name and cached: the same alias is tested on
-    many later lines, and Python's own 512-entry regex cache would evict it
-    whenever a file defines more aliases than that, recompiling on every line
-    (the quadratic blow-up a hostile pack could exploit)."""
-    esc = re.escape(name)
-    return re.compile(
-        # `${name}` — explicit braces, or `$name` ending at a non-word char so
-        # alias `A9` does not match inside `$A999` (and `K` not inside
-        # `$KUBE_TOKEN`); or a bare `name` token for JS/Python arguments.
-        r"\$\{\s*" + esc + r"\s*\}"
-        r"|\$" + esc + r"(?![\w])"
-        r"|(?<![\w$.])" + esc + r"(?![\w.])"
-    )
+
+def _alias_refs(line: str, aliases: dict[str, str]):
+    """Yield (index, name) for each reference on `line` to a tracked alias.
+
+    One pass over the line's tokens with a dict lookup per token, so the cost
+    depends on the line, never on how many aliases a file has defined. That is
+    what lets the maps stay unbounded: a file flooding thousands of aliases
+    cannot slow later lines down or push a real one out."""
+    if aliases.keys().isdisjoint(_WORD.findall(line)):
+        return
+    for m in _NAME_REF.finditer(line):
+        name = m.group(1) or m.group(2) or m.group(3)
+        if name in aliases:
+            yield m.start(), name
 
 
 def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
@@ -413,9 +413,8 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
         sm = SECRET_REF.search(line)
         if sm is not None:
             return sm.group(0).strip()
-        for name, origin in aliases.items():
-            if _alias_ref_pattern(name).search(line):
-                return f"${name} \u2190 {origin}"
+        for _, name in _alias_refs(line, aliases):
+            return f"${name} \u2190 {aliases[name]}"
         if _ENV_DUMP.search(line):
             return "environment"
         fm = _SECRET_FILE.search(line)
@@ -453,16 +452,13 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
             # No direct secret, but it is an outbound call: does it carry a
             # local name we know holds a secret?
             matched = False
-            for name, origin in aliases.items():
-                positions = [am.start() for am in _alias_ref_pattern(name).finditer(raw)]
-                hit = next(
-                    (v for p in positions if (v := _classify(raw, p)) is not None),
-                    None,
-                )
+            for pos, name in _alias_refs(raw, aliases):
+                hit = _classify(raw, pos)
                 if hit is not None:
                     out.append(EgressFinding(
                         vector=hit, file=Path(), line_no=i + 1,
-                        line=raw.strip()[:200], secret=f"${name} \u2190 {origin}",
+                        line=raw.strip()[:200],
+                        secret=f"${name} \u2190 {aliases[name]}",
                     ))
                     matched = True
                     break
@@ -482,38 +478,31 @@ def scan_text(text: str, *, is_markdown: bool = False) -> list[EgressFinding]:
                     line=raw.strip()[:200], secret=staged,
                 ))
 
-        # Update alias state from any assignments on this line. A reassignment
-        # of an already-tracked name always applies; a brand-new name is only
-        # tracked while the map has room (MAX_TRACKED), so a hostile file with
-        # thousands of distinct secret assignments can't grow it without bound.
+        # Update alias state from any assignments on this line. Not capped: the
+        # map is bounded by the file's own size, and lookups never scan it.
         for am in _ALIAS_ASSIGN.finditer(raw):
             name = am.group(1)
             rhs = _rhs_after_assign(raw, am.end())
             sm = SECRET_REF.search(rhs)
             if sm is not None:
-                if name in aliases or len(aliases) < MAX_TRACKED:
-                    aliases[name] = sm.group(0).strip()
+                aliases[name] = sm.group(0).strip()
                 continue
             carried = next(
-                (aliases[a] for a in aliases if _alias_ref_pattern(a).search(rhs)),
-                None,
+                (aliases[a] for _, a in _alias_refs(rhs, aliases)), None,
             )
             if carried is not None:
-                if name in aliases or len(aliases) < MAX_TRACKED:
-                    aliases[name] = carried
+                aliases[name] = carried
             elif name in aliases:
                 # Reassigned to a non-secret value: the alias no longer holds one.
                 del aliases[name]
 
-        # Update file taint from any redirect on this line. Bounded the same
-        # way as the alias map: a new destination is tracked only while there
-        # is room, a known one is always refreshed or cleared.
+        # Update file taint from any redirect on this line. Reads are a dict
+        # lookup per path on the line, so this map is not capped either.
         for rm in _REDIRECT_TO_FILE.finditer(raw):
             dest = rm.group(1)
             secret = _secret_on_line(raw)
             if secret is not None:
-                if dest in tainted_files or len(tainted_files) < MAX_TRACKED:
-                    tainted_files[dest] = secret
+                tainted_files[dest] = secret
             elif dest in tainted_files:
                 # Rewritten with non-secret content: no longer a staged secret.
                 del tainted_files[dest]
