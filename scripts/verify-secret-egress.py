@@ -52,6 +52,7 @@ import json
 import os
 import re
 import sys
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -246,55 +247,73 @@ def _url_end(line: str, start: int) -> int:
     return i
 
 
-def _header_key_before(line: str, pos: int) -> str | None:
-    """The nearest header key that ends at or before `pos`, lowercased."""
-    key: str | None = None
-    for m in _HEADER_KEY.finditer(line, 0, pos):
-        key = m.group(1).lower()
-    return key
+def _last_before(starts: list[int], ends: list[int], pos: int) -> int:
+    """Start of the last match whose end is <= `pos`, or -1. `ends` is sorted
+    because the matches come from one left-to-right, non-overlapping scan."""
+    k = bisect_right(ends, pos)
+    return starts[k - 1] if k else -1
 
 
-def _last_pos(pattern: re.Pattern[str], text: str) -> int:
-    """Start index of the last match of `pattern` in `text`, or -1."""
-    last = -1
-    for m in pattern.finditer(text):
-        last = m.start()
-    return last
+class _LineCtx:
+    """Everything `classify` needs about one line, computed once.
+
+    A line can hold many secret references (aliases, redirects); re-running
+    every pattern over the whole line for each of them is quadratic, which a
+    single long generated line turns into tens of seconds. Here each pattern
+    runs once and every lookup is a bisect."""
+
+    def __init__(self, line: str) -> None:
+        self.line = line
+        self.hosts = [(m.start(), _url_end(line, m.start()))
+                      for m in _HOST.finditer(line)]
+        self.dns = bool(_DNS_SINK.search(line)) and not _LOOPBACK.search(line)
+        keys = list(_HEADER_KEY.finditer(line))
+        self.key_ends = [m.end() for m in keys]
+        self.key_names = [m.group(1).lower() for m in keys]
+        hdr = list(_HEADER_CTX.finditer(line))
+        self.hdr_starts = [m.start() for m in hdr]
+        self.hdr_ends = [m.end() for m in hdr]
+        body = list(_BODY_CTX.finditer(line))
+        self.body_starts = [m.start() for m in body]
+        self.body_ends = [m.end() for m in body]
+        self.near = bool(self.hosts) or (
+            bool(_NET_SINK.search(line)) and not _LOOPBACK.search(line))
+
+    def classify(self, start: int) -> str | None:
+        """Return the egress vector for a secret at index `start`, or None."""
+        # Secret inside a URL (path, query, or subdomain) at an outbound host.
+        for h_start, h_end in self.hosts:
+            if h_start > start:
+                break
+            if start < h_end:
+                return "url"
+
+        # A secret smuggled into a DNS query name is exfiltration without a URL.
+        if self.dns:
+            return "dns"
+
+        # A secret governed by a standard auth header is credentialed auth.
+        k = bisect_right(self.key_ends, start)
+        if k and self.key_names[k - 1] in _AUTH_HEADERS:
+            return None
+
+        header_at = _last_before(self.hdr_starts, self.hdr_ends, start)
+        body_at = _last_before(self.body_starts, self.body_ends, start)
+
+        # Whichever context marker sits closest before the secret wins.
+        if header_at != -1 and header_at >= body_at:
+            return "header"   # a custom header (auth headers returned above)
+        if body_at != -1 and body_at > header_at:
+            return "body"
+
+        # The secret shares a line with an outbound call but no clearer vector.
+        # A call aimed only at a loopback / local address is not off-box egress.
+        return "near-network" if self.near else None
 
 
 def _classify(line: str, start: int) -> str | None:
     """Return the egress vector for a secret at index `start`, or None."""
-    # Secret inside a URL (path, query, or subdomain) at an outbound host.
-    for m in _HOST.finditer(line):
-        if m.start() <= start < _url_end(line, m.start()):
-            return "url"
-
-    # A secret smuggled into a DNS query name is exfiltration without any URL.
-    if _DNS_SINK.search(line) and not _LOOPBACK.search(line):
-        return "dns"
-
-    # A secret governed by a standard auth header is credentialed auth, not egress.
-    key = _header_key_before(line, start)
-    if key is not None and key in _AUTH_HEADERS:
-        return None
-
-    pre = line[:start]
-    header_at = _last_pos(_HEADER_CTX, pre)
-    body_at = _last_pos(_BODY_CTX, pre)
-
-    # Whichever context marker sits closest before the secret wins.
-    if header_at != -1 and header_at >= body_at:
-        return "header"   # a custom header (auth headers returned above)
-    if body_at != -1 and body_at > header_at:
-        return "body"
-
-    # The secret shares a line with an outbound call but has no clearer vector.
-    # A call aimed only at a loopback / local address is not off-box egress.
-    if _HOST.search(line):
-        return "near-network"
-    if _NET_SINK.search(line) and not _LOOPBACK.search(line):
-        return "near-network"
-    return None
+    return _LineCtx(line).classify(start)
 
 
 def _has_sink(line: str) -> bool:
@@ -664,8 +683,9 @@ def scan_text(text: str, *, is_markdown: bool = False,
             # No direct secret, but it is an outbound call: does it carry a
             # local name we know holds a secret?
             matched = False
+            ctx = _LineCtx(raw)
             for pos, name in _alias_refs(raw, aliases, shell):
-                hit = _classify(raw, pos)
+                hit = ctx.classify(pos)
                 if hit is not None:
                     out.append(EgressFinding(
                         vector=hit, file=Path(), line_no=i + 1,
@@ -748,9 +768,11 @@ def scan_text(text: str, *, is_markdown: bool = False,
 
         # Update file taint from any redirect on this line. Reads are a dict
         # lookup per path on the line, so this map is not capped either.
-        for pos, dest in _file_writes(raw):
+        writes = list(_file_writes(raw))
+        line_secret = _secret_on_line(raw) if writes else None
+        for pos, dest in writes:
             dest = _norm_path(dest)
-            secret = _secret_on_line(raw)
+            secret = line_secret
             if secret is not None and not _emits_secret(
                     _writer_of(raw, pos)):
                 # The secret is an argument to a command whose *output* lands
