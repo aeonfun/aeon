@@ -18,7 +18,7 @@
 
 > **▶ Start in your browser:** **[www.aeon.fun/connect](https://www.aeon.fun/connect)** - sign in with GitHub, connect a model, pick skills. No clone, no terminal.
 >
-> **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/aeon.md and follow the instructions to set up your Diel Cloud agent.**
+> **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent.**
 >
 > **Already have an agent?** Drive it from ChatGPT, Claude or Cursor: add **https://www.aeon.fun/connect/mcp** as a connector and sign in with GitHub.
 
@@ -47,7 +47,7 @@
 
 **In your browser (recommended): [the Diel Cloud dashboard](https://www.aeon.fun/connect).** Sign in with GitHub at **[www.aeon.fun/connect](https://www.aeon.fun/connect)** and click **Create your Diel Cloud agent**: it makes **your own repo** (public = a fork of `aeonfun/diel-cloud`, free Actions minutes; private = a copy, on your own minutes) and turns GitHub Actions on. Install the [Diel Cloud GitHub App](https://github.com/apps/diel-cloud) on that one repo (GitHub's page opens with it pre-selected), then **connect a model** (a Claude subscription token from `claude setup-token`, an API key, a ChatGPT login, or OpenRouter in one click), **pick skills**, and press **Run**. Keys go straight into your repo's encrypted secrets; the hosted Diel Cloud dashboard only hosts the UI, and every run happens on your own GitHub Actions.
 
-**Using a coding agent?** Paste this into Claude Code, Codex, Hermes or OpenClaw: `read https://www.aeon.fun/skills/aeon.md and follow the instructions to set up your Diel Cloud agent`.
+**Using a coding agent?** Paste this into Claude Code, Codex, Hermes or OpenClaw: `read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent`.
 
 **Drive it from ChatGPT, Claude or Cursor.** Add `https://www.aeon.fun/connect/mcp` as a connector (custom MCP server). Sign in with GitHub, pick which agent it can reach, then list and run skills, read their output and memory, or edit your strategy and soul from the chat. Nothing to install, no keys. Claude Code: `claude mcp add --transport http aeon https://www.aeon.fun/connect/mcp`. Runs still happen on your own GitHub Actions.
 
@@ -147,10 +147,10 @@ Full comparison vs Claude Code, Hermes, and OpenClaw: [`SHOWCASE.md`](../docs/SH
 ## Proof of work
 
 <p align="center">
-  <img src="../docs/assets/proof-diel-cloud.jpg" alt="Proof of work, live at aeon.fun: 4.7M GitHub stars secured across 100+ open-source repos, 70+ products and agents built on Diel Cloud, and 20 community skill packs." width="100%" />
+  <img src="../docs/assets/proof-diel-cloud.jpg" alt="Proof of work, live at aeon.fun: 7.3M GitHub stars secured across 140+ open-source repos, 70+ products and agents built on Diel Cloud, and 22 community skill packs." width="100%" />
 </p>
 
-Live at **[aeon.fun](https://www.aeon.fun)**: **4.7M GitHub stars secured** - real vulnerabilities found, patched, and responsibly disclosed across 100+ open-source repos (**Alibaba**, **Tencent**, **Vercel**, and more), many rated High or Critical. **70+ products built on top of Diel Cloud.**
+Live at **[aeon.fun](https://www.aeon.fun)**: **7.3M GitHub stars secured** - real vulnerabilities found, patched, and responsibly disclosed across 140+ open-source repos (**Alibaba**, **Tencent**, **Vercel**, and more), many rated High or Critical. **70+ products built on top of Diel Cloud.**
 
 [Every disclosure →](https://www.aeon.fun/security) · [ecosystem](../docs/ECOSYSTEM.md) · [community packs](../docs/community-skill-packs.md#listed-packs)
 
@@ -224,7 +224,7 @@ Full reference - scheduling, `var`, models, [authentication](../docs/CONFIGURATI
 
 A Diel Cloud instance is just a GitHub repo + Actions, so **GitHub's API is Diel Cloud's API** - one GitHub App drives your users' instances (dispatch skills, edit config, write sealed secrets) with no PATs or LLM billing on your side.
 
-Full walkthrough - App setup, tenant isolation, driving skills, shipping your own pack: **[ADK - Diel Cloud Developer Kit](../docs/ADK.md)**.
+Full walkthrough - App setup, tenant isolation, driving skills, shipping your own pack: **[DDK - Diel Cloud Developer Kit](../docs/ADK.md)**.
 
 <div align="center">
   <img src="../docs/assets/integrate-diel-cloud.png" alt="Integrate Diel Cloud" width="256" />
@@ -246,27 +246,9 @@ The deep reference lives in [`docs/`](../docs) - jump in:
   <a href="../apps/cli/README.md"><img src="../docs/assets/doc-cli.svg" alt="CLI - the whole dashboard as scriptable ./diel-cloud commands" height="30" align="absmiddle"></a>&nbsp;
   <a href="../apps/mcp-server/README.md"><img src="../docs/assets/doc-mcp.svg" alt="MCP server - run Diel Cloud from ChatGPT, Claude or Cursor (hosted at www.aeon.fun/connect/mcp) or every skill as a local MCP tool" height="30" align="absmiddle"></a>&nbsp;
   <a href="../apps/webhook/README.md"><img src="../docs/assets/doc-webhooks.svg" alt="Webhooks - ~1s Telegram instant mode via a self-hosted worker" height="30" align="absmiddle"></a>&nbsp;
-  <a href="../docs/ADK.md"><img src="../docs/assets/doc-adk.svg" alt="ADK - build products on top of Diel Cloud over the GitHub API" height="30" align="absmiddle"></a>&nbsp;
+  <a href="../docs/ADK.md"><img src="../docs/assets/doc-adk.svg" alt="DDK - build products on top of Diel Cloud over the GitHub API" height="30" align="absmiddle"></a>&nbsp;
   <a href="../docs/ECOSYSTEM.md"><img src="../docs/assets/doc-ecosystem.svg" alt="Ecosystem - products and agents built on Diel Cloud" height="30" align="absmiddle"></a>
 </p>
-
----
-
-## Community
-
-<table width="100%" border="0" cellspacing="0" role="presentation">
-  <tr>
-    <td align="center" valign="middle" width="33%">
-      <a href="https://x.com/aeonframework" title="Follow @aeonframework on X"><img src="../docs/assets/comm-x-diel-cloud.jpg" alt="Follow @aeonframework on X for launches, demos, and updates." width="100%"/></a>
-    </td>
-    <td align="center" valign="middle" width="33%">
-      <a href="https://www.aeon.fun/docs" title="Read the Diel Cloud docs"><img src="../docs/assets/comm-docs-diel-cloud.jpg" alt="Read the Diel Cloud documentation - guides and reference." width="100%"/></a>
-    </td>
-    <td align="center" valign="middle" width="33%">
-      <a href="https://bankr.bot/discover/0xbf8e8f0e8866a7052f948c16508644347c57aba3" title="$AEON on Bankr"><img src="../docs/assets/comm-bankr-diel-cloud.jpg" alt="$AEON token on Bankr." width="100%"/></a>
-    </td>
-  </tr>
-</table>
 
 ---
 
