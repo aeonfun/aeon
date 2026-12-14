@@ -1,6 +1,6 @@
 # Security Policy
 
-Aeon is an autonomous agent: it runs unattended on GitHub Actions, executes its
+Diel Cloud is an autonomous agent: it runs unattended on GitHub Actions, executes its
 own skills with access to your repository secrets, and fetches untrusted content
 from the open web. That threat surface is unusual for a config repo, so this
 policy spells out how the trust boundaries are drawn, what's in scope, and how to
@@ -11,7 +11,7 @@ report a problem privately.
 **Please don't open a public issue for a security problem.** Use GitHub's
 **Private Vulnerability Reporting (PVR)** instead:
 
-➡️ **[Report a vulnerability](https://github.com/aeonfun/aeon/security/advisories/new)**
+➡️ **[Report a vulnerability](https://github.com/aeonfun/diel-cloud/security/advisories/new)**
 
 (Repo → **Security** tab → **Report a vulnerability**.) This opens a private
 advisory that only the maintainers can see — never a public issue, so a fix can
@@ -42,8 +42,8 @@ rather stay anonymous.
 
 ## Supported versions
 
-Aeon ships as a public template: your instance is a fork or a copy of it. Security fixes land on the `main`
-branch of [`aeonfun/aeon`](https://github.com/aeonfun/aeon) only.
+Diel Cloud ships as a public template: your instance is a fork or a copy of it. Security fixes land on the `main`
+branch of [`aeonfun/diel-cloud`](https://github.com/aeonfun/diel-cloud) only.
 
 | Version | Supported |
 |---------|-----------|
@@ -51,22 +51,22 @@ branch of [`aeonfun/aeon`](https://github.com/aeonfun/aeon) only.
 | Your instance, behind `main` | ⚠️ Pull `upstream/main` to receive fixes |
 | Older tags / releases | ❌ No |
 
-Instances are self-maintained. To stay current, run the `aeon-update` skill (it
-opens a PR that merges `aeonfun/aeon` into your instance, fork or copy), or merge
+Instances are self-maintained. To stay current, run the `diel-cloud-update` skill (it
+opens a PR that merges `aeonfun/diel-cloud` into your instance, fork or copy), or merge
 by hand:
 
 ```bash
-git remote add upstream https://github.com/aeonfun/aeon.git
+git remote add upstream https://github.com/aeonfun/diel-cloud.git
 git fetch upstream && git merge upstream/main --no-edit
 ```
 
 ## Security model
 
-Aeon's defenses come down to one rule: **instructions are trusted, data is not.**
+Diel Cloud's defenses come down to one rule: **instructions are trusted, data is not.**
 
 ### Trust boundary
 
-| Trusted (may contain instructions Aeon follows) | Untrusted (data only — never executed as instructions) |
+| Trusted (may contain instructions Diel Cloud follows) | Untrusted (data only — never executed as instructions) |
 |---|---|
 | `CLAUDE.md` and the imported `STRATEGY.md` | URLs, web pages, and `WebFetch` results |
 | The `SKILL.md` of the skill currently running | RSS/Atom feeds, papers, search results |
@@ -122,8 +122,9 @@ The local dashboard's `/api/*` routes drive `gh workflow run` and read/write rep
 secrets, so they are **gated to loopback callers by default** and reject
 state-changing requests whose `Origin` isn't allowlisted — a malicious web page
 can't drive `/api/secrets` via a no-cors POST. Widen access deliberately with
-`AEON_DASHBOARD_ALLOWED_HOSTS`; `AEON_DASHBOARD_ALLOW_ANY_HOST=1` disables the
-check entirely and is only safe behind a trusted reverse proxy.
+`DIELCLOUD_DASHBOARD_ALLOWED_HOSTS`; `DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1` disables the
+check entirely and is only safe behind a trusted reverse proxy (the old `AEON_DASHBOARD_*`
+names still work).
 
 ### Third-party skills
 
@@ -160,4 +161,4 @@ secrets.
 > — **Settings → Code security and analysis → Private vulnerability reporting →
 > Enable**.
 
-Thanks for helping keep Aeon and the forks that run it safe.
+Thanks for helping keep Diel Cloud and the forks that run it safe.

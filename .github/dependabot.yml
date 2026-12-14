@@ -1,9 +1,9 @@
-# Dependabot keeps Aeon's dependencies current and auditable.
-# Aeon runs autonomous code with access to operator secrets and executes
+# Dependabot keeps Diel Cloud's dependencies current and auditable.
+# Diel Cloud runs autonomous code with access to operator secrets and executes
 # community-pack skills on a cron, so silent npm vulns and mutable-tag action
 # hijacks are a real risk.
 #
-# Noise control (Aeon is a template — a clean Actions tab matters):
+# Noise control (Diel Cloud is a template — a clean Actions tab matters):
 #   - grouped: each ecosystem opens ONE combined PR per cycle, not one-per-dep.
 #     Fewer PRs => fewer merges => fewer re-scan cascades (every push to main
 #     makes Dependabot re-evaluate all ecosystems, which is what spammed the tab).
@@ -62,7 +62,7 @@ updates:
       - dependency-name: "@opentelemetry/api"
         versions: [">=1.10.0"]
 
-  # MCP server — exposes Aeon skills as Claude tools.
+  # MCP server — exposes Diel Cloud skills as Claude tools.
   - package-ecosystem: "npm"
     directory: "/apps/mcp-server"
     schedule:
@@ -92,7 +92,7 @@ updates:
       - dependency-name: "@opentelemetry/sdk-trace-node"
         update-types: ["version-update:semver-major"]
 
-  # CLI — non-interactive control of an Aeon repo; shares apps/dashboard/lib.
+  # CLI — non-interactive control of a Diel Cloud repo; shares apps/dashboard/lib.
   - package-ecosystem: "npm"
     directory: "/apps/cli"
     schedule:
