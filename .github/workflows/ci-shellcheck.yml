@@ -62,7 +62,7 @@ jobs:
   shellcheck:
     timeout-minutes: 2
     name: shellcheck (error-severity gate)
-    # A ~15s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~15s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     steps:

@@ -1,11 +1,11 @@
-name: Aeon · Scheduler
+name: Diel Cloud · Scheduler
 run-name: "scheduler: cron"
 
 # The cron scheduler. Extracted from messages.yml so scheduling and message
 # polling are independent workflows: separate failure domains, timeouts, and
-# concurrency. This job parses the root aeon.yml, cron-matches enabled skills /
+# concurrency. This job parses the root config (diel-cloud.yml, or a legacy aeon.yml), cron-matches enabled skills /
 # chains / reactive triggers with a debt/catch-up model (scripts/cron-due.sh),
-# dispatches aeon.yml + chain-runner.yml, and commits memory/cron-state.json.
+# dispatches diel-cloud.yml + chain-runner.yml, and commits memory/cron-state.json.
 #
 # GitHub drops many schedule ticks, more so at busy minutes (:00/:15/:30/:45),
 # so the cron runs every 30 min at off-peak minutes. An external uptime pinger
@@ -25,7 +25,7 @@ permissions:
   pull-requests: write
   issues: write   # append cron dispatch events to the Issues-as-state ledger
                   # (§3); harmless when STATE_BACKEND is unset/file
-  actions: write  # to `gh workflow run aeon.yml` / `chain-runner.yml`
+  actions: write  # to `gh workflow run diel-cloud.yml` / `chain-runner.yml`
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -33,12 +33,12 @@ env:
 
 # Ticks serialize so a slow tick can't overlap the next and double-dispatch.
 concurrency:
-  group: aeon-scheduler
+  group: diel-cloud-scheduler
   cancel-in-progress: false
 
 jobs:
   schedule:
-    # Pure polling: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # Pure polling: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos), so a cron tick never bills Blacksmith minutes.
     runs-on: ubuntu-24.04
     # 10 min: a big catch-up tick (many owed slots after a delivery gap) does one
@@ -112,7 +112,7 @@ jobs:
           # called by both the per-skill and per-chain loops below.)
 
           # --- Load cron state ---
-          # Issues-as-state (hardening §3) tri-state, matching aeon.yml/chain-runner:
+          # Issues-as-state (hardening §3) tri-state, matching diel-cloud.yml/chain-runner:
           #   file (DEFAULT) — self-contained: commit cron-state.json only, no Issue
           #                    reads/writes. Best for fork-and-forget; the debt model
           #                    self-heals the rare commit race (a lost write re-fires).
@@ -191,13 +191,13 @@ jobs:
             echo "$json"
           }
 
-          # --- Parse aeon.yml ---
-          # scripts/parse-aeon-config.sh reads aeon.yml with a real YAML parser
+          # --- Parse the config ---
+          # scripts/parse-diel-cloud-config.sh reads the config with a real YAML parser
           # (yq) and emits one record per skill, chain, and reactive trigger, taken
           # only from the top-level skills: / chains: / reactive: keys and never
           # from comments (the old inline line-regex parsers registered chain and
           # channel keys as skills and read commented chain examples). Fixture
-          # tests: scripts/tests/test_parse_aeon_config.sh. Invalid YAML fails the
+          # tests: scripts/tests/test_parse_diel_cloud_config.sh. Invalid YAML fails the
           # tick loudly instead of dispatching from a half-parsed config.
           # The config file is the name resolver's pick (scripts/lib/names.sh: the
           # legacy aeon.yml while it exists, else the Diel Cloud name). Skill keys stay
@@ -209,7 +209,7 @@ jobs:
           if dielcloud_both_configs .; then
             echo "::warning::both $DIELCLOUD_CONFIG_LEGACY and $DIELCLOUD_CONFIG_NEW exist; $CONFIG_FILE is the one in use"
           fi
-          if ! CONFIG_RECORDS=$(bash scripts/parse-aeon-config.sh "$CONFIG_FILE"); then
+          if ! CONFIG_RECORDS=$(bash scripts/parse-diel-cloud-config.sh "$CONFIG_FILE"); then
             echo "::error::could not parse $CONFIG_FILE (see above); nothing dispatched this tick"
             exit 1
           fi
@@ -499,6 +499,11 @@ jobs:
           done
 
           # --- Dispatch ---
+          # The skill runner is diel-cloud.yml; .github/workflows/aeon.yml is a
+          # dispatch-only shim kept for old callers. A checkout that has no
+          # diel-cloud.yml yet (a fork mid-sync) still dispatches the old name.
+          RUNNER_WF=diel-cloud.yml
+          [ -f .github/workflows/diel-cloud.yml ] || RUNNER_WF=aeon.yml
           DISPATCHED_DEPS=false
           for SKILL in "${ORDERED[@]}"; do
             if [ -n "${SKILL_DEPS[$SKILL]:-}" ] && [ "$DISPATCHED_DEPS" = "false" ]; then
@@ -510,14 +515,14 @@ jobs:
             VAR="${SKILL_VAR[$SKILL]:-}"
             DISPATCH_OK=true
             # trigger=cron labels the run as scheduled (Langfuse trigger). An
-            # aeon.yml without the trigger input (an older fork) rejects the field
+            # runner without the trigger input (an older fork) rejects the field
             # before any run starts, so retry once without it.
             ARGS=(-f skill="$SKILL")
             [ -n "$VAR" ] && ARGS+=(-f var="$VAR")
             echo "Dispatching: $SKILL${VAR:+ (var: $VAR)}${SKILL_DEPS[$SKILL]:+ [depends_on: ${SKILL_DEPS[$SKILL]}]}"
-            if ! OUT=$(gh workflow run aeon.yml "${ARGS[@]}" -f trigger=cron 2>&1); then
+            if ! OUT=$(gh workflow run "$RUNNER_WF" "${ARGS[@]}" -f trigger=cron 2>&1); then
               if printf '%s' "$OUT" | grep -qi 'unexpected inputs'; then
-                gh workflow run aeon.yml "${ARGS[@]}" || DISPATCH_OK=false
+                gh workflow run "$RUNNER_WF" "${ARGS[@]}" || DISPATCH_OK=false
               else
                 printf '%s\n' "$OUT" >&2
                 DISPATCH_OK=false

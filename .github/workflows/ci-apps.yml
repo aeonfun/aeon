@@ -53,7 +53,7 @@ jobs:
   format:
     timeout-minutes: 2
     name: format - biome
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     steps:
@@ -71,7 +71,7 @@ jobs:
   dashboard:
     timeout-minutes: 3
     name: dashboard — typecheck, test, build
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     defaults:
       run:
         working-directory: apps/dashboard
@@ -132,7 +132,7 @@ jobs:
   mcp-server:
     timeout-minutes: 2
     name: mcp-server — build
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     defaults:
@@ -166,7 +166,7 @@ jobs:
   webhook:
     timeout-minutes: 2
     name: webhook — worker bundle
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     defaults:

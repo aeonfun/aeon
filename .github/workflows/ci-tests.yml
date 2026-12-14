@@ -61,7 +61,7 @@ jobs:
     # faster (50s).
     # Bench: runs 38823788873 + 38825096928. The label comes from the
     # AEON_RUNNER repo variable like every other job; unset = ubuntu-24.04.
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
