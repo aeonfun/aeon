@@ -9,6 +9,8 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Changed
 
 - **Aeon is now Diel Cloud.** The repo moves to `aeonfun/diel-cloud` (GitHub redirects the old name), the
@@ -1905,5 +1907,6 @@ but interfaces may still shift before 1.0.
 - **Community** — a public template repo with 10 community skill packs listed in
   the registry, installable in one click.
 
-[Unreleased]: https://github.com/aeonfun/diel-cloud/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aeonfun/diel-cloud/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aeonfun/diel-cloud/compare/v0.1.1...v0.2.0
 [0.1.0]: https://github.com/aeonfun/diel-cloud/releases/tag/v0.1.0
