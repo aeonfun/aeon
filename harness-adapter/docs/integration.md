@@ -237,7 +237,7 @@ claude-code.
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. **Any Diel Cloud PR
   must include this.**
 - **The concurrency group cancels queued runs.** `concurrency: {group:
-  aeon-<skill>, cancel-in-progress: false}` protects the *running* job, but GitHub
+  diel-cloud-<skill>, cancel-in-progress: false}` protects the *running* job, but GitHub
   keeps only **one** pending run per group — a third dispatch of the same skill
   silently cancels the one already queued (reports `cancelled`, not `failed`).
   When testing a matrix, dispatch at most one run per *skill* at a time; different

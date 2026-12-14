@@ -27,6 +27,8 @@ name: ci-skill-integrity
 #
 # Refresh the lockfile when a skill legitimately changes its reach:
 #   eyebrow scan --path . --lockfile eyebrowlock.json
+# (eyebrow v0.5.6 finds skills/ only next to a root aeon.yml: on a repo with
+# only diel-cloud.yml, `touch aeon.yml` first and delete it after the scan.)
 # and commit eyebrowlock.json in the same PR. The diff on that file is the audit
 # trail of what reach changed and who approved it. See docs/skill-integrity.md.
 #
@@ -81,6 +83,12 @@ jobs:
             }
           done
           exit "$missing"
+      # eyebrow v0.5.6 discovers skills/ only next to a root aeon.yml. After the
+      # Diel Cloud rename the config is diel-cloud.yml, so give the scan an empty
+      # marker in this throwaway checkout (never committed; a legacy aeon.yml is
+      # left as is).
+      - name: eyebrow discovery marker
+        run: '[ -e aeon.yml ] || : > aeon.yml'
       - name: eyebrow verify (drift / rug-pull gate)
         uses: alexverify/eyebrow/action@cfc62942b2cab0c112fdb073cbd0b4c95bf44df8 # v0.5.6
         with:

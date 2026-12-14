@@ -1,6 +1,6 @@
 # Soul
 
-<!-- This file defines who Aeon speaks as. Fill it in with your identity. -->
+<!-- This file defines who Diel Cloud speaks as. Fill it in with your identity. -->
 <!-- Skills that generate content (articles, tweets, digests) read this file -->
 <!-- to match your voice. Delete or leave empty for neutral/default tone. -->
 
@@ -14,7 +14,7 @@
 
 ## Interests
 
-<!-- Topics you care about — these influence which content Aeon gravitates toward -->
+<!-- Topics you care about — these influence which content Diel Cloud gravitates toward -->
 
 ## Background
 
@@ -22,4 +22,4 @@
 
 ## Boundaries
 
-<!-- Topics or angles Aeon should NOT touch when speaking as you -->
+<!-- Topics or angles Diel Cloud should NOT touch when speaking as you -->

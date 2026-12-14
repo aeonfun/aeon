@@ -706,7 +706,7 @@ update_skills_json() {
 add_to_config() {
   local slug="$1" schedule="$2" default_enabled="$3" enabled_val="false"
   [[ "$default_enabled" == "true" ]] && enabled_val="true"
-  skill_add_to_aeon_yml "$CONFIG_YML" "$slug" "$enabled_val" "$schedule"
+  skill_add_to_config "$CONFIG_YML" "$slug" "$enabled_val" "$schedule"
 }
 
 for i in "${!SLUGS[@]}"; do

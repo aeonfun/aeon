@@ -288,7 +288,7 @@ Start from [`examples/skill-templates/TEMPLATE.md`](examples/skill-templates/TEM
 Put your skills in their own public repo with a `skills-pack.json` manifest at the root - the full protocol is in [Community Skill Packs](community-skill-packs.md):
 
 ```
-acme/aeon-acme-pack
+acme/diel-cloud-acme-pack
 ├── README.md
 ├── skills-pack.json
 └── skills/
@@ -324,7 +324,7 @@ acme/aeon-acme-pack
 Operators then install with one click from the dashboard's Packs view, or:
 
 ```bash
-bin/install-skill-pack acme/aeon-acme-pack
+bin/install-skill-pack acme/diel-cloud-acme-pack
 ```
 
 The installer security-scans each `SKILL.md`, copies approved skills into `skills/`, records provenance in `skills.lock`, and registers them in `diel-cloud.yml` **disabled** - the operator is always the trust boundary.
@@ -334,7 +334,7 @@ The installer security-scans each `SKILL.md`, copies approved skills into `skill
 Combine both halves and your app's onboarding becomes:
 
 1. **Log in with GitHub** (§3.1) → operator installs your GitHub App on their Diel Cloud repo (§3.2).
-2. Your app **installs your pack** - either dispatch the built-in `install-skill` skill (`inputs: { skill: 'install-skill', var: 'acme/aeon-acme-pack' }`, which opens an auto-merging PR through the scanned path), or commit the skill files + `diel-cloud.yml` entries directly via the Contents API.
+2. Your app **installs your pack** - either dispatch the built-in `install-skill` skill (`inputs: { skill: 'install-skill', var: 'acme/diel-cloud-acme-pack' }`, which opens an auto-merging PR through the scanned path), or commit the skill files + `diel-cloud.yml` entries directly via the Contents API.
 3. Your app **writes `ACME_API_KEY`** into their repo's secrets (§4.5) - minted from your own backend, so the operator never copies a key.
 4. Your app **enables + schedules** the skills (§4.4) and offers a "Run now" button (§4.2).
 5. The agent reports into the operator's own channels; your app reads `memory/logs/` and run status for its own UI.

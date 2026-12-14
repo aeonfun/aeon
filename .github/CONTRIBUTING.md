@@ -1,6 +1,6 @@
-# Contributing to Aeon
+# Contributing to Diel Cloud
 
-Thanks for helping make Aeon the default way people run autonomous agents. This
+Thanks for helping make Diel Cloud the default way people run autonomous agents. This
 guide collects the conventions already used across the repo so you don't have to
 reverse-engineer them from existing PRs.
 
@@ -14,9 +14,9 @@ Most contributions fall into one of three buckets, each with its own checklist b
 
 ## Before you start
 
-- **Fork to contribute.** PRs come from a fork (`gh repo fork aeonfun/aeon --clone`).
+- **Fork to contribute.** PRs come from a fork (`gh repo fork aeonfun/diel-cloud --clone`).
   Just want to run an agent? Use [Aeon Connect](https://www.aeon.fun/connect)
-  (browser) or `./aeon init` (terminal) instead; open PRs back here for changes
+  (browser) or `./diel-cloud init` (terminal) instead; open PRs back here for changes
   that benefit everyone.
 - **Branch from `main`.** Never push to `main`. Use a descriptive branch name
   (`feat/…`, `fix/…`, `docs/…`).
@@ -30,8 +30,8 @@ You need **Node.js 20+** and an authenticated **[GitHub CLI](https://cli.github.
 (`gh`)**. Then:
 
 ```bash
-git clone https://github.com/<you>/aeon && cd aeon
-./aeon                 # launches the dashboard on http://localhost:5555
+git clone https://github.com/<you>/diel-cloud && cd diel-cloud
+./diel-cloud           # launches the dashboard on http://localhost:5555
 ```
 
 The dashboard manages config (skills, schedules, secrets) and pushes it to GitHub
@@ -41,7 +41,7 @@ for the dashboard app itself is documented in
 
 ### Contributing a skill
 
-**New skills ship as your own community skill pack, not as a PR into the core catalog.** The core `skills/` set is curated by the maintainers to keep the default install lean — anyone extends Aeon by publishing a **community skill pack**: a small public repo of skills that users install in one click from the dashboard's **Packs** view. You keep ownership, licensing, and release cadence. (PRs that *fix or improve an existing core skill* are welcome as a normal PR — that's a core fix, not a new skill.)
+**New skills ship as your own community skill pack, not as a PR into the core catalog.** The core `skills/` set is curated by the maintainers to keep the default install lean — anyone extends Diel Cloud by publishing a **community skill pack**: a small public repo of skills that users install in one click from the dashboard's **Packs** view. You keep ownership, licensing, and release cadence. (PRs that *fix or improve an existing core skill* are welcome as a normal PR — that's a core fix, not a new skill.)
 
 **1. Build the skill.** Scaffold from a template, then write its `SKILL.md`:
 
@@ -71,7 +71,7 @@ mcp: [base]
   placeholders for auth'd APIs, `gh api` for GitHub, `curl` + **WebFetch** fallback
   for keyless public APIs). See [`CLAUDE.md`](../CLAUDE.md#network--secrets).
 - **Notify through `./notify`** — never call a channel API directly.
-- **Don't monkey-patch Aeon internals** — a skill is a prompt, not a patch.
+- **Don't monkey-patch Diel Cloud internals** — a skill is a prompt, not a patch.
 
 **2. Package it as a pack.** In your own public repo, put each skill at `skills/<slug>/SKILL.md` and add a `skills-pack.json` manifest at the root declaring what installs:
 
@@ -107,9 +107,9 @@ sidecar, like Venice/Surplus).
 
 1. **`apps/dashboard/lib/gateway-registry.ts`** — add `slug: { label, secretName, prefixes, domain }` (empty `prefixes: []` = dropdown-only, no auto-detect). This is the **single source of truth**: it auto-flows to the `GatewayProvider` union (`lib/types.ts`), `CLAUDE_AUTH_SECRETS` (`lib/constants.ts`), the secrets route's gateway-key detection, the auth key-prefix detection (`lib/auth-provider.ts`), and the service-icon domain.
 2. **Connect modal** - nothing to edit. Its provider dropdown and key-prefix detection (`apps/dashboard/lib/connect-detect.ts`) read `harness-adapter/gateways.json`, so the gateway shows up once step 6 regenerates it.
-3. **`apps/dashboard/lib/secrets-catalog.ts`** — add a `BUILTIN_SECRETS` row (description only) so the secret shows in Settings (and in `aeon secrets ls`).
-4. **`scripts/llm-gateway.sh`** — add an `aeon_present()` case, add the slug to the auto-resolver's default `GATEWAY_ORDER`, and add a `case` branch (a **native** provider exports `ANTHROPIC_BASE_URL` + the auth token; a **sidecar** provider calls `start_ccr_sidecar <slug> <openai-url> <key> <model>`).
-5. **`.github/workflows/aeon.yml`** — pass the new secret (and any `*_MODEL` override **variables**) into the run's `env:` (also `messages.yml`), so the resolver can see it.
+3. **`apps/dashboard/lib/secrets-catalog.ts`** — add a `BUILTIN_SECRETS` row (description only) so the secret shows in Settings (and in `diel-cloud secrets ls`).
+4. **`scripts/llm-gateway.sh`** — add a `dielcloud_present()` case, add the slug to the auto-resolver's default `GATEWAY_ORDER`, and add a `case` branch (a **native** provider exports `ANTHROPIC_BASE_URL` + the auth token; a **sidecar** provider calls `start_ccr_sidecar <slug> <openai-url> <key> <model>`).
+5. **`.github/workflows/diel-cloud.yml`** — pass the new secret (and any `*_MODEL` override **variables**) into the run's `env:` (also `messages.yml`), so the resolver can see it.
 
 6. **`harness-adapter/adapters/claude.sh`** - add an entry to the `gw-meta` block in the same position as in `GATEWAY_ORDER` (label, secrets, prefixes, transport, base URL, where to get a key), then run `harness-adapter/bin/generate-harnesses-json` and commit the regenerated `harness-adapter/gateways.json`. `aeon init` and `bin/onboard` read it, and `scripts/tests/test_credential_manifest.sh` (ci-tests) fails if it disagrees with steps 1, 4 or 5.
 
@@ -123,8 +123,8 @@ pick it from the dropdown) and run any skill — the workflow log prints
 ```
 CLAUDE.md                ← agent identity (auto-loaded by Claude Code)
 STRATEGY.md              ← north-star: goal, priorities, audience, constraints (rides along every run)
-aeon.yml                 ← skill schedules, chains, reactive triggers, enabled flags
-aeon                     ← ./aeon launches the dashboard; ./aeon <command> runs the headless CLI
+diel-cloud.yml           ← skill schedules, chains, reactive triggers, enabled flags
+diel-cloud               ← ./diel-cloud launches the dashboard; ./diel-cloud <command> runs the headless CLI
 notify                   ← multi-channel notify command (generated per-run from scripts/notify.sh)
 catalog/                 ← registries the dashboard reads (generated + hand-authored)
   skills.json            ← machine-readable skill catalog (category per skill)
@@ -134,7 +134,7 @@ catalog/                 ← registries the dashboard reads (generated + hand-au
 bin/                     ← operator + maintainer CLI (run from repo root, e.g. bin/add-skill)
   onboard                ← validate the fork's setup (secrets, workflows, channels)
   add-skill              ← import skills from GitHub repos (with security scanning)
-  add-mcp                ← register Aeon as a local MCP server for Claude Desktop/Code
+  add-mcp                ← register Diel Cloud as a local MCP server for Claude Desktop/Code
   install-skill-pack     ← install a curated community skill pack
   export-skill           ← package skills for standalone distribution
   new-from-template      ← scaffold a skill from a template (--category sets its pack)
@@ -142,7 +142,7 @@ bin/                     ← operator + maintainer CLI (run from repo root, e.g.
   generate-packs-json    ← regenerate catalog/packs.json from the two configs above
 docs/                    ← reference docs, community registries, adopter examples
   CORE.md · CAPABILITIES.md · harnesses.md · skill-packs.md · telegram-* · help/status
-  ECOSYSTEM.md           ← products & agents built on Aeon (community-curated)
+  ECOSYSTEM.md           ← products & agents built on Diel Cloud (community-curated)
   SHOWCASE.md            ← leaderboard of active forks
   examples/              ← MCP quickstart, portable workflow templates, skill templates
     workflow-templates/  ← GitHub Agentic Workflow .md (adopt a skill without forking)
@@ -152,7 +152,7 @@ soul/                    ← optional identity files (SOUL.md, STYLE.md, example
 skills/                  ← each skill is a SKILL.md prompt file (`category:` = its pack)
 apps/                    ← standalone sub-projects, each with its own package.json
   dashboard/             ← local web UI (Next.js + json-render feed)
-  cli/                   ← headless CLI (`./aeon <command>`) — the dashboard's features as commands
+  cli/                   ← headless CLI (`./diel-cloud <command>`) — the dashboard's features as commands
   mcp-server/            ← local stdio MCP server (the hosted one lives in Aeon Connect)
   webhook/               ← Telegram instant-mode Cloudflare Worker (~1s delivery)
 memory/                  ← durable memory the agent reads/writes across runs
@@ -172,7 +172,7 @@ scripts/
   secretcurl.sh          ← source for ./secretcurl (auth'd curl; {ENV} placeholders keep secrets off the command line)
   skill-runs             ← audit recent GitHub Actions skill runs
 .github/workflows/
-  aeon.yml               ← skill runner (workflow_dispatch, issues, quality scoring)
+  diel-cloud.yml         ← skill runner (workflow_dispatch, issues, quality scoring)
   chain-runner.yml       ← skill chain executor (parallel + sequential pipelines)
   scheduler.yml          ← cron scheduler (dispatches due skills + chains */5)
   messages.yml           ← message polling + routing (Telegram/Discord/Slack)
@@ -190,13 +190,13 @@ protect:
 | `ci-skill-category` | every `SKILL.md` declares a valid `category:` |
 | `ci-capabilities-parity` | the capabilities taxonomy stays in sync |
 | `ci-skill-packs` | `catalog/skill-packs.json` is well-formed **and** matches the Listed packs table in `docs/community-skill-packs.md` |
-| `ci-apps` | `apps/**` passes the biome format check; the dashboard typechecks, lints, tests and builds; the cli typechecks, lints and runs its `aeon init` sandbox tests; mcp-server builds; the webhook Worker lints, tests and bundles |
+| `ci-apps` | `apps/**` passes the biome format check; the dashboard typechecks, lints, tests and builds; the cli typechecks, lints and runs its `diel-cloud init` sandbox tests; mcp-server builds; the webhook Worker lints, tests and bundles |
 | `ci-tests` | the `scripts/tests/` suites pass (a new `scripts/tests/test_*` file goes into a lane in `scripts/tests/ci-lanes.txt`, or ci-tests fails) |
 | `ci-agents-md` | `AGENTS.md` is regenerated from `STRATEGY.md` |
 | `ci-readme-catalog` | the README's skill tables and counts match `catalog/packs.json` |
-| `ci-shellcheck` | the root `aeon` script and shell under `scripts/`, `bin/`, `harness-adapter/` and skill helpers pass shellcheck |
+| `ci-shellcheck` | the root `diel-cloud` script (and its `aeon` shim) and shell under `scripts/`, `bin/`, `harness-adapter/` and skill helpers pass shellcheck |
 | `ci-skill-integrity` | every skill is in `eyebrowlock.json`, and none gained reach or a new CRITICAL finding since it was locked |
-| `ci-aeon-skill-sync` | the two copies of the `aeon` operator skill stay in sync |
+| `ci-operator-skill-sync` | the two copies of the `diel-cloud` operator skill stay in sync |
 | `ci-harnesses-json` | `harness-adapter/harnesses.json` matches a fresh `generate-harnesses-json` |
 | `ci-harness-cli` | each pinned harness CLI still works with its adapter |
 | `ci-gate` | the required check on `main`: waits for every other check on the PR and fails if any failed |
@@ -207,7 +207,7 @@ Run the checks locally before pushing:
 bash scripts/check-skill-categories.sh
 bash scripts/check-capabilities-parity.sh
 node scripts/validate-skill-packs.mjs          # listing a community pack
-node scripts/validate-config.js                # aeon.yml structure, schedules and skill keys
+node scripts/validate-config.js                # diel-cloud.yml structure, schedules and skill keys
 node scripts/validate-readme-catalog.mjs       # README tables and counts vs packs.json
 node bin/generate-skill-icons --check          # every skill has an icon glyph
 node scripts/gen-agents-md.js --check
@@ -241,7 +241,7 @@ committing the regen — run both `generate-*` scripts and commit the result.
 
 Open an issue. For a bug, include the skill name, the relevant (redacted)
 `memory/logs/` entry, whether the failure was an API or permission/secret issue, and whether
-notifications came through. For a feature you'd like Aeon to build itself, label
+notifications came through. For a feature you'd like Diel Cloud to build itself, label
 the issue `ai-build`.
 
 **Found a security problem?** Don't open an issue — follow

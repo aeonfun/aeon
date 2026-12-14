@@ -22,14 +22,14 @@
 # ...and the FILE form. The trailing slash above matches directories only, so the
 # json-render staging file (.pending-<skill>.md) was tracked and committed; a later
 # read-only run that could not overwrite it had the previous run's digest published
-# as its own. It now lives outside the repo ($AEON_PENDING_DIR); this is the guard
+# as its own. It now lives outside the repo ($DIELCLOUD_PENDING_DIR); this is the guard
 # against it coming back.
 .pending-*.md
 apps/dashboard/outputs/.pending-*.md
 
 # Audit log staged into the workspace only to be uploaded as a run artifact
 # (scripts/audit.sh). The authoritative copy lives outside the repo in
-# $AEON_PENDING_DIR; this staged copy must never be committed.
+# $DIELCLOUD_PENDING_DIR; this staged copy must never be committed.
 /audit-artifact/
 # Dry-run gate verdicts (scripts/dry-run.sh) are ephemeral run artifacts, not source.
 output/.dry-run/
@@ -42,7 +42,7 @@ output/.dry-run/
 
 # skills.lock (community-skill provenance) is committed on purpose: install-skill and
 # search-skill stage it in their PRs, generate-packs-json reads it (CI regenerates
-# packs.json from the checkout), and aeon-update treats it as operator-owned.
+# packs.json from the checkout), and diel-cloud-update treats it as operator-owned.
 # Registry write lock sidecar: filing-registry serializes read-modify-write on $REGISTRY.lock (memory/filing-registry.json.lock)
 memory/*.lock
 
@@ -75,6 +75,7 @@ skills/remotion/project/props.json
 # in the tree are never caught. output/.chains/ (chain artifacts) and
 # output/.attest/ (attestation snapshots) are real run output and stay tracked.
 /.aeon-update-*
+/.diel-cloud-update-*
 /.tmp*
 /.xai*
 /.notify*

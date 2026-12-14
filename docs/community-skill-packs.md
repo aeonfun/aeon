@@ -107,7 +107,7 @@ If the pack repo has no `skills-pack.json`, `install-skill-pack` falls back to s
 
 ## Worked example
 
-A minimal pack repo `acme/aeon-research-pack` might look like:
+A minimal pack repo `acme/diel-cloud-research-pack` might look like:
 
 ```
 .
@@ -149,7 +149,7 @@ With this manifest:
 An operator installs the pack with:
 
 ```bash
-bin/install-skill-pack acme/aeon-research-pack
+bin/install-skill-pack acme/diel-cloud-research-pack
 ```
 
 The two skills land in `skills/arxiv-watcher` and `skills/citation-graph`, with rows added to `skills.json`, entries appended to `diel-cloud.yml` (disabled), and provenance recorded in `skills.lock`. The operator then sets `enabled: true` on whichever skills they want scheduled.

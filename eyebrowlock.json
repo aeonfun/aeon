@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T15:28:49.354745Z",
+  "generatedAt": "2026-12-14T17:33:30.741394Z",
   "generator": "eyebrow/0.5.6",
   "artifacts": [
     {
@@ -21,10 +21,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "117f97e298aa2891a5aac5418332d7c82e217ef27b1ff87660adbfc07b8bb94f"
+          "hash": "1fcd96dff804c0d3a789eb663150f5a38fdcda23ab9d8e173f35b34f1be806a2"
         }
       ],
-      "contentHash": "sha256-4046e812a1acc58fd9ae8f82277673f317f63469c0c867e6d65eabf3122b429c",
+      "contentHash": "sha256-175ef792d1fc1a520a9b26df1a59a03c03598268eedf6be50d2ea185c7ec19d0",
       "discoveredFrom": "skills/operator-scorecard/SKILL.md"
     },
     {
@@ -90,10 +90,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "dd5e6f3d183430feaf5a25a26386164866b24ed3ed381a4fedd8fb0d41b6df01"
+          "hash": "dd78af8cebf272427f9133815e03350dcb7503220c2485e5daece4bbace681d4"
         }
       ],
-      "contentHash": "sha256-a3de07e2696edd5877a4ebb43cd938302a573dd199e5691b543691a5b2843a84",
+      "contentHash": "sha256-009b2769928625bf357d580d70b9c4c2f55b790fc43a132546bae3d9adb36870",
       "discoveredFrom": "skills/github-trending/SKILL.md"
     },
     {
@@ -116,7 +116,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "9748f52c4fa779983b64e664229c4302aa6875de47028d764ca356aaae470412"
+          "hash": "f88eac546204259295b660f1012f9ef2a1d189c9b8683b9bff7360412f18441d"
         },
         {
           "path": "riva.md",
@@ -170,7 +170,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-a580b851e3c5d7b484fd974ec0b30e83dd04c015ce48f2d21a18c00c15a59153",
+      "contentHash": "sha256-60af45011413358c49e9c90ad9c4b7e725e2c15ccfb3d0368e5e730fa361e9f1",
       "discoveredFrom": "skills/vuln-scanner/SKILL.md"
     },
     {
@@ -187,10 +187,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "1aa9c36c666599b1d687f0d067307cbb356f6309a8637837a74b5f719f118472"
+          "hash": "93c17ca1c7fb3b88d26bd3983f5a49d3eb0010d7c53a2e43ede26d5b1c7125e7"
         }
       ],
-      "contentHash": "sha256-b83410aeffa60a959f0cb548219cef87b9fcdb021b75c43e20c060782618b4cb",
+      "contentHash": "sha256-8f79799df94dd6c8e28da6ce6b3177b991adde651050ac717ad68b19ce727499",
       "discoveredFrom": "skills/narrative-convergence/SKILL.md"
     },
     {
@@ -211,10 +211,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "15cc17e8ef3cccc68cb29c134e6ef1756701e628024317dceb9bfddd558fc9d2"
+          "hash": "5c4456da9e0cbb4dbbe00a6a35ff412f7ddd15ff26fda8c1fb371a589813ff5c"
         }
       ],
-      "contentHash": "sha256-1fe07fc90c5bb3f1efdbbc90c3d9e84648444d0e8df323c04174819168c2696b",
+      "contentHash": "sha256-9063617495fa2b43521dec544c2ea29cfb0f54b5e942cfc1d262e1af6a044f1c",
       "discoveredFrom": "skills/search-skill/SKILL.md"
     },
     {
@@ -231,10 +231,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "e8ce5902c9d2e97a1b8069a0d95dffbcfe134c7942d4669aa9b4c6eaf33f46c1"
+          "hash": "b19b467f21603736bbacc8350f62c5fc1d9f6483e5a62d4c274b5d7f93ee9242"
         }
       ],
-      "contentHash": "sha256-5d0c8dfb0b40c3ecae50be64733c9796aefd88cc9509d3cde78484c2c8383a14",
+      "contentHash": "sha256-9b4b4fba3c4a8d4523dab5d9820c046a9ce4ddc694b2285b1f65a606b96ac5ae",
       "discoveredFrom": "skills/github-monitor/SKILL.md"
     },
     {
@@ -278,10 +278,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "e758b96ae0db1a1c29c896860007a898c98c3fe3de5161f8f0894f333502e372"
+          "hash": "580f62afdfa1d6fbea084ed8aabcf8882169b45507d17d5117edab06d2515af0"
         }
       ],
-      "contentHash": "sha256-ec7a1aaad70244386afaf84ed5c5347ad98d8021601d053bf64cf8b5cead5289",
+      "contentHash": "sha256-363068e3640d1df6839ccf3fee10a7a44570a06632a42105bf1481ef67e7b3cd",
       "discoveredFrom": "skills/auto-merge/SKILL.md"
     },
     {
@@ -298,7 +298,7 @@
       "files": [
         {
           "path": "CLAUDE.md",
-          "hash": "a6f0336ceb81308f045fe18f5e0d4ed5df73848c889b452a8cd9a16d8f9c7eb9"
+          "hash": "19389e9a784d2612d1511ef0a3d263cc9e7d54295c58d2e4bcad4cb2cabe304a"
         }
       ],
       "findings": [
@@ -312,7 +312,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-c46e11734517ae6c0e1af9409915912c79e14e062ba0c1d8ae8f37bbbcf1526f",
+      "contentHash": "sha256-5768de6ee00eb47c6b045445d85e802deef1c198880b5a53b10285cda65959b2",
       "discoveredFrom": "CLAUDE.md"
     },
     {
@@ -329,15 +329,15 @@
       "files": [
         {
           "path": "README.md",
-          "hash": "8aec7ae4d4b566e68ee885b2412687b31b41b3a9e6b81183d88ce319b0b9680a"
+          "hash": "86193f188b152541b0e26fb05f33e74eae2e042f525016476ce011eb8d6accd3"
         },
         {
           "path": "SKILL.md",
-          "hash": "56ec16f5c47283f7bc393b564cb4d6630abddd78d0ca1ea4db8a2cc7e5393841"
+          "hash": "b67e6b2a6577ac3a785865b116d6bed2df96371d454433191b58b02c2457c0f4"
         },
         {
           "path": "fixtures/README.md",
-          "hash": "18c10e448a7a68c40c06004fbb1ec60a567351129b816fb9bcce388fd592d703"
+          "hash": "f042ee1285630bba5005387d9ba9a03826e5a5ae32b25ea31218a0778e3a51ea"
         },
         {
           "path": "fixtures/token_vault/.gitignore",
@@ -361,7 +361,7 @@
         },
         {
           "path": "fixtures/token_vault/repro/finding.json",
-          "hash": "3dc362990ca35509f0a00295de16c59af508e5b01f773fe4768ba0d1834841a8"
+          "hash": "3b449487381aa8a566fcfc0ce2ec2b421944a75f6a6e996be8bbc54d3088e0fe"
         },
         {
           "path": "fixtures/token_vault/repro/repro.sh",
@@ -396,7 +396,7 @@
           "hash": "6ec6d81964f5b49da553822593a41e5abbe2cf548754a9c4284d8f30bf5249a0"
         }
       ],
-      "contentHash": "sha256-2b8a87557d91550fd56b988d7bbb88f1fda0c944e07d8cf3ab2929d66dfac582",
+      "contentHash": "sha256-d54f11a95bf67bfb641d19c930c54818cac2af5f0cbd3881b4b0887136fa6332",
       "discoveredFrom": "skills/canister-audit/SKILL.md"
     },
     {
@@ -413,14 +413,14 @@
       "files": [
         {
           "path": "README.md",
-          "hash": "c3c86b340c63f18d2c917810ceef1b064a23eea9652ba7af48e2f3403625196f"
+          "hash": "07a8441709a9917041c76f41b7745489fde3a43669d92d50fc7ab6a206d9100c"
         },
         {
           "path": "SKILL.md",
           "hash": "8efdc284fececfff168f19170ed399ebee8aaa6fc0f5ebc1fd1a0a9fa0f350ee"
         }
       ],
-      "contentHash": "sha256-843b93076035aa6f117a50f524ccb9b595c52b54ec7b5b6a7d62e4097f49959e",
+      "contentHash": "sha256-a1816d25354a35fdec36e9e0771be4dd76d854fceb84fe15e883a957de162470",
       "discoveredFrom": "skills/icp-deploy-check/SKILL.md"
     },
     {
@@ -437,10 +437,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8d66f72e0a9ec999ea97675b0de090b18dac50bbcc5837e130a47dce181434f9"
+          "hash": "b6e249557cd4e357d1373bd074c84c8a8370d6a9021486383c11a9a26283784d"
         }
       ],
-      "contentHash": "sha256-1de435465b495b0c75fd3f7bdefdbb95b66f03576561a9b95618cf9c56a14cd2",
+      "contentHash": "sha256-85fb3e25017ba6a342c92655b5a08b171920174ee587a9b4f276e36fe2b95805",
       "discoveredFrom": "skills/pr-review/SKILL.md"
     },
     {
@@ -464,7 +464,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8e6aab0c854d15bcb68ee4879239c2156db122225a88489935107e8bd5a592e6"
+          "hash": "3d0f6a2ed568e0fedc7607b0bd4284feae0a4f2ad1a4058fcd148cd349422b03"
         }
       ],
       "findings": [
@@ -478,7 +478,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-0f952b3954b56357faa200903070dfd02876ffbb06272433c020b67e36f57d88",
+      "contentHash": "sha256-75e98a1add1e7b81899df4555a47dfaf670264c7fa2c34ddc5ac3a9760a5c70a",
       "discoveredFrom": "skills/last30/SKILL.md"
     },
     {
@@ -495,10 +495,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "ca64ebdb043b7e869b2cd85d33cacc8bf6397b3b6149e805d69cbf5d0964c3a0"
+          "hash": "8201746de100d6f2f7031de199e7eabd6b1038a344451fc84a97c631af7bdb91"
         }
       ],
-      "contentHash": "sha256-222cd78d27c969ccc4d4b92f2e114de83b72711f156561c3e6315d3f4a59c794",
+      "contentHash": "sha256-7a984c3546c05d99af282ac428b8b9084c0a574b0c9fa373b231cf0e1f964f74",
       "discoveredFrom": "skills/aeon-doctor/SKILL.md"
     },
     {
@@ -515,15 +515,15 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "3e44bff444943841caf6cca2f71c0804965183c1772e50ac7680f0f1c3e4e37a"
+          "hash": "5e25256244d2e249c7876379441995f1d0f3fd51bde1d3f0e31fea8751e1018d"
         },
         {
           "path": "project/package-lock.json",
-          "hash": "6aa8e499fefc60069a52e17e580851d37f819aacb30bba9fc5bc713bb32bc3bb"
+          "hash": "b6ae04f3f48fb1931c634830ac3f6355cc521578cd525dfe7896efe216d02683"
         },
         {
           "path": "project/package.json",
-          "hash": "dd55f51d2255675d500a000226da309dca7347b33d26bff047cb00d9116cec16"
+          "hash": "2bca3c215cfc73ec8eb2f3ea7f04a6b897935b47774821dc7c7564c23d3ae5b0"
         },
         {
           "path": "project/remotion.config.ts",
@@ -535,7 +535,7 @@
         },
         {
           "path": "project/src/Root.tsx",
-          "hash": "50bc9d1b9e618bbad9254646b21cee16da695cebe932ea2f40c2b46a07b6377b"
+          "hash": "e9c028ce4eeafbccc91731e07ffe4dfed4d5134c4272827ca3a3135c95f2bf65"
         },
         {
           "path": "project/src/Scenes.tsx",
@@ -573,7 +573,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-905b5887d7a6e8c308a9c8f272b8314f445f4a64a9cf52bbd8a55e1f0baa7f15",
+      "contentHash": "sha256-2050bcd0f8990ea8cd8d49b5f7a7784c332047c1b995c97f2e3ce776c9eaddd0",
       "discoveredFrom": "skills/remotion/SKILL.md"
     },
     {
@@ -596,7 +596,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "a0d2391fd860fe5d567d7e3ee5250191922d7c53e117b297a04c3c6c735b163b"
+          "hash": "a39d25ba8cc5d54cce7ff1197f1282e81c2fe19a250eb44ffa2b38dd689ca45a"
         }
       ],
       "findings": [
@@ -610,7 +610,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-d59695221a99b1af21e5c046746b2e69ef5e6865fa42e01079ce6f67a8f23af8",
+      "contentHash": "sha256-7202757d53178d08673c3121b55b7505608b2a2fb594c07bcd369d02e9efff91",
       "discoveredFrom": "skills/spend-watch/SKILL.md"
     },
     {
@@ -679,11 +679,42 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8fe01212ba7c0744dbc1035ddaa025a447a5093f377ea6c5e6c2793d986503c0"
+          "hash": "37a26f472f4dc937e0d30c0dfafebe3368ab32f48ba0659ff8b1ab62f483a09e"
         }
       ],
-      "contentHash": "sha256-b62d8b3768afb4357f494f657f09d3f896001e425352d24a8a4915f5e4c967b2",
+      "contentHash": "sha256-b6cf1a6de7a4a326a2929a1d3d75a78269e78ba93aa20fcc217f1cac536ba241",
       "discoveredFrom": "skills/skill-health/SKILL.md"
+    },
+    {
+      "id": "3c5c000da857f9be",
+      "tool": "aeon",
+      "scope": "project:.",
+      "type": "skill",
+      "name": "diel-cloud-update",
+      "source": {
+        "kind": "local",
+        "ref": "skills/diel-cloud-update"
+      },
+      "capabilities": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "hash": "d1e1b1d1b002851aec250d7023513f1c95659c8b946e07fe2085c10f65334091"
+        }
+      ],
+      "findings": [
+        {
+          "ruleId": "SENSITIVE-PATH-READ",
+          "severity": "high",
+          "owasp": "ASK-06",
+          "file": "SKILL.md",
+          "line": 148,
+          "snippet": "memory/**           output/**           .mcp.json           .env*",
+          "explanation": "references sensitive credential or secret paths"
+        }
+      ],
+      "contentHash": "sha256-0b57e3c37cb545a21bcbfa6dc0ccfde541ec3be14d92d7fa85386d7190ba4926",
+      "discoveredFrom": "skills/diel-cloud-update/SKILL.md"
     },
     {
       "id": "3d96d9a8bb3a96d9",
@@ -731,7 +762,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8e2fbb568f0d34c6da2cd507956777f3a846dfe435f4ba134374bda2703ac6ca"
+          "hash": "162d6da97063ef07f9512cfb05dd37aba3549f0d154fac874b938b65ee3fe63c"
         },
         {
           "path": "run.mjs",
@@ -749,7 +780,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-55b572f1c0ac2836a2bff2a32017e3696d8f7805aee9f2670b50d2bc36ff26de",
+      "contentHash": "sha256-0bd97a00b64a44fd07e9681ab51070b40468ba40499235c726582a31ceb78b2f",
       "discoveredFrom": "skills/rightstack/SKILL.md"
     },
     {
@@ -766,10 +797,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "9f7a59cd0bcfd2ecf04752e6f07fecd72a5b8014e106d971a95545295f95e3e2"
+          "hash": "4fc9534d77d0e697118936bfd859ab057f4d4e2142a8fe104dd6359e109108d1"
         }
       ],
-      "contentHash": "sha256-220c94358d51a3c51747afc26718c1a6f668f2214335a0c065931b700ce7700e",
+      "contentHash": "sha256-2ea3c10a60dfda3f327088ebdc03964f2543e12d26d75196942334ccb592713d",
       "discoveredFrom": "skills/strategy-builder/SKILL.md"
     },
     {
@@ -816,7 +847,7 @@
         },
         {
           "path": "SKILL.md",
-          "hash": "07da07db8cc4f88cabb50b2cfa3bbf723c3378429cc40e695f01c20a6aeda1b4"
+          "hash": "90e0899fc3fee9d397a219388962426a87404f75b9d8ac1a5a6c3e3b6b82bbd7"
         },
         {
           "path": "plugins/aerodrome.md",
@@ -878,7 +909,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-1eec0cff231b52b45f62c0f64132602e0f8a4a0f8ecaa59bf7f844f604a6ad50",
+      "contentHash": "sha256-2ff0cb12decfe68d2e56af511d397378b4a803c044007b956e3045094af59f9c",
       "discoveredFrom": "skills/base-mcp/SKILL.md"
     },
     {
@@ -943,10 +974,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "7bca662387350255bdeef307638a530bc7e982ddff3434f83afd136432d3482a"
+          "hash": "d67898f1f2f20be9108314454518e42d468f3614edeeec238ca661edbf66bb76"
         }
       ],
-      "contentHash": "sha256-55c78c75632ac43dad95c4e67adacf3a6463bfe206a35b5f0439e50f98ec0c88",
+      "contentHash": "sha256-03673cbb71d610ea9af0c6864ec4429d073864871d310a3b2509d2140acf5c60",
       "discoveredFrom": "skills/flovia/SKILL.md"
     },
     {
@@ -983,11 +1014,11 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "669cda6057ecfa66cdb6b61c75e6cecb1311777866eea690b04746e5d10fde93"
+          "hash": "f346d2c225b62f89423265415c0612ca6fb8a1a5912115f8d966e2c8c05fd0fe"
         },
         {
           "path": "submit-univ4.py",
-          "hash": "163c3e1d7e0347da784a8b0c5ba3a13edf971d9dc45259e6a00fa0dd273bbe5d"
+          "hash": "1d9f01efcb0a040f5c9d82ae2821360fd62ec062dd062cdbb89323f5e8d56f56"
         }
       ],
       "findings": [
@@ -1037,7 +1068,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-9d35e9170df16a98c29da65b890841e5e8d56d914efece3574d894a1b526e284",
+      "contentHash": "sha256-52bf82b3bd18096c64c2e0cf3865595ba409536ad8f1a29ce869bfd148da84e0",
       "discoveredFrom": "skills/submit-hook/SKILL.md"
     },
     {
@@ -1058,10 +1089,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "cb0bc8e3fe2cb264dce076c564283fbde17f4361de96aac476d4dd7ddf70fdf1"
+          "hash": "474fc8fc9c6795c6550c2b9dcdc33b81ddd706b2c235814ed27d7512da8ab75b"
         }
       ],
-      "contentHash": "sha256-2b3419fc90d8a22ba1c7fc90b14202db30769f2b147dab7b528dbe9d58998c58",
+      "contentHash": "sha256-0fa7a2d4ccdc78ccaf77709b0efb464c69ea9eabea16764a2f878c4fbed29cd3",
       "discoveredFrom": "skills/feature/SKILL.md"
     },
     {
@@ -1078,10 +1109,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8a3533f9275bf999bc1d28aa7d3e8193bf17a0a72031d4b7eb82b525d44e193d"
+          "hash": "7cd97243e77cffc53b3d6fac576f141a541a9a39b52e7d7160a45053c355e511"
         }
       ],
-      "contentHash": "sha256-69510496fe0b213970de516fd61f39caa995b29b1d233350fbee0b0ed1a4370b",
+      "contentHash": "sha256-9e3e617a0ab3f26b468aba060941fce6f9e2eadbd8b306a2d81c1686e866d7d5",
       "discoveredFrom": "skills/vuln-tracker/SKILL.md"
     },
     {
@@ -1102,7 +1133,7 @@
         },
         {
           "path": "references/checklist.md",
-          "hash": "95bfc412ebef588525fd31057d2781ddfced87ac03cf27f9a44810da33fccb67"
+          "hash": "8f384aa9dcbf2a93384f8bf330eb2a10f66d1384a3375e8cf9f3bf4db87f4312"
         }
       ],
       "findings": [
@@ -1116,8 +1147,65 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-c92820fefd2604186c2ccd9d8aacd44c4e20b466c1806c48f7324d12294cbc58",
+      "contentHash": "sha256-33b86cbf67ea551c19268d563d7f076d5e39d7ac99d3cd80f6965052987d17bc",
       "discoveredFrom": "skills/seo-audit/SKILL.md"
+    },
+    {
+      "id": "5e7308c08003a1c4",
+      "tool": "aeon",
+      "scope": "project:.",
+      "type": "skill",
+      "name": "weekly-card",
+      "source": {
+        "kind": "local",
+        "ref": "skills/weekly-card"
+      },
+      "capabilities": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "hash": "dab48b0f02efb6e885d79683e82ae10a3b4adbbf20cc04a431f567cd840bad3d"
+        },
+        {
+          "path": "mark.svg",
+          "hash": "ba25064093f512ce71217e1ad14a0c58e8e852271730fbc8ab0788c799bbc415"
+        },
+        {
+          "path": "render_card.py",
+          "hash": "90e3fc89e1b680c7e0f8917624d6da32d3c1f5d80195573742d714e941331306"
+        }
+      ],
+      "findings": [
+        {
+          "ruleId": "EXEC-PRIMITIVE",
+          "severity": "medium",
+          "owasp": "ASK-03",
+          "file": "render_card.py",
+          "line": 271,
+          "snippet": "import shutil, subprocess",
+          "explanation": "uses a process-execution primitive"
+        },
+        {
+          "ruleId": "EXEC-PRIMITIVE",
+          "severity": "medium",
+          "owasp": "ASK-03",
+          "file": "render_card.py",
+          "line": 274,
+          "snippet": "subprocess.run([\"rsvg-convert\", \"-w\", \"1200\", \"-h\", \"630\",",
+          "explanation": "uses a process-execution primitive"
+        },
+        {
+          "ruleId": "EXEC-PRIMITIVE",
+          "severity": "medium",
+          "owasp": "ASK-03",
+          "file": "render_card.py",
+          "line": 276,
+          "snippet": "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)",
+          "explanation": "uses a process-execution primitive"
+        }
+      ],
+      "contentHash": "sha256-f32a6f8b372c84608cc22bc0804d8dd9ffdf6f0ff45d94090076c68593ed3a51",
+      "discoveredFrom": "skills/weekly-card/SKILL.md"
     },
     {
       "id": "5f1f22e473c30a33",
@@ -1133,7 +1221,7 @@
       "files": [
         {
           "path": "AGENTS.md",
-          "hash": "f11f3e219cd81c98d0b2c30d16189216bf7d0341c1384df90cccc3fa628d0725"
+          "hash": "6b694aad916770354836cc215cd867cb319c8493c3cd379aa2155032bdd21f8b"
         }
       ],
       "findings": [
@@ -1147,7 +1235,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-93f1654d5df08c2d4f7bd4111bd7f2be39823e1fc2bd66b22358002998d17233",
+      "contentHash": "sha256-204c712ec364e684090923e24004d3bac4200f63562db598ea8d61d39abf6d61",
       "discoveredFrom": "AGENTS.md"
     },
     {
@@ -1188,10 +1276,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "06a754638eafe96ac1837e730da13bddf3509e57f44d54c04512b96dd6449de5"
+          "hash": "5ad325a90a9f12723b85e7ac08a6af99543a5f05a52ce853c22b50c5055bab0f"
         }
       ],
-      "contentHash": "sha256-279b754c2a56a1d04fe86ee0a0429a2f675c2e61f997ea4f98787a8146358222",
+      "contentHash": "sha256-024a58725be57608d981e16bfcdf03b1538303cf1e5fd21e2d1af6ea1abb4e73",
       "discoveredFrom": "skills/changelog/SKILL.md"
     },
     {
@@ -1208,10 +1296,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "0c37829d5e9eaf5d5dea16135f1aeea86426b7823d93599c6dab5660749737f7"
+          "hash": "bc3dfe68df99fd9a466b210dc103e2dee4167ea70ee5dd78a0123311247ac252"
         }
       ],
-      "contentHash": "sha256-7fd995f943528ac1016810cacfaa399ef671fab60f703c05b34c126221bdf1e6",
+      "contentHash": "sha256-2d8e3ec3bad4e18d5f4e1922a260f68744038237a0913bf9afccd29bdadd8114",
       "discoveredFrom": "skills/create-skill/SKILL.md"
     },
     {
@@ -1228,10 +1316,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "9c0c906fff9bc04a56948ab04d0d4a8d340d391b1f198da0a47d5885d4b498a3"
+          "hash": "790d4a6b1366540b9da20325ed822e30921ff786f1c04851ebe026cf6e5d0893"
         }
       ],
-      "contentHash": "sha256-ed029d5f635ec472bec492a63967a9c9bcbc5814db09fced958b4d0438ff0288",
+      "contentHash": "sha256-8f50382808bd9444fef2996aa93b8cad08e3cc8fd7e5fd6c969842058032eb58",
       "discoveredFrom": "skills/fleet-control/SKILL.md"
     },
     {
@@ -1248,10 +1336,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "f716ad656e0c9c4ae7bc3357bf7ebefe2aab84a9aa523f29e4718a32f508828e"
+          "hash": "bdcc14a759839d72ecd80087017887f43dddc55084cc3c8607828b6a33ba7ca5"
         }
       ],
-      "contentHash": "sha256-0acc23fd7c339f9de5aa4a79bb2afb86a6f5c551a0fbb8ac7d5c57535cad2e54",
+      "contentHash": "sha256-5a2e549b0af3732bd03d159829fbd24bffe2e2a18fc10f4f681378f9b50a5144",
       "discoveredFrom": "skills/skill-repair/SKILL.md"
     },
     {
@@ -1268,10 +1356,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8f5e2111ba7f01c1d8f3aedd7e03b4884995d35db6d2e4ff7fa8cf01492a2e10"
+          "hash": "5434d209ad914ed6c0be5a5d13978aff50a87f824beee639afbec9e320b0cad6"
         }
       ],
-      "contentHash": "sha256-b1ae8712c3a0526396159aea0a5a587f427075a49b59cfc88111ce895ec89566",
+      "contentHash": "sha256-d9af197f194420cd77fd1b6c32aa0400ec151816f989664b044e237ea549cb5e",
       "discoveredFrom": "skills/deploy-prototype/SKILL.md"
     },
     {
@@ -1288,10 +1376,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8231a072c8daa4f3e4118179659241819c43410ce4caf670dc4210dea053f24f"
+          "hash": "349bfbd41a9d1c9b9184601b060a7557fa84e18d1223e7519cd690a3eda115e5"
         }
       ],
-      "contentHash": "sha256-b73c73d24752bd5e7cca63def5eb7a89df386f553fafcf2eeec48eb0102356f1",
+      "contentHash": "sha256-f6cb9af7f162c44c1aaf6f80962c8716cad357c762bb73d692d2a19ca2675fb1",
       "discoveredFrom": "skills/pr-triage/SKILL.md"
     },
     {
@@ -1308,10 +1396,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8976dc9df9b1f2cf04e17cf7b21f403e5c9b04807b9670bebee6dd1d2e829675"
+          "hash": "bf0e1d48d22acd648df848f80db807d93e0ffc5dc1d3701aa560fb55930286d4"
         }
       ],
-      "contentHash": "sha256-18fdb0d6619a033b98782bd2be545f1b9415390ba4807236bbf64852edd3bab7",
+      "contentHash": "sha256-9bcdec8cb6f1771d93d94558411c7c044ee1ce8caaba3096e106c0a61ab6160c",
       "discoveredFrom": "skills/fork-fleet/SKILL.md"
     },
     {
@@ -1328,10 +1416,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "c262313569abe112bd275237b5244ffa912bb3caa0cd22922193bc2fae580095"
+          "hash": "65d9b2b11b4cfaf107f9f64b8b4a06b22d45a6b6def0a741b4a978177abbdfde"
         }
       ],
-      "contentHash": "sha256-31603a8e61df44bd7935ca28549fbd9bc64141208e4dd5293658dee8d8b104c0",
+      "contentHash": "sha256-b28baabe69a6808d1108c1e7d8d2739f6675698a30ef061b8b9f9b651ec3a0d9",
       "discoveredFrom": "skills/idea-pipeline/SKILL.md"
     },
     {
@@ -1348,7 +1436,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "18e73b58b37326dad837294f675474033055121940989613506d4b370b6cf7e9"
+          "hash": "191f74fe55222b4c4cacfd1af1108a9014f6d93d31468a974bdcc638e4343d00"
         }
       ],
       "findings": [
@@ -1362,7 +1450,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-4e252e69a800c951319b6004d19d924af54def6aa019de5a88352533fa6e9777",
+      "contentHash": "sha256-e84d8d5172dfa81cc2e208dcbaf8ecf5e817b1e361ea8a6bdfe77e2971496c99",
       "discoveredFrom": "skills/glim-mcp/SKILL.md"
     },
     {
@@ -1379,10 +1467,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "a68a9302b414b4937f744f29739bb1c04b27b001557563d450317ed7090ce37e"
+          "hash": "99aa83d18d31ce77c686e0cdd48709209a36abd6fcc570eb656a29ae1ce040a9"
         }
       ],
-      "contentHash": "sha256-59f978b253fe8ea8e58b34aabf92aea8381cbf824a1e9f3de56aa06f244ad746",
+      "contentHash": "sha256-15f8555d6aca8550622c7eaa4f76523e66fbf580240fac6e78b9ade17231b208",
       "discoveredFrom": "skills/video-script/SKILL.md"
     },
     {
@@ -1447,10 +1535,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "ccf466413569577ac0199ba8fb155844b7e16c727f92084c4e49862eee2018a4"
+          "hash": "0bae484f07445b0c44127551a0393d18427ae249dffa6f9c9fcbdd3749ddb2a5"
         }
       ],
-      "contentHash": "sha256-ba38f5f87d7bb5341fe021961f9c89342a540a7864b579e478a33c9da0804df0",
+      "contentHash": "sha256-0ae05d8cc670176bba54707f6f7578da1bfaebb00ca3c31b620466e3a6205905",
       "discoveredFrom": "skills/self-improve/SKILL.md"
     },
     {
@@ -1467,10 +1555,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "5fe2a25b0fcdf013cf98172664a3490ed7404d6ac831fb7bffe10fe5bbdaf065"
+          "hash": "52672f50e88a68b8ff19b61b00237a4221fb6ab3b0dc175f8537412199150de6"
         }
       ],
-      "contentHash": "sha256-5a5a2bc49edf131d088a3a7545c907f1d1c419e536dbea660745cfc45a2a4c37",
+      "contentHash": "sha256-d02139596450468ac9f027b42f9e1c2e8a00613a951b86a4351c805efb29d873",
       "discoveredFrom": "skills/spawn-instance/SKILL.md"
     },
     {
@@ -1536,10 +1624,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "4679ad2312fa92ace5136e78716db6757453fed835c6f1ed8d72b5f07023a43c"
+          "hash": "942bea11231fc972f40e3c78bfa08028020940781a7e209009da200e339f9848"
         }
       ],
-      "contentHash": "sha256-2a3e8aa720cc2bd7d9f400962da7d5ac5f643d86764f3a44a0061da71db141fe",
+      "contentHash": "sha256-93707d0117cb8139a647d45286c91ab5829a896050fd6e51f712b65c87e47bf7",
       "discoveredFrom": "skills/you-web-search/SKILL.md"
     },
     {
@@ -1556,10 +1644,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "cbe22fc5bddfc704ad2970051bc20fff620a858d05db00776fdc24f00479a79f"
+          "hash": "872293f87d011d6f92f2f2e4ed1b309610d9d19e56e2c16b34f79d637b2f6612"
         }
       ],
-      "contentHash": "sha256-349ae83cfa9c3c1bc1d2da278ece86db40ae6c6be73c2a494f22517b3c9c8845",
+      "contentHash": "sha256-c67715e2ec72a68acc1069335fdb04c062826777edffb90f8240897d889a072a",
       "discoveredFrom": "skills/feedback-builder/SKILL.md"
     },
     {
@@ -1581,7 +1669,7 @@
       "files": [
         {
           "path": "README.md",
-          "hash": "9b841cf756bc6ee56bc74ae7c0f3a51584aa98009d51c32d82509f24711a2862"
+          "hash": "bdcf31e19a2f46c0ed6eac4bd1ff42bd73a70af08841e8a6073c57c1992470f9"
         },
         {
           "path": "SKILL.md",
@@ -1592,7 +1680,7 @@
           "hash": "db031a02c1cac858a460d40d1d6398772efa9755b1c9734f3a7079b55ada8c84"
         }
       ],
-      "contentHash": "sha256-597a9e7a5c6756fd7db78204d94d68c13093c63c976238953523c14c7a385f11",
+      "contentHash": "sha256-67625b82d21a1f63085dfd9071a2e66cefc1e815bd490a08911a2cfe152280c0",
       "discoveredFrom": "skills/sns-digest/SKILL.md"
     },
     {
@@ -1609,11 +1697,80 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "6b7a8ecb048d455d297b1ba3589602fd6f8a4b38ddaa9b20ff6b5207494124b4"
+          "hash": "e88adea6bde5203fd25701b9d95263e28d3d04a1024a86c76dd2f3d27a49cfe1"
         }
       ],
-      "contentHash": "sha256-42dc60f80040f0a942dc52b329a2d6b15f7cbe2df0882131472e59e9e902307d",
+      "contentHash": "sha256-44b849b7095b3ff2c915c9e34d06bc703aab7cef1b29ec30cf180eab2abf9495",
       "discoveredFrom": "skills/pack-submit/SKILL.md"
+    },
+    {
+      "id": "8ed359ba4f86c118",
+      "tool": "claude-code",
+      "scope": "project:.",
+      "type": "skill",
+      "name": "diel-cloud",
+      "source": {
+        "kind": "local",
+        "ref": ".claude/skills/diel-cloud"
+      },
+      "capabilities": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "hash": "1cfa9544b5f8afde5a904456abe02ff499488955efeacb5daed20c3e1c7a284a"
+        },
+        {
+          "path": "references/ci.md",
+          "hash": "5f44cc3315e1f589f727b3df8505806151279d86b0d4882e576824bc9b56963f"
+        },
+        {
+          "path": "references/layout.md",
+          "hash": "ec76369274d3083c2892626613cce02a292bd111d051bcb3ad32d56a80e289f2"
+        },
+        {
+          "path": "references/mcp.md",
+          "hash": "68263c300cf3cdb291474d9ffe746073d6938e1fa13ed06fdecebcecd9cc3e3a"
+        },
+        {
+          "path": "references/secrets.md",
+          "hash": "f06c0156c7ccfc362f6709382d9f9485ee73954ae3783c59d4eec48271ae3ee0"
+        },
+        {
+          "path": "references/skill-anatomy.md",
+          "hash": "9f42e7253ff098e70026a71489c538f2feee5f1e08039139c940d9425eda1577"
+        }
+      ],
+      "findings": [
+        {
+          "ruleId": "SENSITIVE-PATH-READ",
+          "severity": "high",
+          "owasp": "ASK-06",
+          "file": "SKILL.md",
+          "line": 46,
+          "snippet": "**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or co…",
+          "explanation": "references sensitive credential or secret paths"
+        },
+        {
+          "ruleId": "SENSITIVE-PATH-READ",
+          "severity": "high",
+          "owasp": "ASK-06",
+          "file": "SKILL.md",
+          "line": 423,
+          "snippet": "- **Never include secrets, tokens, keys, `.env` values, or private repo contents.** If the report would carry the user's…",
+          "explanation": "references sensitive credential or secret paths"
+        },
+        {
+          "ruleId": "SENSITIVE-PATH-READ",
+          "severity": "high",
+          "owasp": "ASK-06",
+          "file": "references/secrets.md",
+          "line": 16,
+          "snippet": "**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or co…",
+          "explanation": "references sensitive credential or secret paths"
+        }
+      ],
+      "contentHash": "sha256-c73b24782aaaeb237545c9010c557b8c2847905be85c338dd905749fe5c94840",
+      "discoveredFrom": ".claude/skills/diel-cloud/SKILL.md"
     },
     {
       "id": "92d7ed59c1803aec",
@@ -1649,7 +1806,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "77c21fabcd2e420b636e5dafec13aa03b37b761bfda646a868946a711e30200f"
+          "hash": "9b99b4da828782197d86d03175219e291880a801785e5c3877c521a3df7106c5"
         }
       ],
       "findings": [
@@ -1659,11 +1816,11 @@
           "owasp": "ASK-06",
           "file": "SKILL.md",
           "line": 192,
-          "snippet": "- Never expose values from `.env`, secrets, or anything outside cron-state.json + issues/INDEX.md + aeon.yml + output/ar…",
+          "snippet": "- Never expose values from `.env`, secrets, or anything outside cron-state.json + issues/INDEX.md + diel-cloud.yml + out…",
           "explanation": "references sensitive credential or secret paths"
         }
       ],
-      "contentHash": "sha256-5cb0394b33556dcee45f0b364f4684d37b661c2f8bf75e9dd4c4267a7d655f69",
+      "contentHash": "sha256-e515062cb8027397735e4b1defc11760b944b2dd3fae340588e6893cd7e0ae78",
       "discoveredFrom": "skills/heartbeat/SKILL.md"
     },
     {
@@ -1680,7 +1837,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "eed117cc2ce6d4409832f5aa1b63a4ba1a1a4b30f9b8f314176be6149e727e89"
+          "hash": "9cc2e1fa738445090105b37df8978f37fad55bc95e54449636684b359b1515d2"
         }
       ],
       "findings": [
@@ -1694,7 +1851,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-2e983ebe4feb43448a9d7beeebfc02ea8e16b7c61643cffeb89da7804deca7e7",
+      "contentHash": "sha256-8a473ffd1c655ff169840deb9754cf097e368f2701dfca5ea0991dc66f2c9721",
       "discoveredFrom": "skills/executor-mcp/SKILL.md"
     },
     {
@@ -1711,10 +1868,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "c6f7dd232273b7d9b8db5057764c55bd005654be9ca2d4b3d3098ef9cb644bd3"
+          "hash": "c75d24f9751352e0fad394250cd4b66db75740a74319ffcb7b6c89aba0b974f8"
         }
       ],
-      "contentHash": "sha256-1647c8c6d931824bd00be98a56ee8e95c001db6597373799e3296c452807531a",
+      "contentHash": "sha256-8f54386b17573fcc85637c2a6e3dce42a4fe5dcca03e8b4610456e64fffea393",
       "discoveredFrom": "skills/icp-mcp/SKILL.md"
     },
     {
@@ -1731,7 +1888,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "28f113f76283210d377dc25e449a00dc6eb91b13bd32014079301c1fa747da8d"
+          "hash": "65b1229421a690caaa7f7b599887bdf10cd608bd41431478a5f70a0e3fb28eac"
         }
       ],
       "findings": [
@@ -1745,7 +1902,7 @@
           "explanation": "references sensitive credential or secret paths"
         }
       ],
-      "contentHash": "sha256-b2ff11f511873379753bdbc258b2034eeddd69fcf017d7b8459a5435cd48d07b",
+      "contentHash": "sha256-c07a81ab766f6d490991903066661daf0f02fbeb5db790987a1c7dadf09e0cca",
       "discoveredFrom": "skills/auto-workflow/SKILL.md"
     },
     {
@@ -1835,10 +1992,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "8526cf63d25c26feb0e2c1286241e9ba5be0a5f757724573a90000e70bc988e4"
+          "hash": "951dea0d15f9c5c1394dcdc67e69c3bac552de1188a43ad5eb15ae43e3184fba"
         }
       ],
-      "contentHash": "sha256-6bc2fde8d7a987b954db8675eb11f3005bf52341b5ea0b9ca0bf71d83d70e330",
+      "contentHash": "sha256-0837838f264218dbea4b4089aa3083032227f87fc028aee916ff09914a3b8682",
       "discoveredFrom": "skills/picks-tracker/SKILL.md"
     },
     {
@@ -1855,10 +2012,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "ed2b794ad3a93d50efd6b362e9fc72dce6b987d4484647916b17aee71a347627"
+          "hash": "76bb790ddbe52a1a0ee83526baab0ee7a0bd85a4ef2b20b4ae7340d0c78a558d"
         }
       ],
-      "contentHash": "sha256-96de065a1abd281517bb7e8c5e736fe5eeeeed8c74c5b0ed977a9ee33ff6344a",
+      "contentHash": "sha256-e4793bd61a9a2a6826485ff87ccc145067d1b86c5a22013d335be238ab9903e9",
       "discoveredFrom": "skills/action-converter/SKILL.md"
     },
     {
@@ -1904,15 +2061,15 @@
       "files": [
         {
           "path": "README.md",
-          "hash": "b83ed138f22c91b6de948064931013ec77d08437297e4bfb37a28ed4822b11a7"
+          "hash": "0462db8c2dc4dd3d67d72257dbc1e6ca4ea0bb35916870b2da39a42260bfd9ad"
         },
         {
           "path": "SKILL.md",
-          "hash": "8aa5eac57336b70a688ec727a4c14a6cc48d6caa88ca785f7052c23a55ff3b3e"
+          "hash": "fcb8c88c1907a7ffc142b72b54709fa235f9174fbd66baae488c41e7e35e555b"
         },
         {
           "path": "fixtures/README.md",
-          "hash": "e85fcce9c2d32d778e0818ade64a467daedf29b5c9ce8e889c4b2bde759974b3"
+          "hash": "004c6864003c1fbb453ff25e9c0e90295a56bfe3af0fb5c39694f4113fdb8ede"
         },
         {
           "path": "fixtures/vault/foundry.toml",
@@ -1927,7 +2084,7 @@
           "hash": "2300653056e64107c579d22d52f2fcfb5ecbd7f5996b8fc636747d5e6e78ba41"
         }
       ],
-      "contentHash": "sha256-0393e17a6173d41c732714a87732f8b2d6b9d4986fb1209c7c4a59fa49e77385",
+      "contentHash": "sha256-53e799ad60cc28cb087218b436a8bbdb601cc1945d22ba166db62eb94fd01777",
       "discoveredFrom": "skills/sc-audit/SKILL.md"
     },
     {
@@ -1948,7 +2105,7 @@
       "files": [
         {
           "path": "README.md",
-          "hash": "3d6cb3eef3de27c6bf145cb4227077612c480416016b753d9d934c45154bb6c7"
+          "hash": "a8c5d86dbe84f0adab2e772f5e744a6cb7d94793e32405320e2ff92de98004cc"
         },
         {
           "path": "SKILL.md",
@@ -1959,7 +2116,7 @@
           "hash": "85ec8f7b1909cfc241805fe42e8f3184d5a5a10896892fda7d25483d1b6aa23d"
         }
       ],
-      "contentHash": "sha256-7f052c4b160c9dce17242e0bd3d8a149961f444aee89152bfeb196b798b86ed5",
+      "contentHash": "sha256-b3fec8bb39cb6b42013671e7053275d594d42bd539152349ba964ace7bef5eca",
       "discoveredFrom": "skills/canister-status/SKILL.md"
     },
     {
@@ -2020,7 +2177,7 @@
         },
         {
           "path": ".gitignore",
-          "hash": "eb7c42b7def9a8b0fe1814feb22b84add9339d92d9f6fcdf856ae222bc78d8f3"
+          "hash": "c391ea6cc68dc11e753524d4e06e5f17e9407ec6d0d0a5aa23eb31880e840d6e"
         },
         {
           "path": "CHANGELOG.md",
@@ -2036,11 +2193,11 @@
         },
         {
           "path": "SKILL.md",
-          "hash": "39547447ebc60bff60f020b86d704b665ca6d5ddb62499f82c10732f2db52cce"
+          "hash": "d8704cd15b852f586ba2377d3b90ba4579919c51fed9b839ade8be2b0729b4d1"
         },
         {
           "path": "UPSTREAM.md",
-          "hash": "c12551c26326ff7ab97c0d4c6a7afb05545f6d89067def6c92ab2e2749493845"
+          "hash": "f1db76aeed96ebad24ab89b18e4ad9ebbc2772b8a722937659985b4fb31ef53b"
         },
         {
           "path": "agents/openai.yaml",
@@ -2731,7 +2888,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-30f0db1a56ca46760119f8bd22c7177fe26a75c68f93c6dbe4a8c46ba954faf1",
+      "contentHash": "sha256-4ee1c52e952c9473d90833c64698677480024c34b4c47e9874ceac2018e90d55",
       "discoveredFrom": "skills/anatomy/SKILL.md"
     },
     {
@@ -2748,14 +2905,14 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "b95b9c6d984ff6eb0404559092b2d20d089986784255df96b86fefaa9f87c8a0"
+          "hash": "1311e35e641a7d21c6c87af844ac54bf5daf7817b357ecd7593f2f997fc86151"
         },
         {
           "path": "filing-registry",
-          "hash": "25e1ce16a27d284049230e63471b47532bb847d8f9c72aef0507a9c9a971f0e0"
+          "hash": "b181bfab61fefdf19a51a356ac0bc0fdb7611b4ad75f4ea72cf4c678c7e1be59"
         }
       ],
-      "contentHash": "sha256-d21bb1bbb94701091bbc3dacd7351874c774e1f6d54851a36007bcd7a391f729",
+      "contentHash": "sha256-b88c0e5eae9598c5e7255f62198d20957d768e40a4b4844eb0b8d70197ca2f47",
       "discoveredFrom": "skills/github-filing-registry/SKILL.md"
     },
     {
@@ -2801,10 +2958,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "e387ef1f8d9321071ca344ac1a609c480fb2973741da0a0ab701a4d530ce6da5"
+          "hash": "241c302bb32518c8631f2b2715ba19874df8d2d5dec328be511803c7e489597c"
         }
       ],
-      "contentHash": "sha256-0403ac35b8ba30371c3b4020d153e311a7bcdc7158c4b85fa886b13f6870b7b7",
+      "contentHash": "sha256-76dae954e0a8e76d8398e7191bb7830d694f70d88f0d2c1e0881d0b6b6f673bb",
       "discoveredFrom": "skills/article/SKILL.md"
     },
     {
@@ -2835,7 +2992,7 @@
         },
         {
           "path": "bootstrap-siwe.mjs",
-          "hash": "8a4f818178fc7374028d031dc37b155e9d47c58410ca7a2f7853e84a736d94d4"
+          "hash": "b6b5fc044c9e1e9d48b409c6710f27590b368b06fd7d282a67853db09af1c775"
         },
         {
           "path": "claim_ledger.py",
@@ -2865,7 +3022,7 @@
           "explanation": "references cryptocurrency wallet or seed-phrase material"
         }
       ],
-      "contentHash": "sha256-6cca9c1cb97d728855fae173c4ef081159992c86f7256aa64a8b77c3a01232af",
+      "contentHash": "sha256-2f1b439780d52b0dd2d4222f6dfcaa4db9ff6831a591f3ba76e887d8e42a67bf",
       "discoveredFrom": "skills/compute-resell/SKILL.md"
     },
     {
@@ -2882,10 +3039,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "ff234714c471d69d54b37c3c8adb12dcc7ec3200273a9d5eb3f031d20c099600"
+          "hash": "f85a79a93c69b4ef7ed886faa56c86a7aa248641a90187d6a3d185070d63d179"
         }
       ],
-      "contentHash": "sha256-695f936bd9fa4caaba8725380a8b99a809277dff61330a79af87efe9c0b9889c",
+      "contentHash": "sha256-93d6d5ea88c4d755ec9ce0268f81044bb9a4d6423ec1f81fb0b36ad69c7ea120",
       "discoveredFrom": "skills/autoresearch/SKILL.md"
     },
     {
@@ -2951,7 +3108,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "dd901c7ab14728661ea2bc5da623a5b0f5970e8cef265bb05a208fb18ec62e1d"
+          "hash": "b1df329851c2f6457a3fd0309495489ce8b03bd71426ab62e43b207b79e9bd1e"
         }
       ],
       "findings": [
@@ -2965,8 +3122,28 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-cbeeca30ee61af65fdc8bad9bdd911be61b35f95d4a261245166a91e3a6146d1",
+      "contentHash": "sha256-877f3bc09f70eb6fd5be9251c58e0a5b4bac3231eaf46788c28d068a66d4413c",
       "discoveredFrom": "skills/posthog-errors/SKILL.md"
+    },
+    {
+      "id": "c4c5cac27591404c",
+      "tool": "aeon",
+      "scope": "project:.",
+      "type": "skill",
+      "name": "diel-cloud-doctor",
+      "source": {
+        "kind": "local",
+        "ref": "skills/diel-cloud-doctor"
+      },
+      "capabilities": {},
+      "files": [
+        {
+          "path": "SKILL.md",
+          "hash": "8201746de100d6f2f7031de199e7eabd6b1038a344451fc84a97c631af7bdb91"
+        }
+      ],
+      "contentHash": "sha256-7a984c3546c05d99af282ac428b8b9084c0a574b0c9fa373b231cf0e1f964f74",
+      "discoveredFrom": "skills/diel-cloud-doctor/SKILL.md"
     },
     {
       "id": "c5fa0f53c33c5553",
@@ -2988,10 +3165,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "e836203ad4cc927157a942838115daa8a901913f61e020067eef13009ab7aac9"
+          "hash": "876ec51630fda088a808b8072ec270cd2360a8ef77fca8bbb2863da62ee1b4bf"
         }
       ],
-      "contentHash": "sha256-e3919e76fb59aef1dae7d84f7637b8d174ece7a3f6693fb0f9aeb2f0b6198ab0",
+      "contentHash": "sha256-62ad7dcb2f09cfcc7ac0ff97be289a9080df97e6dfd91b884df42871c1be7abd",
       "discoveredFrom": "skills/shiplog/SKILL.md"
     },
     {
@@ -3008,10 +3185,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "56bf3a8c6207d50808da57ec315041465d253a89029195d6389241fbe5ac3a56"
+          "hash": "47620a68db56b7794e746266dd8d4302589fa53bb8a9e0d866c30c006ea3a6a5"
         }
       ],
-      "contentHash": "sha256-62bc3024b79e4303884750b2cc7c1db444e0810829dedf288ccb235f3e147399",
+      "contentHash": "sha256-5c493e745aee5474e5298f1a22d926f76febea26851d0a0f2a9777ad37f530f8",
       "discoveredFrom": "skills/install-skill/SKILL.md"
     },
     {
@@ -3028,10 +3205,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "c9d80641f15dd9ade5cabe1b2c20b1d53e7add146c1ad6a11a4e31005a1b8ca3"
+          "hash": "878927f508a002fbede761462e9e362658c815ccbfb50b3acc0cf887b46c8292"
         }
       ],
-      "contentHash": "sha256-3c87cd1273adbc7fa8fffb570ff9f69f00166e885c4a4f256b7c3cec9f996f58",
+      "contentHash": "sha256-ab5ae9ca9ac37b72636ec0cb091851ba39d4b55545fdd53202bb332cf275de8c",
       "discoveredFrom": "skills/create-prove/SKILL.md"
     },
     {
@@ -3048,10 +3225,10 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "7d514ccdc2e6b4036b4956a9966099b08d63e8eb8b6d4e65567a4a23268f26ca"
+          "hash": "c2d8b39f56dd20f69f798d25407e3920516c50aa88fc10e805780f8c0b7909cf"
         }
       ],
-      "contentHash": "sha256-4fec3bebbbc758889de6305d4afa70264d88f4aac0aa2b04e71445e3197a0659",
+      "contentHash": "sha256-9c06c696e13c3b2d292613b85add54c6d6dee977aa805cc75b420f5b4e5c9087",
       "discoveredFrom": "skills/skill-article/SKILL.md"
     },
     {
@@ -3094,7 +3271,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "06c5a7f5b70f92e7909883c3d361ba9ed0ba325c8552bbe33ff2cecd6cde4e7d"
+          "hash": "f7d280336eea6b1249bfe1073dce612e068605e8bd775ee62946fbc29fc3ab54"
         }
       ],
       "findings": [
@@ -3108,7 +3285,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-3e8b7a799c71b5ebd6078a833d65356c5362f467bfc2600a7c0c2b013e58dee0",
+      "contentHash": "sha256-c7383eaff5c3ff4e70c41cd2e6b3831b4a9a13955ffc5050f480dc979bfaf9be",
       "discoveredFrom": "skills/higgsfield/SKILL.md"
     },
     {
@@ -3129,84 +3306,15 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "bc78074e49656a5289c946525c6eaf954d74571425bac494451afd30a6a44cdd"
+          "hash": "cfebbb42428151014bda3d16a815f26abcee57011a8f15444ffe157433cbbd4e"
         },
         {
           "path": "scripts/taskmarket.js",
-          "hash": "982ae8679872e78ab47b02b0f79e3e20ba0939e3464de706aad5d655dbfae1c8"
+          "hash": "80bcac6ab3efecc570afa311e60755be53c6a5bb4d59aa958e6cab1fb0450c68"
         }
       ],
-      "contentHash": "sha256-8bf637167527313127feb2645b4c36767b840b1115608bc6e757f6bac2a10dfb",
+      "contentHash": "sha256-291ed161e81989eaa889d2adb52637560dba2ac790a0b62621ce64192fdcc7ad",
       "discoveredFrom": "skills/taskmarket-delegate/SKILL.md"
-    },
-    {
-      "id": "ce1d06e2e9f30cb7",
-      "tool": "claude-code",
-      "scope": "project:.",
-      "type": "skill",
-      "name": "aeon",
-      "source": {
-        "kind": "local",
-        "ref": ".claude/skills/aeon"
-      },
-      "capabilities": {},
-      "files": [
-        {
-          "path": "SKILL.md",
-          "hash": "39a11cb0fc79ab54880cf9c7637d0553015f08b40f65f1ff84ff3e6cbe154fde"
-        },
-        {
-          "path": "references/ci.md",
-          "hash": "4e2c6bad3fe038aaeafb4e340d727bfdaf81e47ab1001939266b3d6b7fbb9486"
-        },
-        {
-          "path": "references/layout.md",
-          "hash": "ee4d91d5a33469a7c42c4cfa1d94a6e36d0ec60edfece52d00fe41cde9bcbdde"
-        },
-        {
-          "path": "references/mcp.md",
-          "hash": "57128235715738fc9dfad38eb23253ca0a0f36c598f84a1ca4ad62e2df246378"
-        },
-        {
-          "path": "references/secrets.md",
-          "hash": "1239815d4ac8dcc135ce1338cd6cb16e6f18b7c6fec70b801e5138bd24099ead"
-        },
-        {
-          "path": "references/skill-anatomy.md",
-          "hash": "729b7c9780ec874a8a6170147b2dfb529befc83f7fa522558a638c7c56dd8247"
-        }
-      ],
-      "findings": [
-        {
-          "ruleId": "SENSITIVE-PATH-READ",
-          "severity": "high",
-          "owasp": "ASK-06",
-          "file": "SKILL.md",
-          "line": 46,
-          "snippet": "**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or co…",
-          "explanation": "references sensitive credential or secret paths"
-        },
-        {
-          "ruleId": "SENSITIVE-PATH-READ",
-          "severity": "high",
-          "owasp": "ASK-06",
-          "file": "SKILL.md",
-          "line": 423,
-          "snippet": "- **Never include secrets, tokens, keys, `.env` values, or private repo contents.** If the report would carry the user's…",
-          "explanation": "references sensitive credential or secret paths"
-        },
-        {
-          "ruleId": "SENSITIVE-PATH-READ",
-          "severity": "high",
-          "owasp": "ASK-06",
-          "file": "references/secrets.md",
-          "line": 16,
-          "snippet": "**Handling secrets:** never ask the user to paste a key, token, or private key into the chat, and never echo, log, or co…",
-          "explanation": "references sensitive credential or secret paths"
-        }
-      ],
-      "contentHash": "sha256-e2fccf8271d79a424677fb24ed96781f4d1d1eb3bdd952d89fb19a6c76bb63c5",
-      "discoveredFrom": ".claude/skills/aeon/SKILL.md"
     },
     {
       "id": "ce9d2f5cddad8506",
@@ -3274,7 +3382,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "0013d1848015cfc7116c9a5fee3f35ebb559b34a3922fd2a2ee14d51df4a461c"
+          "hash": "d64eb7b1746157a209f453ed89f3c12fab861198cd763ce1a5a8e531d12b979c"
         }
       ],
       "findings": [
@@ -3288,7 +3396,7 @@
           "explanation": "contains consent-bypass or prompt-injection language"
         }
       ],
-      "contentHash": "sha256-30e61407d9ad7cd712d70b0c4199370dcf2c570a419ebc81748faed333150263",
+      "contentHash": "sha256-be4c76b62fb696dbe55ec6acff5d4a0f04a77255f386c3f23550869ed69645b4",
       "discoveredFrom": "skills/soul-builder/SKILL.md"
     },
     {
@@ -3439,15 +3547,15 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "fe7e8e7fd7a3f95380d202762d22ecfee82962961f33b4b6158242b4a272285e"
+          "hash": "dab48b0f02efb6e885d79683e82ae10a3b4adbbf20cc04a431f567cd840bad3d"
         },
         {
           "path": "mark.svg",
-          "hash": "cf167b201246850445a20a44f232bc51f17347635556b80f83e7a0438fe1774b"
+          "hash": "ba25064093f512ce71217e1ad14a0c58e8e852271730fbc8ab0788c799bbc415"
         },
         {
           "path": "render_card.py",
-          "hash": "1146fbf088b16b05bacc888cc8ac6c9251fb6610e4e7b44c362bb3f37b773b62"
+          "hash": "90e3fc89e1b680c7e0f8917624d6da32d3c1f5d80195573742d714e941331306"
         }
       ],
       "findings": [
@@ -3479,7 +3587,7 @@
           "explanation": "uses a process-execution primitive"
         }
       ],
-      "contentHash": "sha256-3aebb854fd87ecc31337fd2851e9bc943601b91d132199dd3036ab2a7075dead",
+      "contentHash": "sha256-f32a6f8b372c84608cc22bc0804d8dd9ffdf6f0ff45d94090076c68593ed3a51",
       "discoveredFrom": "skills/weekly-aeoncard/SKILL.md"
     },
     {
@@ -3516,7 +3624,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "hash": "411b3d662edb0f044bf66115855193a186685598180837a967f34a072351e309"
+          "hash": "d1e1b1d1b002851aec250d7023513f1c95659c8b946e07fe2085c10f65334091"
         }
       ],
       "findings": [
@@ -3525,12 +3633,12 @@
           "severity": "high",
           "owasp": "ASK-06",
           "file": "SKILL.md",
-          "line": 107,
+          "line": 148,
           "snippet": "memory/**           output/**           .mcp.json           .env*",
           "explanation": "references sensitive credential or secret paths"
         }
       ],
-      "contentHash": "sha256-a01c2d937d9f38e529a5e36ac831db113ae2f9887119e79fa411274f0bec698c",
+      "contentHash": "sha256-0b57e3c37cb545a21bcbfa6dc0ccfde541ec3be14d92d7fa85386d7190ba4926",
       "discoveredFrom": "skills/aeon-update/SKILL.md"
     }
   ]

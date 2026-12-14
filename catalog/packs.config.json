@@ -5,7 +5,7 @@
     {
       "key": "core",
       "name": "Core",
-      "description": "What makes Aeon different from a cron job: it coordinates a fleet of instances, self-configures its own workflows, and keeps itself alive.",
+      "description": "What makes Diel Cloud different from a cron job: it coordinates a fleet of instances, self-configures its own workflows, and keeps itself alive.",
       "color": "#E5484D",
       "category": "core",
       "default_enabled": ["heartbeat"]
@@ -13,7 +13,7 @@
     {
       "key": "evolution",
       "name": "Evolution",
-      "description": "The self-improvement loop that makes Aeon more than a cron job: it authors and evolves new skills, installs community ones, and heals its own fleet.",
+      "description": "The self-improvement loop that makes Diel Cloud more than a cron job: it authors and evolves new skills, installs community ones, and heals its own fleet.",
       "color": "#A855F7",
       "category": "evolution"
     },

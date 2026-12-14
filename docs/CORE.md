@@ -74,7 +74,7 @@ Backpressure: if 3+ improvement PRs are already open, it exits without creating 
 
 **Input:** `var` = `"name: purpose"`
 
-Forks the repo (using the upstream parent if this is itself a fork), sanitizes the name into `aeon-<name>`, configures its skill plan for the stated purpose, validates, enables Actions, and registers it in `memory/instances.json`. Full exit taxonomy with idempotent recovery (`SPAWN_FORK_EXISTS_RECOVERED` vs. `..._REGISTERED`, `SPAWN_PUSH_FAILED`, etc.) and preflight checks (`gh` auth, rate limit ≥50).
+Forks the repo (using the upstream parent if this is itself a fork), sanitizes the name into `diel-cloud-<name>`, configures its skill plan for the stated purpose, validates, enables Actions, and registers it in `memory/instances.json`. Full exit taxonomy with idempotent recovery (`SPAWN_FORK_EXISTS_RECOVERED` vs. `..._REGISTERED`, `SPAWN_PUSH_FAILED`, etc.) and preflight checks (`gh` auth, rate limit ≥50).
 
 Seeds the repo but **never propagates secrets** — each clone is inert until its owner adds their own API keys, giving billing isolation and blast-radius containment.
 

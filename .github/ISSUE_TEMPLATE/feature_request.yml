@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Aeon grows mostly by adding **skills** and **gateways** — both have documented patterns (see the README and `CONTRIBUTING.md`). Tell us what should exist and why; if it's a skill, a rough schedule and `var` shape help a lot.
+        Thanks for the idea. Diel Cloud grows mostly by adding **skills** and **gateways** — both have documented patterns (see the README and `CONTRIBUTING.md`). Tell us what should exist and why; if it's a skill, a rough schedule and `var` shape help a lot.
   - type: dropdown
     id: type
     attributes:
@@ -24,7 +24,7 @@ body:
     id: summary
     attributes:
       label: Summary
-      description: What should Aeon be able to do that it can't today?
+      description: What should Diel Cloud be able to do that it can't today?
       placeholder: A skill that posts a weekly digest of new forks and merged external PRs.
     validations:
       required: true
@@ -62,5 +62,5 @@ body:
     attributes:
       label: Before submitting
       options:
-        - label: I searched [existing issues](https://github.com/aeonfun/aeon/issues) and this isn't already requested.
+        - label: I searched [existing issues](https://github.com/aeonfun/diel-cloud/issues) and this isn't already requested.
           required: true
