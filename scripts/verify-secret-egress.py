@@ -38,7 +38,7 @@ scripts/tests/test_verify_secret_egress.py.
 Usage:
   python3 scripts/verify-secret-egress.py <pack-dir> [--path sub]
                                           [--json] [--evidence] [--strict]
-                                          [--porcelain]
+                                          [--porcelain] [--github]
 
 Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
       found; 2 on a load error (missing path / unparseable manifest).
@@ -596,6 +596,27 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
             print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.secret}")
 
 
+def _gh_escape(value: str, *, prop: bool = False) -> str:
+    """Escape a value for a GitHub Actions workflow command."""
+    value = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if prop:
+        value = value.replace(":", "%3A").replace(",", "%2C")
+    return value
+
+
+def _print_github(result: PackResult) -> None:
+    """One `::warning` workflow command per finding, so each shows inline on
+    the PR diff. Paths are relative to the working directory (the checkout
+    root in a workflow). Advisory, so warnings, never errors."""
+    cwd = Path.cwd()
+    for s in result.skills:
+        for f in s.findings:
+            file = _gh_escape(_rel(f.file, cwd), prop=True)
+            title = _gh_escape(f"secret egress ({f.vector})", prop=True)
+            msg = _gh_escape(f"{s.slug}: {f.secret} leaves the box via {f.vector}")
+            print(f"::warning file={file},line={f.line_no},title={title}::{msg}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="verify-secret-egress",
@@ -608,6 +629,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--porcelain", action="store_true",
                         help="one TAB-separated line per finding (for validate-pack.sh)")
+    parser.add_argument("--github", action="store_true",
+                        help="GitHub Actions ::warning annotations (inline on PR diffs)")
     parser.add_argument("--evidence", action="store_true",
                         help="show the matched source line for every finding")
     parser.add_argument("--strict", action="store_true",
@@ -630,6 +653,8 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2))
     elif args.porcelain:
         _print_porcelain(result, pack.root)
+    elif args.github:
+        _print_github(result)
     else:
         _print_text(result, pack.root, args.evidence)
 
