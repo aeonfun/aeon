@@ -8,7 +8,7 @@ const CONNECT = `${SITE}/connect`
 
 export const site = {
   name: 'Diel Cloud',
-  tagline: 'Multiply yourself.',
+  tagline: 'AI agents that ship PRs, find bugs and write your reports, 24/7.',
   repo: REPO,
   url: SITE,
 

@@ -1,7 +1,7 @@
 {
   "name": "diel-cloud",
   "version": "0.3.0",
-  "description": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company.",
+  "description": "AI agents that ship PRs, find bugs and write your reports, 24/7.",
   "author": {
     "name": "Aeon Inc",
     "url": "https://github.com/aeonfun"
@@ -14,8 +14,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Diel Cloud",
-    "shortDescription": "Multiply yourself ⭐",
-    "longDescription": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company.\n\nYour swarm, your infrastructure. You own every agent, every run, every output. Runs in a private repo on your own GitHub, or locally on your own machine.\n\nTurn on the skills you want. Your agent then runs itself on your GitHub Actions and reports back. Talk to it from the chat app you already use.\n\nEverything your agent learns and makes is saved in your repo, nowhere else. Every change is a commit you can read.\n\nNo agent yet? Log in with GitHub. Nothing to install, no terminal: https://www.aeon.fun/connect",
+    "shortDescription": "Ship PRs, find bugs, write reports 24/7",
+    "longDescription": "AI agents that ship PRs, find bugs and write your reports, 24/7.\n\nYour agents, your infrastructure. You own every agent, every run, every output. Runs in a private repo on your own GitHub, or locally on your own machine.\n\nTurn on the skills you want. Your agent then runs itself on your GitHub Actions and reports back. Talk to it from the chat app you already use.\n\nEverything your agent learns and makes is saved in your repo, nowhere else. Every change is a commit you can read.\n\nNo agent yet? Log in with GitHub. Nothing to install, no terminal: https://www.aeon.fun/connect",
     "developerName": "Aeon Inc",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write"],

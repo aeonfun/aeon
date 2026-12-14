@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../docs/assets/readme-hero.jpg" alt="Diel Cloud - Multiply yourself ⭐ Shown as the Diel mark, a dashed arc with an orange crescent, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
+  <img src="../docs/assets/readme-hero.jpg" alt="Diel Cloud - AI agents that ship PRs, find bugs and write your reports, 24/7. Shown as the Diel mark, a dashed arc with an orange crescent, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <strong>Multiply yourself ⭐<br/>Give every idea its own swarm, 24/7.<br/>Outwork any company.</strong>
+  <strong>AI agents that ship PRs, find bugs and write your reports, 24/7.</strong>
 </p>
 
 > **▶ Start in your browser:** **[www.aeon.fun/connect](https://www.aeon.fun/connect)** - sign in with GitHub, connect a model, pick skills. No clone, no terminal.
