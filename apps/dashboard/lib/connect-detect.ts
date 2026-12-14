@@ -345,7 +345,7 @@ export function classifyCapture(entries: { name: string; type: string }[]): Dete
   return {
     state: 'error',
     label: 'Login capture',
-    note: `Not a login Aeon knows (found ${sample || 'no files'}). Run the step 1 command as shown.`,
+    note: `Not a login Diel Cloud knows (found ${sample || 'no files'}). Run the step 1 command as shown.`,
   }
 }
 

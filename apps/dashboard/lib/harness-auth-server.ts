@@ -5,7 +5,7 @@ import { join } from 'path'
 import { ghSecretSet } from './gh'
 import { HARNESS_AUTH, DEVICE_URL_RE } from './harness-auth'
 
-// Server-side (Node) half of native harness auth. Shared by `aeon auth` and
+// Server-side (Node) half of native harness auth. Shared by `diel-cloud auth` and
 // POST /api/harness-auth. The pure registry it drives is in ./harness-auth.
 // Every one of these mirrors an existing grok/claude flow (lib/auth.ts,
 // app/api/grok-auth) — same tar+base64 capture, same `gh secret set`.
@@ -41,7 +41,7 @@ export function captureHarnessCreds(harness: string): { secret: string } {
 }
 
 // Drive the TTY login (inherit stdio: the tool shows its own prompts and opens
-// its own browser), for the aeon CLI. Blocks until the flow finishes; throws on
+// its own browser), for the diel-cloud CLI. Blocks until the flow finishes; throws on
 // a non-zero exit.
 export function driveTtyLogin(harness: string): void {
   const spec = HARNESS_AUTH[harness]

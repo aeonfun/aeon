@@ -1,6 +1,6 @@
 /**
  * Tests for apps/dashboard/lib/dispatch.ts - sanitizeModel must keep every real
- * model id intact (a mangled id 422s against aeon.yml's `model` choice input)
+ * model id intact (a mangled id 422s against diel-cloud.yml's `model` choice input)
  * while still dropping anything that is not an id.
  *
  * Run with:  node --import tsx --test apps/dashboard/lib/dispatch.test.ts

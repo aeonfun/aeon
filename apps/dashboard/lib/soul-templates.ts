@@ -5,7 +5,7 @@
 // the archetypes show the *shape* of a good soul so an operator can start from a
 // recognisable persona instead of a blank page.
 
-// Canonical empty-but-guided SOUL.md. Superset of the headings Aeon already
+// Canonical empty-but-guided SOUL.md. Superset of the headings Diel Cloud already
 // reads - enriched with the soul.md ideas that make an identity predictable:
 // opinions carry reasoning, influences are named, contradictions are kept.
 export const SOUL_SCAFFOLD = `# [Your Name]
@@ -74,7 +74,7 @@ export const SOUL_SCAFFOLD = `# [Your Name]
      say "yeah, that's you"? -->
 `
 
-// Canonical STYLE.md - matches the headings Aeon already reads in soul/STYLE.md.
+// Canonical STYLE.md - matches the headings Diel Cloud already reads in soul/STYLE.md.
 export const STYLE_SCAFFOLD = `# Style Guide
 
 <!-- HOW you write when speaking in your voice. -->
