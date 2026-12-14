@@ -44,8 +44,7 @@ const fs = require('fs');
 const evals = JSON.parse(fs.readFileSync('skills/anatomy/evals/evals.json', 'utf8'));
 if (!Array.isArray(evals.evals) || evals.evals.length < 5) throw new Error('anatomy eval corpus is incomplete');
 const skill = fs.readFileSync('skills/anatomy/SKILL.md', 'utf8');
-// The section title says Diel Cloud after the rename (Aeon before it).
-const section = skill.includes('## Diel Cloud runtime integration') ? 'Diel Cloud runtime integration' : 'Aeon runtime integration';
+const section = 'Diel Cloud runtime integration';
 for (const needle of ['title: Anatomy', 'category: dev', section]) {
   if (!skill.includes(needle)) throw new Error(`Diel Cloud metadata missing: ${needle}`);
 }

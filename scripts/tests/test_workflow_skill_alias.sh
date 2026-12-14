@@ -132,7 +132,7 @@ if grep -q "steps.skilldir.outputs.legacy == 'weekly-aeoncard'" "$A"; then ok; e
 for f in "$RUNNER_NAME" chain-runner.yml; do
   if grep -qF "vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER" "$WF/$f"; then ok; else bad "$f runs-on lacks the DIELCLOUD_RUNNER fallback"; fi
 done
-if grep -qE 'parse-(aeon|diel-cloud)-config\.sh "\$CONFIG_FILE"' "$WF/scheduler.yml"; then ok; else bad "scheduler does not pass the resolved config"; fi
+if grep -qE 'parse-diel-cloud-config\.sh "\$CONFIG_FILE"' "$WF/scheduler.yml"; then ok; else bad "scheduler does not pass the resolved config"; fi
 if grep -q 'dielcloud_skill_name "$SKILL" .' "$WF/scheduler.yml"; then ok; else bad "scheduler depends_on is not alias aware"; fi
 if grep -q "' \"\$CONFIG_FILE\")" "$WF/chain-runner.yml"; then ok; else bad "chain-runner does not read the resolved config"; fi
 # The resolve step runs right after checkout, before any step that reads the skill dir.
