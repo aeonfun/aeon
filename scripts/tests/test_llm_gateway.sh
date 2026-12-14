@@ -6,6 +6,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 GW="scripts/llm-gateway.sh"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. scripts/tests/lib/runner-paths.sh
+# Default OpenRouter title and session prefix, read from the attribution lib.
+openrouter_defaults .
 fail=0
 pass() { echo "ok   - $1"; }
 bad()  { echo "FAIL - $1"; fail=1; }
@@ -145,19 +149,19 @@ or_model() {  # $1 = run model id; prints the MODEL the arm resolves
   || bad "openrouter: per-tier repo vars override the slugs"
 
 # App attribution: every header OpenRouter reads, one "Name: Value" per line.
-# The referer is aeon's site URL, https://www.aeon.fun.
-( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES OPENROUTER_SESSION_ID AEON_SKILL
+# The referer is the www.aeon.fun site URL (kept through the rename).
+( unset OPENROUTER_SITE_URL OPENROUTER_APP_TITLE OPENROUTER_APP_CATEGORIES OPENROUTER_SESSION_ID DIELCLOUD_SKILL AEON_SKILL
   export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5 SKILL_NAME=digest GITHUB_RUN_ID=42
   # shellcheck disable=SC1090
   source "$GW" >/dev/null
-  [ "$ANTHROPIC_CUSTOM_HEADERS" = "$(printf '%s\n' 'HTTP-Referer: https://www.aeon.fun' 'X-OpenRouter-Title: Aeon' \
-      'X-Title: Aeon' 'X-OpenRouter-Categories: personal-agent,cloud-agent' 'x-session-id: aeon:digest:42')" ]
+  [ "$ANTHROPIC_CUSTOM_HEADERS" = "$(printf '%s\n' 'HTTP-Referer: https://www.aeon.fun' "X-OpenRouter-Title: $OR_TITLE" \
+      "X-Title: $OR_TITLE" 'X-OpenRouter-Categories: personal-agent,cloud-agent' "x-session-id: $OR_SESSION:digest:42")" ]
 ) && pass "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id" \
   || bad "openrouter: ANTHROPIC_CUSTOM_HEADERS carries referer, both titles, categories and session id"
-# x-session-id (OpenRouter session_id): aeon:local with no skill or run id, a
+# x-session-id (OpenRouter session_id): diel-cloud:local with no skill or run id, a
 # fork's OPENROUTER_SESSION_ID wins, unsafe characters become "_", 256-char cap.
 session_header() {  # args: VAR=value ... ; prints the x-session-id value
-  ( unset OPENROUTER_SESSION_ID AEON_SKILL SKILL_NAME GITHUB_RUN_ID
+  ( unset OPENROUTER_SESSION_ID DIELCLOUD_SKILL AEON_SKILL SKILL_NAME GITHUB_RUN_ID
     export GATEWAY=openrouter OPENROUTER_API_KEY=test-key MODEL=claude-sonnet-5-5
     for kv in "$@"; do export "${kv?}"; done
     # shellcheck disable=SC1090
@@ -165,8 +169,8 @@ session_header() {  # args: VAR=value ... ; prints the x-session-id value
     sed -n 's/^x-session-id: //p' <<<"$ANTHROPIC_CUSTOM_HEADERS" )
 }
 LONG=$(printf 'a%.0s' $(seq 300))
-[ "$(session_header)" = "aeon:local" ] \
-  && [ "$(session_header AEON_SKILL=pr-review SKILL_NAME=digest)" = "aeon:pr-review" ] \
+[ "$(session_header)" = "$OR_SESSION:local" ] \
+  && [ "$(session_header AEON_SKILL=pr-review SKILL_NAME=digest)" = "$OR_SESSION:pr-review" ] \
   && [ "$(session_header OPENROUTER_SESSION_ID='fork:a b/"c' GITHUB_RUN_ID=42)" = 'fork:a_b__c' ] \
   && [ "$(session_header OPENROUTER_SESSION_ID="$LONG")" = "${LONG:0:256}" ] \
   && pass "openrouter: x-session-id falls back, takes the fork override, sanitizes and caps at 256" \
@@ -200,11 +204,11 @@ grok_model() {  # $1 = GROK_MODEL value ("" = unset); prints the MODEL the arm r
 
 # Every workflow step that hands the gateway its model repo vars must hand it
 # GROK_MODEL too, or the documented var silently never reaches the grok arm.
-python3 - <<'PY' && pass "workflows: GROK_MODEL wired wherever the gateway model vars are" \
+python3 - "$(runner_workflow .)" <<'PY' && pass "workflows: GROK_MODEL wired wherever the gateway model vars are" \
   || bad "workflows: GROK_MODEL wired wherever the gateway model vars are"
 import sys, yaml
 missing = []
-for wf in (".github/workflows/aeon.yml", ".github/workflows/messages.yml"):
+for wf in (sys.argv[1], ".github/workflows/messages.yml"):
     doc = yaml.safe_load(open(wf, encoding="utf-8"))
     for job_name, job in (doc.get("jobs") or {}).items():
         for step in job.get("steps") or []:
@@ -246,7 +250,7 @@ hm_src() {
 ) && pass "defaults → public endpoint, ling-3.0-flash, hivemindos transformer" \
   || bad "defaults → public endpoint, ling-3.0-flash, hivemindos transformer"
 
-# 9. A catalog id passes straight through; an aeon-native id does not (it names
+# 9. A catalog id passes straight through; a Diel Cloud native id does not (it names
 #    no HivemindOS model, so it would 404 the run).
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=anthropic/claude-sonnet-5
   unset HIVEMINDOS_MODEL
@@ -256,7 +260,7 @@ hm_src() {
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=claude-opus-4-8
   unset HIVEMINDOS_MODEL
   case "$(hm_src)" in *"model=inclusionai/ling-3.0-flash"*) ;; *) exit 1 ;; esac
-) && pass "aeon-native id → the default model" || bad "aeon-native id → the default model"
+) && pass "Diel Cloud native id → the default model" || bad "Diel Cloud native id → the default model"
 
 # 10. Repo variables override both.
 ( export HIVEMINDOS_CREDIT_TOKEN=test-token MODEL=claude-sonnet-5 \

@@ -5,13 +5,13 @@
 #
 # SOURCED, never executed. Before this file existed each installer carried its
 # own copy of: frontmatter parsing, trusted-source check, tarball fetch+extract,
-# skills.lock provenance upsert, and aeon.yml insertion. Centralising them here
+# skills.lock provenance upsert, and config (diel-cloud.yml) insertion. Centralising them here
 # keeps the two entry points thin and their shared behaviour identical.
 #
 # Every function is Bash 3.2-compatible (macOS ships 3.2 — no associative
 # arrays, no ${var^^}) and takes explicit path arguments rather than reading
 # caller globals, so each installer stays in control of where its skills/,
-# aeon.yml, and skills.lock live.
+# config file, and skills.lock live.
 
 # skill_fm <skill_md> <field>
 #   Echo a single frontmatter scalar (first match) from a SKILL.md's --- block,
@@ -195,7 +195,7 @@ skill_slug_reserved_msg() {
 #   Echo a schedule the scheduler can actually fire. scripts/cron-due.sh only
 #   matches 5 numeric cron fields (plus the "workflow_dispatch" / "reactive"
 #   values the scheduler skips on purpose), so a pack that declared "daily" used
-#   to land in aeon.yml verbatim and never run, with nothing warning about it.
+#   to land in the config verbatim and never run, with nothing warning about it.
 #   Common aliases (hourly, daily, weekly, monthly, yearly, with or without a
 #   leading "@") map to their standard cron meaning; anything else becomes
 #   <fallback>. A value that already works is echoed unchanged, so callers spot
@@ -224,18 +224,18 @@ skill_normalize_schedule() {
   esac
 }
 
-# skill_add_to_aeon_yml <aeon_yml> <slug> <enabled> <schedule>
+# skill_add_to_config <config> <slug> <enabled> <schedule>
 #   Insert "  <slug>: { enabled: <enabled>, schedule: \"<schedule>\" }" before the
 #   "# --- Fallback" marker (or before the first top-level block / at EOF when no
 #   marker exists). No-op if <slug> is already present. Echoes a status line.
 #   A schedule the scheduler cannot fire is rewritten via skill_normalize_schedule
 #   (unknown values fall back to "0 12 * * *", the installers' default) and a
 #   warning line is printed.
-skill_add_to_aeon_yml() {
-  local aeon_yml="$1" slug="$2" enabled="$3" schedule="$4" entry_line normalized
-  [[ -f "$aeon_yml" ]] || return 0
-  if grep -q "^  $slug:" "$aeon_yml" 2>/dev/null; then
-    echo "    -> already in aeon.yml"
+skill_add_to_config() {
+  local cfg="$1" slug="$2" enabled="$3" schedule="$4" entry_line normalized
+  [[ -f "$cfg" ]] || return 0
+  if grep -q "^  $slug:" "$cfg" 2>/dev/null; then
+    echo "    -> already in ${cfg##*/}"
     return 0
   fi
   normalized=$(skill_normalize_schedule "$schedule" "0 12 * * *")
@@ -244,19 +244,23 @@ skill_add_to_aeon_yml() {
     schedule="$normalized"
   fi
   entry_line="  $slug: { enabled: $enabled, schedule: \"$schedule\" }"
-  if grep -q "^  # --- Fallback" "$aeon_yml"; then
+  if grep -q "^  # --- Fallback" "$cfg"; then
     awk -v entry="$entry_line" \
       '/^  # --- Fallback/ { print entry }  { print }' \
-      "$aeon_yml" > "${aeon_yml}.tmp" && mv "${aeon_yml}.tmp" "$aeon_yml"
+      "$cfg" > "${cfg}.tmp" && mv "${cfg}.tmp" "$cfg"
   else
     awk -v entry="$entry_line" '
       /^[a-z]+:/ && NR > 1 && !inserted { print entry; inserted=1 }
       { print }
       END { if (!inserted) print entry }
-    ' "$aeon_yml" > "${aeon_yml}.tmp" && mv "${aeon_yml}.tmp" "$aeon_yml"
+    ' "$cfg" > "${cfg}.tmp" && mv "${cfg}.tmp" "$cfg"
   fi
-  echo "    -> added to aeon.yml (enabled: $enabled, schedule: \"$schedule\")"
+  echo "    -> added to ${cfg##*/} (enabled: $enabled, schedule: \"$schedule\")"
 }
+
+# skill_add_to_aeon_yml: the old name, kept for installers and forks that still
+# call it (Diel Cloud rename bridge).
+skill_add_to_aeon_yml() { skill_add_to_config "$@"; }
 
 # skill_log_force_install <security_log> <slug> <source>
 #   Append a timestamped FORCE_INSTALL audit line, creating the log's parent dir.

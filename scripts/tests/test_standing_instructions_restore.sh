@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Regression test for aeon.yml's "Restore standing instructions" step. The file
+# Regression test for diel-cloud.yml's "Restore standing instructions" step. The file
 # that "Single-source standing instructions" hides (CLAUDE.md or AGENTS.md) is
 # parked in $RUNNER_TEMP, which stays writable inside the read-only sandbox. The
 # restore must bring the file back from git, so a run that edits or deletes the
 # parked copy can't get that change committed by "Commit results".
 set -uo pipefail
 
-WORKFLOW="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/aeon.yml"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/tests/lib/runner-paths.sh"
+WORKFLOW="$(runner_workflow "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

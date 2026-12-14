@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # install-harness — stage a harness CLI and its provider auth on the runner.
 #
-# Extracted from aeon.yml's "Install harness CLI" step so every workflow that
-# launches an agent can stage any of the six. It was inline in aeon.yml, which is
+# Extracted from diel-cloud.yml's "Install harness CLI" step so every workflow that
+# launches an agent can stage any of the six. It was inline in diel-cloud.yml, which is
 # the only reason messages.yml supported just claude/grok: a repo configured for
 # codex/pi/vibe/kimi had its inbound messages answered on claude, because nothing
 # on that workflow could install the CLI. Same class of bug as the two-path grok
@@ -32,7 +32,7 @@ AUTH_MODE="${AUTH_MODE:-openrouter}"
 
 # OpenRouter app attribution (HTTP-Referer, X-OpenRouter-Title, X-Title,
 # X-OpenRouter-Categories, x-session-id), baked into every OpenRouter provider config below
-# through each CLI's own custom-header setting, so harness runs count on aeon's
+# through each CLI's own custom-header setting, so harness runs count on Diel Cloud's
 # OpenRouter app page like the Claude gateway path does.
 # shellcheck source=../harness-adapter/lib/openrouter-attribution.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../harness-adapter/lib/openrouter-attribution.sh"
@@ -161,7 +161,7 @@ case "$H" in
       echo "grok: CLI + auth staged (auth: ${AUTH_MODE:-native})"
     fi ;;
   codex)
-    # PINNED, like aeon pins claude-code. Unpinned, this step silently tracked
+    # PINNED, like Diel Cloud pins claude-code. Unpinned, this step silently tracked
     # latest: two cells that passed on 2026-07-21 failed hours later with an
     # OpenRouter 400 and nothing in the repo had changed.
     # --ignore-scripts (same hardening as pi/kimi): codex ships its binary via
@@ -173,11 +173,11 @@ case "$H" in
     mkdir -p "$HOME/.codex"
     case "$AUTH_MODE" in
       native-oauth)
-        # Restore the ChatGPT login captured by `aeon auth --harness codex`
+        # Restore the ChatGPT login captured by `diel-cloud auth --harness codex`
         # (tar+base64 of ~/.codex/auth.json). codex refreshes the access token
         # from the refresh token at run start and uses its own default model —
         # no config needed, no OpenRouter.
-        need CODEX_AUTH "the ChatGPT login capture from 'aeon auth --harness codex'"
+        need CODEX_AUTH "the ChatGPT login capture from 'diel-cloud auth --harness codex'"
         printf '%s' "$CODEX_AUTH" | base64 -d | tar xzf - -C "$HOME"
         chmod 600 "$HOME/.codex/auth.json" || true
         echo "codex: restored ChatGPT login" ;;
@@ -245,9 +245,9 @@ TOML
     mkdir -p "$HOME/.kimi-code"
     case "$AUTH_MODE" in
       native-oauth)
-        # Restore the Moonshot device login captured by `aeon auth --harness kimi`;
+        # Restore the Moonshot device login captured by `diel-cloud auth --harness kimi`;
         # kimi then runs on Moonshot by default.
-        need KIMI_AUTH "the Moonshot login capture from 'aeon auth --harness kimi'"
+        need KIMI_AUTH "the Moonshot login capture from 'diel-cloud auth --harness kimi'"
         printf '%s' "$KIMI_AUTH" | base64 -d | tar xzf - -C "$HOME"
         echo "kimi: restored Moonshot login" ;;
       native-key)

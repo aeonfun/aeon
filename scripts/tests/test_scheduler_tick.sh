@@ -39,6 +39,11 @@ bad() { fail=$((fail+1)); echo "FAIL - $1"; }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 REAL_DATE="$(command -v date)"
+# Config and runner workflow under either name (diel-cloud.yml, legacy aeon.yml).
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$REPO/scripts/tests/lib/runner-paths.sh"
+CFGNAME="$(config_file "$REPO")"; CFGNAME="${CFGNAME##*/}"
+WFN="$(runner_workflow_name "$REPO")"
 
 # The step body, exactly as the workflow runs it.
 yq '.jobs.schedule.steps[] | select(.name == "Determine and dispatch scheduled skills") | .run' \
@@ -51,7 +56,7 @@ mkdir -p "$TMP/bin"
 cat > "$TMP/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
-# GH_REJECT_TRIGGER=1: an older aeon.yml with no trigger input.
+# GH_REJECT_TRIGGER=1: an older runner workflow with no trigger input.
 if [ -n "${GH_REJECT_TRIGGER:-}" ]; then
   case "$*" in *"trigger="*) echo 'could not create workflow dispatch event: HTTP 422: Unexpected inputs provided: ["trigger"]' >&2; exit 1 ;; esac
 fi
@@ -73,9 +78,13 @@ cd "$TMP/seed" || exit 1
 git config user.name t; git config user.email t@example.com
 git checkout -q -b main
 mkdir -p scripts memory
-for f in cron-due.sh breaker.sh reactive_when.sh parse-aeon-config.sh; do cp "$REPO/scripts/$f" scripts/; done
+# parse-aeon-config.sh is a shim that execs parse-diel-cloud-config.sh once that exists.
+for f in cron-due.sh breaker.sh reactive_when.sh parse-aeon-config.sh parse-diel-cloud-config.sh; do
+  [ -f "$REPO/scripts/$f" ] && cp "$REPO/scripts/$f" scripts/
+done
+mkdir -p .github/workflows; : > ".github/workflows/$WFN"
 cp -R "$REPO/scripts/lib" scripts/
-cat > aeon.yml <<'EOF'
+cat > "$CFGNAME" <<'EOF'
 skills:
   digest: { enabled: true, schedule: "0 6 * * *" }
   after-solo: { enabled: true, schedule: "0 6 * * *" }
@@ -168,19 +177,19 @@ if run_tick 2026-07-07T06:05:00Z; then ok "tick 1 exits 0"; else bad "tick 1 fai
 dispatched "workflow run chain-runner.yml -f chain=morning" && ok "scheduled chain dispatched" || bad "chain morning not dispatched"
 grep -q 'chain=dev-loop' "$TMP/gh.log" && bad "commented schedule leaked into dev-loop" || ok "dev-loop (workflow_dispatch) not dispatched"
 grep -q 'skill=digest' "$TMP/gh.log" && bad "chain-covered digest also dispatched standalone" || ok "chain-covered skill not dispatched standalone"
-dispatched "workflow run aeon.yml -f skill=solo -f trigger=cron" && ok "solo dispatched (commented chain does not cover it)" || bad "solo not dispatched"
-SOLO_AT=$(grep -nxF "workflow run aeon.yml -f skill=solo -f trigger=cron" "$TMP/gh.log" | cut -d: -f1)
-AFTER_AT=$(grep -nxF "workflow run aeon.yml -f skill=after-solo -f trigger=cron" "$TMP/gh.log" | cut -d: -f1)
+dispatched "workflow run $WFN -f skill=solo -f trigger=cron" && ok "solo dispatched (commented chain does not cover it)" || bad "solo not dispatched"
+SOLO_AT=$(grep -nxF "workflow run $WFN -f skill=solo -f trigger=cron" "$TMP/gh.log" | cut -d: -f1)
+AFTER_AT=$(grep -nxF "workflow run $WFN -f skill=after-solo -f trigger=cron" "$TMP/gh.log" | cut -d: -f1)
 [ -n "$SOLO_AT" ] && [ -n "$AFTER_AT" ] && [ "$SOLO_AT" -lt "$AFTER_AT" ] \
   && ok "depends_on read from a CRLF SKILL.md: dependent dispatched after its dependency" \
   || bad "after-solo not ordered after solo: $(cat "$TMP/gh.log")"
 grep -qE 'skill=(dev-loop|morning|jsonrender|feature)( |$)' "$TMP/gh.log" && bad "non-skill key dispatched as a skill" || ok "chain/channel keys never dispatched as skills"
 grep -q 'skill=skill-repair' "$TMP/gh.log" && bad "disabled reactive handler dispatched" || ok "reactive handler with enabled: false not dispatched"
-dispatched "workflow run aeon.yml -f skill=fixer -f var=broken-b -f trigger=cron" && ok "wildcard handler rotated to broken-b" \
+dispatched "workflow run $WFN -f skill=fixer -f var=broken-b -f trigger=cron" && ok "wildcard handler rotated to broken-b" \
   || bad "fixer not dispatched for broken-b: $(grep fixer "$TMP/gh.log")"
 grep -q 'skill=weekly-down' "$TMP/gh.log" && bad "weekly skill probed off-cadence (cooldown up, no slot owed)" \
   || ok "breaker probe waits for the weekly skill's next slot"
-dispatched "workflow run aeon.yml -f skill=weekly-flaky -f trigger=cron" && ok "weekly skill still gets a quick retry for its failed slot" \
+dispatched "workflow run $WFN -f skill=weekly-flaky -f trigger=cron" && ok "weekly skill still gets a quick retry for its failed slot" \
   || bad "weekly-flaky not quick-retried"
 grep -q 'skill=manual' "$TMP/gh.log" && bad "workflow_dispatch-only skill auto-retried" || ok "workflow_dispatch skill never retried"
 grep -q 'skill=bad-cron' "$TMP/gh.log" && bad "skill with an invalid schedule dispatched" || ok "invalid schedule is not dispatched"
@@ -211,13 +220,13 @@ grep -qE 'skill=(broken-a|broken-b|weekly-down|manual)( |$)' "$TMP/gh.log" \
   || ok "breaker off: quick retries are bounded, failures wait for their slot"
 
 # --- tick 4: weekly-down's next Monday slot pays the probe ----------------------
-# On an aeon.yml without the trigger input (GH_REJECT_TRIGGER): the dispatch is
+# On a runner workflow without the trigger input (GH_REJECT_TRIGGER): the dispatch is
 # retried once without it, so the slot still runs.
 git -C "$TMP/work" pull -q origin main 2>/dev/null
 if GH_REJECT_TRIGGER=1 run_tick 2026-07-13T09:05:00Z; then ok "tick 4 exits 0"; else bad "tick 4 failed: $(tail -5 "$TMP/tick.out")"; fi
-dispatched "workflow run aeon.yml -f skill=weekly-down -f trigger=cron" && ok "weekly skill probed at its own next slot" \
+dispatched "workflow run $WFN -f skill=weekly-down -f trigger=cron" && ok "weekly skill probed at its own next slot" \
   || bad "weekly-down not probed at its slot: $(cat "$TMP/gh.log")"
-dispatched "workflow run aeon.yml -f skill=weekly-down" && ok "no trigger input: retried without it" \
+dispatched "workflow run $WFN -f skill=weekly-down" && ok "no trigger input: retried without it" \
   || bad "no retry without the trigger field: $(cat "$TMP/gh.log")"
 grep -q 'skill=manual' "$TMP/gh.log" && bad "workflow_dispatch-only skill probed" || ok "workflow_dispatch skill never probed"
 

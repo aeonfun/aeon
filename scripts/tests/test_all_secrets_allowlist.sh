@@ -6,7 +6,7 @@
 # missing from the blob is silently never injected, even when the operator set the
 # secret (arc-studio always failed this way). A key bound directly in the Run step
 # env (GH_TOKEN, ...) is skipped by the injection loop as "already in env", so it
-# counts as covered too. Also checks messages.yml carries every aeon.yml key and
+# counts as covered too. Also checks messages.yml carries every runner workflow key and
 # that neither workflow regressed to toJSON(secrets) (whole-store dump).
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
@@ -20,7 +20,7 @@ blob_keys() {
     | grep -oE '"[A-Z][A-Z0-9_]*":\$\{\{ toJSON\(secrets\.[A-Z][A-Z0-9_]*\) \}\}' \
     | sed -E 's/^"([A-Z0-9_]+)".*/\1/' | sort -u
 }
-# Keys bound directly in aeon.yml's Run step env (KEY: ${{ ... }}).
+# Keys bound directly in the runner workflow's Run step env (KEY: ${{ ... }}).
 run_env_keys() {
   python3 - "$1" <<'PY'
 import sys, yaml
@@ -33,16 +33,19 @@ for job in wf.get("jobs", {}).values():
 PY
 }
 
-AEON=.github/workflows/aeon.yml
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. scripts/tests/lib/runner-paths.sh
+RUNNER=$(runner_workflow .)
+RUNNER_NAME=${RUNNER##*/}
 MSGS=.github/workflows/messages.yml
-AEON_KEYS=$(blob_keys "$AEON")
+RUNNER_KEYS=$(blob_keys "$RUNNER")
 MSGS_KEYS=$(blob_keys "$MSGS")
-COVERED=$(printf '%s\n%s\n' "$AEON_KEYS" "$(run_env_keys "$AEON")" | sort -u)
+COVERED=$(printf '%s\n%s\n' "$RUNNER_KEYS" "$(run_env_keys "$RUNNER")" | sort -u)
 
-[ -n "$AEON_KEYS" ] && pass "aeon.yml ALL_SECRETS blob parsed" || bad "aeon.yml ALL_SECRETS blob parsed"
+[ -n "$RUNNER_KEYS" ] && pass "$RUNNER_NAME ALL_SECRETS blob parsed" || bad "$RUNNER_NAME ALL_SECRETS blob parsed"
 [ -n "$MSGS_KEYS" ] && pass "messages.yml ALL_SECRETS blob parsed" || bad "messages.yml ALL_SECRETS blob parsed"
 
-# Every skill's requires: key is resolvable in aeon.yml.
+# Every skill's requires: key is resolvable in the runner workflow.
 missing=""
 for d in skills/*/; do
   s=$(basename "$d")
@@ -51,16 +54,16 @@ for d in skills/*/; do
     grep -qxF "$key" <<<"$COVERED" || missing="$missing $s:$key"
   done < <(bash scripts/skill_requires.sh "$s")
 done
-[ -z "$missing" ] && pass "every skill requires: key is in aeon.yml ALL_SECRETS" \
-  || bad "requires: keys missing from aeon.yml ALL_SECRETS (add them to the blob):$missing"
+[ -z "$missing" ] && pass "every skill requires: key is in $RUNNER_NAME ALL_SECRETS" \
+  || bad "requires: keys missing from $RUNNER_NAME ALL_SECRETS (add them to the blob):$missing"
 
-# messages.yml must carry every aeon.yml key (same .mcp.json / requires surface).
-drift=$(comm -23 <(echo "$AEON_KEYS") <(echo "$MSGS_KEYS") | tr '\n' ' ')
-[ -z "$drift" ] && pass "messages.yml ALL_SECRETS covers aeon.yml" \
+# messages.yml must carry every runner workflow key (same .mcp.json / requires surface).
+drift=$(comm -23 <(echo "$RUNNER_KEYS") <(echo "$MSGS_KEYS") | tr '\n' ' ')
+[ -z "$drift" ] && pass "messages.yml ALL_SECRETS covers $RUNNER_NAME" \
   || bad "messages.yml ALL_SECRETS missing: $drift"
 
 # Never the whole-store dump (public-repo malicious-workflow scanner holds the run).
-for wf in "$AEON" "$MSGS"; do
+for wf in "$RUNNER" "$MSGS"; do
   if grep -qE '^[^#]*toJSON\(secrets\)' "$wf"; then bad "$wf uses toJSON(secrets)"; else pass "$wf keeps the named allowlist"; fi
 done
 

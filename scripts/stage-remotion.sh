@@ -7,7 +7,7 @@
 #   1. Headless Chrome needs system shared libraries (libnss3, libgbm, …) that
 #      only `apt-get` (root) can install — the `claude -p` sandbox can't.
 #   2. `npm install` + a ~90 MB chrome-headless-shell download every run is slow;
-#      the workflow wraps this in actions/cache (see aeon.yml) so it's near-instant
+#      the workflow wraps this in actions/cache (see diel-cloud.yml) so it's near-instant
 #      on a hit. The agent only writes a storyboard JSON and runs `npx remotion
 #      render` against the already-installed project.
 #

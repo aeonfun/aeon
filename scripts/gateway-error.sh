@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gateway-error - one short line saying why a claude gateway attempt failed, for
-# the cascade in the aeon.yml Run step. The step joins one line per failed
+# the cascade in the diel-cloud.yml Run step. The step joins one line per failed
 # attempt into the saved error (/tmp/skill-error.txt: cron state, the run_ok
 # score comment), e.g.
 #   claude: You've hit your weekly limit · resets Oct 20, 5pm (UTC) | glm: API Error: 429 ...

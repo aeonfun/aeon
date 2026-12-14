@@ -49,7 +49,7 @@ _ensure() {
   if [ -z "$n" ]; then
     local url created_n
     url=$(_gh_issue create --title "$title" \
-          --body "Append-only Aeon state store (hardening §3). Machine-managed; do not edit by hand.") || return 1
+          --body "Append-only Diel Cloud state store (hardening §3). Machine-managed; do not edit by hand.") || return 1
     created_n=$(printf '%s' "$url" | grep -oE '[0-9]+$')
     # Close it on creation so it stays out of the open-issues view. Appends still
     # land on the closed issue; it never needs to be reopened.

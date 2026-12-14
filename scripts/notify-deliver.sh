@@ -5,7 +5,7 @@
 # and delivers it to every configured channel. THIS is the only place channel tokens
 # are consumed: it runs in the post-run "Send pending notifications" workflow step,
 # whose per-step env binds TELEGRAM_*/DISCORD_*/SLACK_*/BUZZ_*/RESEND_*/NOTIFY_EMAIL_*.
-# The skill's own Run-step env no longer carries them (see aeon.yml), so a skill can
+# The skill's own Run-step env no longer carries them (see diel-cloud.yml), so a skill can
 # only ask for a message — never read the credential that sends it.
 #
 #   scripts/notify-deliver.sh <payload.json>
@@ -26,7 +26,7 @@
 # Telegram reply-to-previous (default on): a skill's send quotes that skill's last
 # Telegram message via reply_to_message_id + allow_sending_without_reply. Ledger:
 # memory/telegram-threads/<skill>.json ({chat_id, message_id}). Off:
-# TELEGRAM_REPLY_TO_PREVIOUS=0. Dry-run tests set AEON_TG_THREADS_DIR.
+# TELEGRAM_REPLY_TO_PREVIOUS=0. Dry-run tests set DIELCLOUD_TG_THREADS_DIR (legacy AEON_TG_THREADS_DIR).
 set -euo pipefail
 
 PAYLOAD="${1:-}"
@@ -43,7 +43,7 @@ for _cand in "scripts/notify_format.py" "$_HERE/notify_format.py" "$_HERE/script
 done
 if [ -z "$FMT" ]; then echo "notify-deliver: notify_format.py not found" >&2; exit 3; fi
 
-PENDING_DIR="${AEON_PENDING_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/aeon-pending}"
+PENDING_DIR="${DIELCLOUD_PENDING_DIR:-${AEON_PENDING_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/diel-cloud-pending}}"
 QUEUE_DIR="$PENDING_DIR/notify-queue"
 
 # --- read the structured payload --------------------------------------------
@@ -59,8 +59,9 @@ REPLY_MARKUP=$(jq -c '.reply_markup // null' "$PAYLOAD")
 [ -z "$REPLY_MARKUP" ] && REPLY_MARKUP="null"
 
 SKILL_NAME="${SKILL_FROM_JSON:-${SKILL_NAME:-}}"
-# audit.sh attributes the record to $AEON_SKILL/$SKILL — carry the skill through.
-[ -n "$SKILL_NAME" ] && export AEON_SKILL="$SKILL_NAME"
+# audit.sh attributes the record to $DIELCLOUD_SKILL/$SKILL — carry the skill through
+# (legacy AEON_SKILL too, for readers still on the old name).
+[ -n "$SKILL_NAME" ] && export DIELCLOUD_SKILL="$SKILL_NAME" AEON_SKILL="$SKILL_NAME"
 
 # --- idempotency: skip a payload already delivered --------------------------
 DELIVERED_HASHES="$PENDING_DIR/notify-delivered-hashes"
@@ -75,10 +76,10 @@ TG_STATUS="not-configured"
 EMAIL_STATUS="not-configured"
 
 # Per-skill Telegram reply target. Default ON. Dry-run writes a ledger only when
-# AEON_TG_THREADS_DIR is set, so existing tests do not touch memory/.
+# DIELCLOUD_TG_THREADS_DIR (or legacy AEON_TG_THREADS_DIR) is set, so existing tests do not touch memory/.
 TG_DIR=""
-if [ -n "${AEON_TG_THREADS_DIR:-}" ]; then
-  TG_DIR="$AEON_TG_THREADS_DIR"
+if [ -n "${DIELCLOUD_TG_THREADS_DIR:-${AEON_TG_THREADS_DIR:-}}" ]; then
+  TG_DIR="${DIELCLOUD_TG_THREADS_DIR:-$AEON_TG_THREADS_DIR}"
 elif [ "${NOTIFY_DRY_RUN:-}" != "1" ]; then
   TG_ROOT="${GITHUB_WORKSPACE:-}"
   [ -z "$TG_ROOT" ] && TG_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -270,7 +271,7 @@ fi
 if [ -n "${RESEND_API_KEY:-}" ] && [ -n "${NOTIFY_EMAIL_TO:-}" ]; then
   EMAIL_STATUS="failed"
   FROM="${NOTIFY_EMAIL_FROM:-aeon@notifications.aeon.bot}"
-  PREFIX="${NOTIFY_EMAIL_SUBJECT_PREFIX:-[Aeon]}"
+  PREFIX="${NOTIFY_EMAIL_SUBJECT_PREFIX:-[Diel Cloud]}"
   SUBJECT="$PREFIX ${TITLE:-${SKILL_NAME:-notification}}"
   HTML_BODY=$(printf '%s' "$PLAIN" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
   HTML_BODY="<html><body><pre style=\"font-family:monospace;white-space:pre-wrap;\">${HTML_BODY}</pre></body></html>"
@@ -306,11 +307,11 @@ if [ "$DELIVERED" = "true" ] && [ -n "$HASH" ]; then
   printf '%s\n' "$HASH" >> "$DELIVERED_HASHES" 2>/dev/null || true
 fi
 
-# Audit trail (no-op unless AEON_AUDIT_LOG is set; see scripts/audit.sh). One record
+# Audit trail (no-op unless DIELCLOUD_AUDIT_LOG or AEON_AUDIT_LOG is set; see scripts/audit.sh). One record
 # per delivered payload listing which channels were configured + whether any send
 # succeeded. Channel token VALUES never reach the record — audit.sh redacts, and we
 # pass NAMES only.
-if [ -n "${AEON_AUDIT_LOG:-}" ]; then
+if [ -n "${DIELCLOUD_AUDIT_LOG:-${AEON_AUDIT_LOG:-}}" ]; then
   _AUDIT=""
   for _c in "scripts/audit.sh" "$_HERE/audit.sh" "$_HERE/scripts/audit.sh"; do
     if [ -f "$_c" ]; then _AUDIT="$_c"; break; fi

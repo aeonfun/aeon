@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regression test for "Commit results" in aeon.yml and messages.yml when the
+# Regression test for "Commit results" in the runner workflow (diel-cloud.yml)
+# and messages.yml when the
 # agent left the run on a feature branch (self-improve, skill-repair,
 # create-skill, feature, a message that opened a PR, ...).
 # `git add -A` on the PR branch used to commit the post-run state (memory/logs,
@@ -18,12 +19,12 @@ pass() { echo "ok   - $1"; }
 bad() { echo "FAIL - $1"; fail=1; }
 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
-# messages.yml reads the label from the step env; aeon.yml's is substituted below.
+# messages.yml reads the label from the step env; the runner's is substituted below.
 export _COMMIT_SOURCE=feature
 unset STATE_BACKEND
 
 # Print the run: body of the "Commit results" step in workflow $1, dedented,
-# with the aeon.yml label expression replaced by a literal.
+# with the runner workflow's label expression replaced by a literal.
 extract_step() {
   {
     echo 'sleep() { :; }'
@@ -284,7 +285,9 @@ HOOK
   done
 }
 
-run_suite aeon.yml
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+run_suite "$(runner_workflow_name "$ROOT")"
 run_suite messages.yml
 
 echo "---"

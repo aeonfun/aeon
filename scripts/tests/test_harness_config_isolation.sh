@@ -2,7 +2,7 @@
 # A skill run must not be able to change the harness config that a LATER step
 # executes outside the sandbox.
 #
-# aeon.yml runs the skill through run-harness; a read-only skill runs inside
+# diel-cloud.yml runs the skill through run-harness; a read-only skill runs inside
 # lib/sandbox.sh's bwrap sandbox, which keeps the harness's own $HOME state
 # writable on purpose. "Analyze skill output" then re-runs the harness with
 # --no-sandbox and the LLM keys, and "Convert feed outputs" runs `claude -p`. So
@@ -10,7 +10,7 @@
 # ~/.claude/settings.json, ~/.codex/config.toml, ... would execute there.
 #
 # This test extracts the "Snapshot harness config" and "Restore harness config"
-# step bodies from aeon.yml (same anchored-extraction pattern as
+# step bodies from diel-cloud.yml (same anchored-extraction pattern as
 # test_readonly_guard_log.sh), runs them around a simulated skill run that
 # tampers with every harness's config and legitimately refreshes its auth files,
 # and checks what the scorer would see. It also checks the step wiring/order,
@@ -23,7 +23,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-WORKFLOW="${AEON_WORKFLOW:-$ROOT/.github/workflows/aeon.yml}"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WORKFLOW="${DIELCLOUD_WORKFLOW:-${AEON_WORKFLOW:-$(runner_workflow "$ROOT")}}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -53,10 +54,10 @@ SNAP_STEP="Snapshot harness config"
 RESTORE_STEP="Restore harness config"
 step_run "$SNAP_STEP" > "$TMP/snapshot.sh"
 step_run "$RESTORE_STEP" > "$TMP/restore.sh"
-[ -s "$TMP/snapshot.sh" ] && pass "aeon.yml has a \"$SNAP_STEP\" step" \
-  || bad "aeon.yml has no \"$SNAP_STEP\" step (harness config is never snapshotted)"
-[ -s "$TMP/restore.sh" ] && pass "aeon.yml has a \"$RESTORE_STEP\" step" \
-  || bad "aeon.yml has no \"$RESTORE_STEP\" step (the scorer runs on whatever config the skill left)"
+[ -s "$TMP/snapshot.sh" ] && pass "runner workflow has a \"$SNAP_STEP\" step" \
+  || bad "runner workflow has no \"$SNAP_STEP\" step (harness config is never snapshotted)"
+[ -s "$TMP/restore.sh" ] && pass "runner workflow has a \"$RESTORE_STEP\" step" \
+  || bad "runner workflow has no \"$RESTORE_STEP\" step (the scorer runs on whatever config the skill left)"
 
 # --- wiring and order -----------------------------------------------------------
 L_SNAP=$(step_line "$SNAP_STEP"); L_RUN=$(step_line "Run"); L_REST=$(step_line "$RESTORE_STEP")
@@ -200,7 +201,7 @@ fresh_job
 run_step "$TMP/snapshot.sh" >/dev/null 2>&1
 DIGEST=$(sed -n 's/^digest=//p' "$TMP/github_output" | tail -1)
 skill_run
-SNAPDIR=$(sed -n 's/^AEON_HARNESS_CONFIG_SNAPSHOT=//p' "$TMP/github_env" | tail -1)
+SNAPDIR=$(sed -nE 's/^(DIELCLOUD|AEON)_HARNESS_CONFIG_SNAPSHOT=//p' "$TMP/github_env" | tail -1)
 if [ -n "$SNAPDIR" ] && [ -f "$SNAPDIR/home.tar" ]; then
   chmod u+w "$SNAPDIR/home.tar"; printf 'x' >> "$SNAPDIR/home.tar"
 fi
@@ -224,12 +225,12 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
   fresh_job
   run_step "$TMP/snapshot.sh" >/dev/null 2>&1
   DIGEST=$(sed -n 's/^digest=//p' "$TMP/github_output" | tail -1)
-  SNAPDIR=$(sed -n 's/^AEON_HARNESS_CONFIG_SNAPSHOT=//p' "$TMP/github_env" | tail -1)
+  SNAPDIR=$(sed -nE 's/^(DIELCLOUD|AEON)_HARNESS_CONFIG_SNAPSHOT=//p' "$TMP/github_env" | tail -1)
   mkdir -p "$TMP/scratch"
   live=()
   while IFS= read -r tok; do live+=("$tok"); done < <(
     cd "$REPO" && . "$ROOT/harness-adapter/lib/sandbox.sh" \
-      && HOME="$H" AEON_HARNESS_CONFIG_SNAPSHOT="$SNAPDIR" GITHUB_ENV="" GITHUB_PATH="" GITHUB_OUTPUT="" \
+      && HOME="$H" DIELCLOUD_HARNESS_CONFIG_SNAPSHOT="$SNAPDIR" AEON_HARNESS_CONFIG_SNAPSHOT="$SNAPDIR" GITHUB_ENV="" GITHUB_PATH="" GITHUB_OUTPUT="" \
          GITHUB_STEP_SUMMARY="" GITHUB_STATE="" RUNNER_TOOL_CACHE="" RUNNER_WORKSPACE="" sandbox_prefix "$TMP/scratch")
   in_sb() { ( cd "$REPO" && HOME="$H" "${live[@]}" sh -c "$1" sh "${@:2}" ); }
   if in_sb 'echo planted >> "$1"' "$SNAPDIR/home.tar" 2>/dev/null || in_sb ': > "$1/new"' "$SNAPDIR" 2>/dev/null; then
@@ -260,8 +261,8 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
   else
     bad "live bwrap: could not start the leftover-process probe"
   fi
-elif [ "${AEON_REQUIRE_LIVE_BWRAP:-}" = 1 ]; then
-  bad "live bwrap checks required (AEON_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
+elif [ "${DIELCLOUD_REQUIRE_LIVE_BWRAP:-${AEON_REQUIRE_LIVE_BWRAP:-}}" = 1 ]; then
+  bad "live bwrap checks required (DIELCLOUD_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
 else
   echo "skip - live bwrap checks (no working bwrap on this machine)"
 fi

@@ -239,7 +239,7 @@ for i in $(seq 0 $((skill_count - 1))); do
     skill_warnings=$((skill_warnings + 1))
   fi
 
-  # Schedule - optional. The installer writes it into aeon.yml and the
+  # Schedule - optional. The installer writes it into the config (diel-cloud.yml) and the
   # scheduler (scripts/cron-due.sh) only fires 5 cron fields. A known alias
   # ("daily", "@weekly") is rewritten at install, so WARNING; anything else is
   # silently replaced by the default, which is almost never what the author
