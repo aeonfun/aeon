@@ -257,6 +257,8 @@ The dashboard's `/api/*` routes drive `gh workflow run` and read/write repo secr
 | `DIELCLOUD_DASHBOARD_ALLOWED_HOSTS=diel-cloud.local,box.tail-xxx.ts.net` | Extends the loopback allowlist by hostnames (comma-separated, case- and port-insensitive) |
 | `DIELCLOUD_DASHBOARD_ALLOW_ANY_HOST=1` | Disables Host-header checking entirely. Only for a trusted reverse proxy that terminates `Host` upstream - loudly insecure otherwise |
 
+The old `AEON_` names of these variables still work.
+
 The gate also rejects state-changing requests whose `Origin` isn't allowlisted, so a malicious page can't drive `/api/secrets` via a no-cors POST. Code: [`apps/dashboard/proxy.ts`](../apps/dashboard/proxy.ts) + [`apps/dashboard/lib/security/api-gate.ts`](../apps/dashboard/lib/security/api-gate.ts).
 
 ## Two-repo strategy

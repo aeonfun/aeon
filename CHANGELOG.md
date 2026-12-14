@@ -11,6 +11,17 @@ from or pin to; the template keeps serving the latest `main` to new forks.
 
 ### Changed
 
+- **Aeon is now Diel Cloud.** The repo moves to `aeonfun/diel-cloud` (GitHub redirects the old name), the
+  operator config to `diel-cloud.yml`, the skill runner to `.github/workflows/diel-cloud.yml`, the launcher
+  to `./diel-cloud`, env vars to `DIELCLOUD_*`, and three skills to `diel-cloud-update`, `diel-cloud-doctor`
+  and `weekly-card`. Old names keep working during the move: an existing `aeon.yml` is still read (it wins
+  while it exists), `AEON_*` env vars are read when the `DIELCLOUD_*` one is unset, the old skill keys run
+  the new skills, `./aeon` and `.github/workflows/aeon.yml` stay as thin shims, and `docs/aeon-setup.md`
+  points at the new `docs/setup.md`. The `docs/assets/*-aeon.*` images are renamed to `*-diel-cloud.*`.
+  `bin/` scripts read the config through the names resolver, and `bin/add-mcp` registers the local MCP
+  server as `diel-cloud` (cleaning up an old local `aeon` entry). Kept as they are: the `aeonfun` org,
+  `www.aeon.fun`, `@aeonframework`, Aeon Inc, Aeon Connect, the AeonFee hook contracts and `$AEON`.
+
 - **`validate-pack` checks whether a skill ships a secret off-box.** A new advisory step answers the one
   question a correct capability declaration cannot: does a secret *value* leave the box? A skill can honestly
   declare `external_api`, pass the claim-vs-code check, and still exfiltrate a signing key

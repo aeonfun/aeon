@@ -64,7 +64,7 @@ All three mutations were restored before rerunning the full green suite.
 Real local probes used the actual dispatcher, adapters, installed CLIs and existing
 logins in an isolated fixture, with `mode: read-only`, no task credentials, no tools
 requested, and a 90-second ceiling. Both returned exactly
-`DIELCLOUD_DRYRUN_ROUTING_OK_20260905`:
+`AEON_DRYRUN_ROUTING_OK_20260905`:
 
 ```text
 dry-run: harness=codex model=gpt-6-astra mode=read-only timeout=90s
