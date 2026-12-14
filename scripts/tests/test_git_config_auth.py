@@ -94,7 +94,7 @@ class GitConfigAuthTest(unittest.TestCase):
                     )
                     subprocess.run(
                         ["bash", str(guard)], cwd=client, env={
-                            **env, "AEON_GIT_TOKEN": "test-token",
+                            **env, "DIELCLOUD_GIT_TOKEN": "test-token",
                             "GITHUB_SERVER_URL": origin,
                         }, capture_output=True, text=True, check=True,
                     )

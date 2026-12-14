@@ -98,7 +98,7 @@ prefix=$(
     GITHUB_ENV="$FC/set_env_x" GITHUB_PATH="$FC/add_path_x" GITHUB_OUTPUT="$FC/set_output_x" \
     GITHUB_STEP_SUMMARY="$FC/step_summary_x" GITHUB_STATE="$FC/save_state_x" \
     RUNNER_WORKSPACE="$SBX/work/repo" RUNNER_TOOL_CACHE="$SBX/toolcache" RUNNER_TEMP="$RT" \
-    AEON_HARNESS_CONFIG_SNAPSHOT="$SNAP" AEON_PENDING_DIR="$PEND" TMPDIR="$TMP" sandbox_prefix "$TMP"
+    DIELCLOUD_HARNESS_CONFIG_SNAPSHOT="$SNAP" DIELCLOUD_PENDING_DIR="$PEND" TMPDIR="$TMP" sandbox_prefix "$TMP"
 )
 WS=$(cd "$SBX/work/repo/repo" && pwd -P)
 TOK=()
@@ -135,7 +135,7 @@ has_pair --bind "$WS/output" && pass "sandbox_prefix: output/ stays rw" || bad "
 # Scratch stays writable: this run's tmpdir, /tmp, and the pending/notify queue.
 has_pair --bind "$TMP" && pass "sandbox_prefix: run tmpdir rw" || bad "sandbox_prefix: run tmpdir not rw-bound"
 has_pair --bind /tmp && pass "sandbox_prefix: /tmp rw" || bad "sandbox_prefix: /tmp not rw-bound"
-has_pair --bind "$PEND" && pass "sandbox_prefix: AEON_PENDING_DIR rw" || bad "sandbox_prefix: pending/notify queue not rw-bound"
+has_pair --bind "$PEND" && pass "sandbox_prefix: DIELCLOUD_PENDING_DIR rw" || bad "sandbox_prefix: pending/notify queue not rw-bound"
 has_pair --bind "$RT" && pass "sandbox_prefix: \$RUNNER_TEMP scratch rw" || bad "sandbox_prefix: \$RUNNER_TEMP not rw-bound"
 # Harness state dirs under $HOME are rw (created first; bwrap needs them to exist).
 for rel in .claude .codex .grok .kimi-code .vibe .pi .cache .npm; do
@@ -245,6 +245,7 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
     fi
   }
   # One comprehensive synthetic prefix so every synthetic target is protected.
+  # (Uses the legacy AEON_HARNESS_CONFIG_SNAPSHOT name on purpose: sandbox.sh still reads it.)
   mkdir -p "$SBX/snap/dir"
   SB_PRE=()
   while IFS= read -r tok; do SB_PRE+=("$tok"); done < <(

@@ -6,7 +6,7 @@
 #                               pack even when its SKILL.md carries no category
 #   bin/generate-skills-json  — a YAML block-scalar description must be folded,
 #                               not recorded as the literal ">-" marker
-#   skill_add_to_aeon_yml     - a pack schedule the scheduler cannot fire
+#   skill_add_to_config       - a pack schedule the scheduler cannot fire
 #                               ("daily") is rewritten to 5 cron fields
 #   skill_may_replace         - an install never replaces a skill that came
 #                               from another source (skills/security included)
@@ -166,7 +166,7 @@ esac
 EOF
 chmod +x "$d/fakebin/curl" "$d/fakebin/gh"
 printf '%s\n' "example/pack" > "$d/skills/security/trusted-sources.txt"
-printf '%s\n' "skills:" "  # --- Fallback" > "$d/aeon.yml"
+printf '%s\n' "skills:" "  # --- Fallback" > "$d/diel-cloud.yml"
 sha="0123456789abcdef0123456789abcdef01234567"
 out=$(cd "$d" && PATH="$d/fakebin:$PATH" FIXTURE_TARBALL="$d/fixture/repo.tar.gz" \
   GH_ARGS_LOG="$d/gh-args" GH_SHA="$sha" bin/add-skill example/pack demo 2>&1)
@@ -238,27 +238,28 @@ for bad_name in ../scripts ../../etc .. scripts/x 'a b'; do
 done
 rm -rf "$d"
 
-# ── 5. aeon.yml schedules are rewritten to something cron-due.sh can fire ────
+# ── 5. diel-cloud.yml schedules are rewritten to something cron-due.sh can fire ────
 # A pack skill declaring schedule "daily" used to be written verbatim; cron-due.sh
 # needs 5 fields, so the skill silently never ran (aeonfun/aeon#1085).
 (
   # shellcheck source=scripts/lib/skill-install.sh
   . "$ROOT/scripts/lib/skill-install.sh"
   d=$(mktemp -d)
-  printf '%s\n' "skills:" "  # --- Fallback" > "$d/aeon.yml"
+  printf '%s\n' "skills:" "  # --- Fallback" > "$d/diel-cloud.yml"
   log=$(
-    skill_add_to_aeon_yml "$d/aeon.yml" alias-daily false "daily"
-    skill_add_to_aeon_yml "$d/aeon.yml" alias-weekly false "@weekly"
-    skill_add_to_aeon_yml "$d/aeon.yml" real-cron false "0 12 * * *"
-    skill_add_to_aeon_yml "$d/aeon.yml" junk false "garbage"
-    skill_add_to_aeon_yml "$d/aeon.yml" manual false "workflow_dispatch"
+    skill_add_to_config "$d/diel-cloud.yml" alias-daily false "daily"
+    skill_add_to_config "$d/diel-cloud.yml" alias-weekly false "@weekly"
+    skill_add_to_config "$d/diel-cloud.yml" real-cron false "0 12 * * *"
+    skill_add_to_config "$d/diel-cloud.yml" junk false "garbage"
+    # legacy alias, kept for installers and forks that still call it
+    skill_add_to_aeon_yml "$d/diel-cloud.yml" manual false "workflow_dispatch"
   )
   rc=0
   expect() {
-    if grep -qxF "  $1: { enabled: false, schedule: \"$2\" }" "$d/aeon.yml"; then
+    if grep -qxF "  $1: { enabled: false, schedule: \"$2\" }" "$d/diel-cloud.yml"; then
       echo "ok   - $1 written with schedule \"$2\""
     else
-      echo "FAIL - $1 should be written with schedule \"$2\" (aeon.yml: $(cat "$d/aeon.yml"))"; rc=1
+      echo "FAIL - $1 should be written with schedule \"$2\" (diel-cloud.yml: $(cat "$d/diel-cloud.yml"))"; rc=1
     fi
   }
   expect alias-daily "0 0 * * *"
@@ -302,7 +303,7 @@ printf '%s\n' '#!/usr/bin/env bash' 'out=""; while [[ $# -gt 0 ]]; do [[ "$1" ==
 printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$d/fakebin/gh"
 chmod +x "$d/fakebin/curl" "$d/fakebin/gh"
 : > "$d/skills/security/trusted-sources.txt"
-printf '%s\n' "skills:" "  # --- Fallback" > "$d/aeon.yml"
+printf '%s\n' "skills:" "  # --- Fallback" > "$d/diel-cloud.yml"
 out=$(cd "$d" && PATH="$d/fakebin:$PATH" FIXTURE_TARBALL="$d/fixture/repo.tar.gz" \
   bin/add-skill untrusted/pack demo 2>&1)
 if [[ ! -d "$d/skills/demo" ]] && [[ "$out" == *"BLOCKED"* ]]; then
@@ -325,7 +326,7 @@ cp "$ROOT"/scripts/lib/*.sh "$d/scripts/lib/"
 cp "$ROOT/scripts/skill-scan.sh" "$d/scripts/"
 printf '%s\n' 'aeonfun' > "$d/skills/security/trusted-sources.txt"
 printf '%s\n' '---' 'name: heartbeat' 'description: First-party.' '---' 'FIRST PARTY' > "$d/skills/heartbeat/SKILL.md"
-printf '%s\n' "skills:" "  # --- Fallback" > "$d/aeon.yml"
+printf '%s\n' "skills:" "  # --- Fallback" > "$d/diel-cloud.yml"
 mkpack() { # mkpack <tarball> <skill> <body line> [extra file] [extra content]
   local w
   w=$(mktemp -d)

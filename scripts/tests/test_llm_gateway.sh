@@ -89,10 +89,10 @@ glm_tier() {  # $1 = run model id; prints the GLM id the arm resolves
   [ "$MODEL" = "glm-x" ]
 ) && pass "glm: GLM_MODEL alone pins every tier" || bad "glm: GLM_MODEL alone pins every tier"
 
-# --- surplus + venice arms (sidecar; AEON_GATEWAY_DRY_RUN stands in for ccr) --
+# --- surplus + venice arms (sidecar; DIELCLOUD_GATEWAY_DRY_RUN stands in for ccr) --
 sidecar_model() {  # $1 = gateway, $2 = run model id ("" = unset); prints model=
   ( unset SURPLUS_MODEL VENICE_MODEL MODEL
-    export AEON_GATEWAY_DRY_RUN=1 GATEWAY="$1" SURPLUS_API_KEY=test-key VENICE_API_KEY=test-key
+    export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY="$1" SURPLUS_API_KEY=test-key VENICE_API_KEY=test-key
     [ -n "$2" ] && export MODEL="$2"
     # shellcheck disable=SC1090
     source "$GW" 2>/dev/null | sed -n 's/^ccr-sidecar .*model=\([^ ]*\).*/\1/p' )
@@ -221,16 +221,16 @@ if missing:
 PY
 
 # --- hivemindos arm --------------------------------------------------------
-# A sidecar arm, so AEON_GATEWAY_DRY_RUN stands in for ccr: it prints the
+# A sidecar arm, so DIELCLOUD_GATEWAY_DRY_RUN stands in for ccr: it prints the
 # sidecar line these cases assert on and never touches the network.
 hm_src() {
-  export AEON_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos
+  export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos
   # shellcheck disable=SC1090
   source "$GW" 2>/dev/null | grep '^ccr-sidecar '
 }
 
 # 7. The credit token is the credential; without it the arm refuses.
-( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos MODEL=claude-sonnet-5
+( export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=hivemindos MODEL=claude-sonnet-5
   unset HIVEMINDOS_CREDIT_TOKEN
   # shellcheck disable=SC1090
   source "$GW" >/dev/null 2>&1
@@ -272,29 +272,29 @@ hm_src() {
   || bad "HIVEMINDOS_MODEL / HIVEMINDOS_BASE_URL override"
 
 # 11. gateway=auto picks it up when the credit token is the only credential set.
-( export AEON_GATEWAY_DRY_RUN=1 GATEWAY=auto AEON_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
+( export DIELCLOUD_GATEWAY_DRY_RUN=1 GATEWAY=auto DIELCLOUD_LIST_CANDIDATES=1 HIVEMINDOS_CREDIT_TOKEN=test-token
   unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENROUTER_API_KEY BANKR_LLM_KEY USEPOD_TOKEN VENICE_API_KEY SURPLUS_API_KEY XAI_API_KEY GLM_API_KEY ZAI_API_KEY
   [ "$(bash "$GW")" = "hivemindos" ]
 ) && pass "gateway=auto resolves to hivemindos on the credit token alone" \
   || bad "gateway=auto resolves to hivemindos on the credit token alone"
 
 # Route notice: an annotation on the Run step, a plain log line when a post-run step
-# re-sources the gateway with AEON_GATEWAY_QUIET=1 (no duplicate run annotation).
+# re-sources the gateway with DIELCLOUD_GATEWAY_QUIET=1 (no duplicate run annotation).
 # shellcheck disable=SC1090
 out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok; source "$GW" )
 echo "$out" | grep -q '^::notice::Using Claude Code subscription' \
   && pass "route notice is an annotation by default" \
   || bad "route notice is an annotation by default (got: $out)"
 # shellcheck disable=SC1090
-out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok AEON_GATEWAY_QUIET=1; source "$GW" )
+out=$( export GATEWAY=claude CLAUDE_CODE_OAUTH_TOKEN=tok DIELCLOUD_GATEWAY_QUIET=1; source "$GW" )
 { echo "$out" | grep -q '^gateway: Using Claude Code subscription' && ! echo "$out" | grep -q '::notice::'; } \
-  && pass "AEON_GATEWAY_QUIET=1 logs the route without an annotation" \
-  || bad "AEON_GATEWAY_QUIET=1 logs the route without an annotation (got: $out)"
+  && pass "DIELCLOUD_GATEWAY_QUIET=1 logs the route without an annotation" \
+  || bad "DIELCLOUD_GATEWAY_QUIET=1 logs the route without an annotation (got: $out)"
 # shellcheck disable=SC1090
-out=$( export GATEWAY=claude AEON_GATEWAY_QUIET=1; unset CLAUDE_CODE_OAUTH_TOKEN; source "$GW" 2>&1 )
+out=$( export GATEWAY=claude DIELCLOUD_GATEWAY_QUIET=1; unset CLAUDE_CODE_OAUTH_TOKEN; source "$GW" 2>&1 )
 echo "$out" | grep -q '^::error::' \
-  && pass "AEON_GATEWAY_QUIET=1 never quiets errors" \
-  || bad "AEON_GATEWAY_QUIET=1 never quiets errors (got: $out)"
+  && pass "DIELCLOUD_GATEWAY_QUIET=1 never quiets errors" \
+  || bad "DIELCLOUD_GATEWAY_QUIET=1 never quiets errors (got: $out)"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "All llm-gateway tests passed."; else echo "Some tests FAILED."; fi
