@@ -6,9 +6,9 @@ Three things share the name. Get this wrong and nothing works.
 
 | | |
 |---|---|
-| **`.mcp.json`** - *external MCP servers, called BY Aeon skills* | Wired via the dashboard MCP panel or `./aeon mcp add`. This is what you want when a skill needs a tool. |
-| **`bin/add-mcp`** - *Aeon itself AS an MCP server* | Builds `apps/mcp-server` and registers it with Claude Code / Desktop, so all 93 skills appear as `aeon-*` tools **in your local Claude**. Nothing to do with a skill calling out. |
-| **`www.aeon.fun/connect/mcp`** - *your Aeon as a HOSTED MCP server* | Aeon Connect's remote server: sign in with GitHub, pick your agent repo, then run skills (on your GitHub Actions), read runs, output and memory, and toggle skills **from ChatGPT, Claude or any MCP client**. Nothing to install, no keys in chat. Claude Code: `claude mcp add --transport http aeon https://www.aeon.fun/connect/mcp`. |
+| **`.mcp.json`** - *external MCP servers, called BY Diel Cloud skills* | Wired via the dashboard MCP panel or `./diel-cloud mcp add`. This is what you want when a skill needs a tool. |
+| **`bin/add-mcp`** - *Diel Cloud itself AS an MCP server* | Builds `apps/mcp-server` and registers it with Claude Code / Desktop, so all 93 skills appear as `aeon-*` tools **in your local Claude**. Nothing to do with a skill calling out. |
+| **`www.aeon.fun/connect/mcp`** - *your Diel Cloud as a HOSTED MCP server* | Aeon Connect's remote server: sign in with GitHub, pick your agent repo, then run skills (on your GitHub Actions), read runs, output and memory, and toggle skills **from ChatGPT, Claude or any MCP client**. Nothing to install, no keys in chat. Claude Code: `claude mcp add --transport http aeon https://www.aeon.fun/connect/mcp`. |
 
 The rest of this doc is the first one. For the second: `bin/add-mcp`, `--desktop` for a Claude Desktop snippet, `--uninstall` to remove, `claude mcp list` to verify. For the third: add the URL as a custom connector (ChatGPT, Claude) or with the command above, then sign in when asked.
 
@@ -16,7 +16,7 @@ The rest of this doc is the first one. For the second: `bin/add-mcp`, `--desktop
 
 ### Dashboard (the normal path)
 
-`./aeon` → **MCP** panel. Featured servers install one-click. Behaviour depends on the catalog entry:
+`./diel-cloud` → **MCP** panel. Featured servers install one-click. Behaviour depends on the catalog entry:
 
 - **`authSecret`** → wires an `Authorization: Bearer YOUR_API_KEY` header (the real value comes from the repo secret) and shows a paste-token row.
 - **`oauth: true`** → shows **Connect**, runs the browser OAuth flow, stores tokens as repo secrets. See *Key refresh* below.
@@ -25,20 +25,20 @@ The rest of this doc is the first one. For the second: `bin/add-mcp`, `--desktop
 ### CLI
 
 ```bash
-./aeon mcp ls                              # what's configured
-./aeon mcp catalog                         # featured slugs
-./aeon mcp add glim                        # by catalog slug
-./aeon mcp add myserver https://x.com/mcp  # custom HTTP
-./aeon mcp add myserver https://… --sse    # SSE transport
-./aeon mcp add myserver https://… --header "Authorization: Bearer YOUR_API_KEY"
-./aeon mcp rm myserver
+./diel-cloud mcp ls                              # what's configured
+./diel-cloud mcp catalog                         # featured slugs
+./diel-cloud mcp add glim                        # by catalog slug
+./diel-cloud mcp add myserver https://x.com/mcp  # custom HTTP
+./diel-cloud mcp add myserver https://… --sse    # SSE transport
+./diel-cloud mcp add myserver https://… --header "Authorization: Bearer YOUR_API_KEY"
+./diel-cloud mcp rm myserver
 ```
 
 Writes `.mcp.json` and pushes. `--dry-run` previews. **OAuth servers can't be connected from the CLI** - the flow needs a browser, so use the dashboard.
 
 ### In code - adding a featured server
 
-Append to `MCP_CATALOG` in `apps/dashboard/lib/mcp-catalog.ts`. That one array feeds the dashboard's Featured list, `./aeon mcp catalog`, and the per-skill MCP panel:
+Append to `MCP_CATALOG` in `apps/dashboard/lib/mcp-catalog.ts`. That one array feeds the dashboard's Featured list, `./diel-cloud mcp catalog`, and the per-skill MCP panel:
 
 ```ts
 {
@@ -157,5 +157,5 @@ So on the Claude harness a single stale token silently disables every MCP tool. 
 | Panel Connect button | `apps/dashboard/components/McpPanel.tsx` |
 | Runtime refresh (both harnesses) | `scripts/mcp-oauth-refresh.sh` |
 | CLI | `apps/cli/src/commands/mcp.ts` |
-| Aeon-as-MCP-server | `apps/mcp-server/`, `bin/add-mcp` |
+| Diel Cloud-as-MCP-server | `apps/mcp-server/`, `bin/add-mcp` |
 | Upstream docs | `docs/mcp-oauth.md` |

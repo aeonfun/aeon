@@ -7,10 +7,12 @@
 .env.*.local
 
 # Claude Code local state — ignored, EXCEPT the shipped operator skill
-# (`.claude/skills/aeon/` gives every fork the `/aeon` setup skill; see docs/aeon-setup.md)
+# (`.claude/skills/diel-cloud/` gives every fork the `/diel-cloud` setup skill; see docs/setup.md).
+# The old `.claude/skills/aeon/` stays un-ignored so a fork that has not synced yet keeps it.
 .claude/*
 !.claude/skills/
 .claude/skills/*
+!.claude/skills/diel-cloud/
 !.claude/skills/aeon/
 
 # Working scratch dirs some skills stage during a run, then clean up:

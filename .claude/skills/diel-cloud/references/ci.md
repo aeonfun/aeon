@@ -1,4 +1,4 @@
-# CI gates in `aeonfun/aeon`
+# CI gates in `aeonfun/diel-cloud`
 
 Fifteen `ci-*.yml` workflows. Fourteen are **path-filtered** and fire on `pull_request`, `push` to `main`, and `workflow_dispatch`; the fifteenth, `ci-gate`, runs on every pull request.
 
@@ -13,16 +13,16 @@ Fifteen `ci-*.yml` workflows. Fourteen are **path-filtered** and fire on `pull_r
 | `ci-skills-json` | `skills/**`, `bin/generate-skills-json`, `catalog/skills.json` | committed catalog == fresh regen | `bin/generate-skills-json` |
 | `ci-packs-json` | `catalog/packs.config.json`, **`catalog/skills.json`**, `bin/generate-packs-json`, `catalog/packs.json` | pack catalog == fresh regen; every skill in exactly one pack | `bin/generate-packs-json` |
 | `ci-skill-integrity` | `skills/**`, `eyebrowlock.json`, `eyebrow.policy.json` | **every skill has an `eyebrowlock.json` entry** (hard coverage gate), then `eyebrow verify` fails on a new egress host or new critical finding | `eyebrow scan` / `eyebrow verify` (see below) |
-| `ci-readme-catalog` | `.github/README.md`, `catalog/*.json`, `docs/skill-packs.md`, `docs/aeon-setup.md`, `docs/examples/README.md` | README skill tables and skill counts match the catalog | `node scripts/validate-readme-catalog.mjs` |
-| `ci-tests` | `skills/**`, `scripts/**`, `bin/**`, `harness-adapter/**`, `aeon.yml`, `.github/workflows/{aeon,messages,scheduler,chain-runner}.yml`, `apps/dashboard/lib/{constants,gateway-registry,harness-auth}.ts` | the `scripts/tests/` suites + config validation | see below |
-| `ci-shellcheck` | `aeon`, `scripts/**`, `bin/**`, `harness-adapter/**`, `skills/**/*.sh` | shellcheck on the tracked shell surface | `bash scripts/lint-shell.sh` |
+| `ci-readme-catalog` | `.github/README.md`, `catalog/*.json`, `docs/skill-packs.md`, `docs/setup.md`, `docs/examples/README.md` | README skill tables and skill counts match the catalog | `node scripts/validate-readme-catalog.mjs` |
+| `ci-tests` | `skills/**`, `scripts/**`, `bin/**`, `harness-adapter/**`, `diel-cloud.yml`, `.github/workflows/{diel-cloud,messages,scheduler,chain-runner}.yml`, `apps/dashboard/lib/{constants,gateway-registry,harness-auth}.ts` | the `scripts/tests/` suites + config validation | see below |
+| `ci-shellcheck` | `diel-cloud`, `scripts/**`, `bin/**`, `harness-adapter/**`, `skills/**/*.sh` | shellcheck on the tracked shell surface | `bash scripts/lint-shell.sh` |
 | `ci-harnesses-json` | `harness-adapter/adapters/**`, `harness-adapter/bin/generate-harnesses-json`, `harness-adapter/harnesses.json`, `harness-adapter/gateways.json` | committed harness + gateway manifests == fresh regen | `harness-adapter/bin/generate-harnesses-json` |
 | `ci-capabilities-parity` | `bin/install-skill-pack`, `docs/CAPABILITIES.md` | capabilities taxonomy in sync across both | `bash scripts/check-capabilities-parity.sh` |
 | `ci-skill-packs` | `catalog/skill-packs.json`, `docs/community-skill-packs.md`, `bin/install-skill-pack`, `skills/security/trusted-sources.txt` | community registry well-formed + matches the Listed packs table in `docs/community-skill-packs.md`; no unbacked `trust_level: trusted` | `node scripts/validate-skill-packs.mjs` |
 | `ci-agents-md` | `CLAUDE.md`, `STRATEGY.md`, `AGENTS.md`, `scripts/gen-agents-md.js` | `AGENTS.md` regenerated from `CLAUDE.md` (with `STRATEGY.md` inlined) | `node scripts/gen-agents-md.js --check` |
 | `ci-apps` | `apps/**` | dashboard typecheck+lint+test+build, cli typecheck+lint, mcp-server build, webhook lint+bundle | per app, see below |
-| `ci-aeon-skill-sync` | `.claude/skills/aeon/**`, `plugin/skills/aeon/**`, `scripts/check-aeon-skill-sync.sh` | the in-repo `aeon` operator skill and its plugin copy are identical, except the plugin copy's plugin-root script paths | `bash scripts/check-aeon-skill-sync.sh` |
-| `ci-harness-cli` | `harness-adapter/**`, `scripts/install-harness.sh`, `scripts/run-grok.sh`, `scripts/llm-gateway.sh`, `scripts/ccr-*.js`, `.github/workflows/aeon.yml`, `.github/workflows/messages.yml`, `scripts/tests/harness_cli_smoke.sh`, `scripts/tests/fake-llm-upstream.mjs` | one job per harness (claude, grok, codex, pi, kimi, vibe, ccr): installs the pinned CLI, checks its version and adapter flags, and round-trips a prompt through a local fake model (plus a read-only sandbox leg) | `bash scripts/tests/harness_cli_smoke.sh <harness>` |
+| `ci-operator-skill-sync` | `.claude/skills/diel-cloud/**`, `plugin/skills/diel-cloud/**`, `scripts/check-operator-skill-sync.sh` | the in-repo `diel-cloud` operator skill and its plugin copy are identical, except the plugin copy's plugin-root script paths | `bash scripts/check-operator-skill-sync.sh` |
+| `ci-harness-cli` | `harness-adapter/**`, `scripts/install-harness.sh`, `scripts/run-grok.sh`, `scripts/llm-gateway.sh`, `scripts/ccr-*.js`, `.github/workflows/diel-cloud.yml`, `.github/workflows/messages.yml`, `scripts/tests/harness_cli_smoke.sh`, `scripts/tests/fake-llm-upstream.mjs` | one job per harness (claude, grok, codex, pi, kimi, vibe, ccr): installs the pinned CLI, checks its version and adapter flags, and round-trips a prompt through a local fake model (plus a read-only sandbox leg) | `bash scripts/tests/harness_cli_smoke.sh <harness>` |
 
 The pack security scan in `bin/install-skill-pack` runs at *install* time, not in CI. `ci-skill-integrity` is the CI-side check, and it gates on a skill's *reach* (hosts, capabilities), not on content.
 
@@ -36,7 +36,7 @@ bash scripts/check-skill-categories.sh    # category is valid
 bin/generate-skills-json                  # refresh catalog/skills.json
 bin/generate-packs-json                   # REQUIRED - see the trap below
 eyebrow scan --path . --lockfile /tmp/fresh.json   # then splice ONLY your skill's entry into eyebrowlock.json
-node scripts/validate-config.js           # only if you touched aeon.yml
+node scripts/validate-config.js           # only if you touched diel-cloud.yml
 node scripts/validate-readme-catalog.mjs  # skill counts in README/docs
 git add catalog/skills.json catalog/packs.json eyebrowlock.json
 ```
@@ -63,7 +63,7 @@ bash scripts/tests/run_ci_lane.sh 3         # one lane
 bash scripts/tests/run_ci_lane.sh --check   # every test file is in a lane
 ```
 
-Editing `aeon.yml` alone is enough to fire this workflow - `node scripts/validate-config.js` (plus `node --test scripts/validate-config.test.js`) is the one to run after any hand-edit (Mode 4 step 4).
+Editing `diel-cloud.yml` alone is enough to fire this workflow - `node scripts/validate-config.js` (plus `node --test scripts/validate-config.test.js`) is the one to run after any hand-edit (Mode 4 step 4).
 
 ## `ci-apps` in full
 
