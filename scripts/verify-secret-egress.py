@@ -47,6 +47,7 @@ Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -552,8 +553,38 @@ def scan_text(text: str, *, is_markdown: bool = False,
     fences: list[bool] = []
     # Open heredoc: (delimiter, strip_tabs, feeds_sink, dest_file, body_secret).
     # Its body lines are the stdin of the opening line's command, so a secret
-    # in them goes wherever that command sends it.
+    # in them goes wherever that command sends it. Body lines are still scanned
+    # like any other line (`python3 - <<'PY'` / `bash <<SH` bodies are code);
+    # the heredoc only adds the body-to-sink and body-to-file findings.
     heredoc: tuple[str, bool, bool, str | None, str | None] | None = None
+    # Lazily built: where each possible delimiter line sits, and where the
+    # Markdown fence markers are, so a `<<` with no closing line before the
+    # fence (or file) ends is not a heredoc (`1 << bits`, `x := 1 << SHIFT`).
+    delim_at: dict[str, list[int]] | None = None
+    fence_at: list[int] = []
+
+    def _heredoc_closes(start: int, delim: str, strip_tabs: bool) -> bool:
+        nonlocal delim_at
+        if delim_at is None:
+            delim_at = {}
+            for j, ln in enumerate(lines):
+                for key in {ln.rstrip(), ln.lstrip("\t").rstrip()}:
+                    delim_at.setdefault(key, []).append(j)
+                if is_markdown and _FENCE.match(ln):
+                    fence_at.append(j)
+        limit = len(lines)
+        if is_markdown:
+            k = bisect.bisect_right(fence_at, start)
+            if k < len(fence_at):
+                limit = fence_at[k]
+        for j in delim_at.get(delim, ())[bisect.bisect_left(
+                delim_at.get(delim, ()), start + 1):]:
+            if j >= limit:
+                return False
+            ln = lines[j].lstrip("\t") if strip_tabs else lines[j]
+            if ln.rstrip() == delim:
+                return True
+        return False
     # Per open fence: is its code shell? Mirrors `fences`.
     fence_shell: list[bool] = []
     shell = shell_like
@@ -590,9 +621,12 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     fence_shell.append(
                         shell_like and tag not in _CODE_FENCE_TAGS)
                 shell = fence_shell[-1] if fence_shell else shell_like
+                heredoc = None  # a heredoc never spans a fence marker
                 continue
             if not fences or any(fences):
                 continue
+        in_body = heredoc is not None
+        body_hit: str | None = None
         if heredoc is not None:
             delim, strip_tabs, feeds_sink, dest, body_secret = heredoc
             body = raw.lstrip("\t") if strip_tabs else raw
@@ -607,17 +641,14 @@ def scan_text(text: str, *, is_markdown: bool = False,
             secret = _secret_on_line(raw)
             if secret is not None:
                 if feeds_sink:
-                    out.append(EgressFinding(
-                        vector="body", file=Path(), line_no=i + 1,
-                        line=raw.strip()[:200], secret=secret,
-                    ))
+                    body_hit = secret
                 elif body_secret is None:
                     body_secret = secret
             heredoc = (delim, strip_tabs, feeds_sink, dest, body_secret)
-            continue
         if not raw.strip():
             continue
 
+        found_before = len(out)
         finding = scan_line(raw)
         if finding is not None:
             out.append(
@@ -658,6 +689,12 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     vector="file", file=Path(), line_no=i + 1,
                     line=raw.strip()[:200], secret=staged,
                 ))
+        if body_hit is not None and len(out) == found_before:
+            # A heredoc body line fed to an outbound call carries the secret.
+            out.append(EgressFinding(
+                vector="body", file=Path(), line_no=i + 1,
+                line=raw.strip()[:200], secret=body_hit,
+            ))
 
         # Update alias state from any assignments on this line. Not capped: the
         # map is bounded by the file's own size, and lookups never scan it.
@@ -682,21 +719,23 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 # Reassigned to a non-secret value: the alias no longer holds one.
                 del aliases[name]
 
-        # Update file taint from any redirect on this line. Reads are a dict
-        # lookup per path on the line, so this map is not capped either.
         # A heredoc opens here: the following lines up to its delimiter are the
         # stdin of this line's command. If that command is an outbound call the
-        # body is sent; if it is a verbatim writer redirected to a file
-        # (`cat > f <<EOF`), the body stages that file.
-        hm = _HEREDOC.search(raw) if shell_like else None
+        # body is sent; if it writes a file (`cat > f <<EOF`), the body stages
+        # that file. Only in shell code, and only when the delimiter line
+        # really follows (else `<<` is a shift).
+        hm = _HEREDOC.search(raw) if shell and not in_body else None
+        if hm is not None and not _heredoc_closes(
+                i, hm.group(2), raw[hm.start():hm.start() + 3] == "<<-"):
+            hm = None
         if hm is not None:
             strip_tabs = raw[hm.start():hm.start() + 3] == "<<-"
             dest = None
             feeds_sink = _has_sink(raw)
             if not feeds_sink:
-                rm = _REDIRECT_TO_FILE.search(raw)
-                if rm is not None and _emits_secret(_writer_of(raw, rm.start())):
-                    dest = _norm_path(rm.group(1))
+                w = next(_file_writes(raw), None)
+                if w is not None and _emits_secret(_writer_of(raw, w[0])):
+                    dest = _norm_path(w[1])
             if hm.group(1):
                 # Quoted delimiter: the body is literal and carries no secret,
                 # but it still overwrites any file it is written into.
@@ -707,6 +746,8 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 heredoc = (hm.group(2), strip_tabs, feeds_sink, dest, None)
             continue
 
+        # Update file taint from any redirect on this line. Reads are a dict
+        # lookup per path on the line, so this map is not capped either.
         for pos, dest in _file_writes(raw):
             dest = _norm_path(dest)
             secret = _secret_on_line(raw)
