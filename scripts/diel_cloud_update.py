@@ -933,7 +933,18 @@ def eyebrow_scan(work):
         return False, "eyebrow binary unavailable"
     # A local file hasher: no secrets, no network, so give it a scrubbed env.
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "")}
-    p = run([eb, "scan", "--path", ".", "--lockfile", "eyebrowlock.json"], env=env)
+    # eyebrow (v0.5.6) finds skills/ only next to a root aeon.yml. After the
+    # rename the config is diel-cloud.yml, so put an empty marker there for the
+    # scan alone (same step as ci-skill-integrity.yml) and remove it after.
+    marker = Path(names.CONFIG_LEGACY)
+    made = not marker.exists()
+    if made:
+        marker.write_text("")
+    try:
+        p = run([eb, "scan", "--path", ".", "--lockfile", "eyebrowlock.json"], env=env)
+    finally:
+        if made:
+            marker.unlink(missing_ok=True)
     if p.returncode != 0:
         return False, (p.stdout + p.stderr).decode(errors="replace")[-500:]
     return True, "scanned"

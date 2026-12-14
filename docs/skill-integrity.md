@@ -57,7 +57,11 @@ When a skill legitimately gains a new endpoint, regenerate the fingerprint in th
 
 ```bash
 # one-time: install eyebrow (see github.com/alexverify/eyebrow/releases)
+# eyebrow v0.5.6 finds skills/ only next to a root aeon.yml: on a repo that has
+# only diel-cloud.yml, give it an empty marker for the scan and remove it after
+[ -e aeon.yml ] || { : > aeon.yml; MARK=1; }
 eyebrow scan --path . --lockfile eyebrowlock.json
+[ -n "$MARK" ] && rm aeon.yml
 git add eyebrowlock.json
 ```
 
