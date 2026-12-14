@@ -111,6 +111,9 @@
 6 | vuln-scanner Riva kernel contract tests | bash scripts/tests/test_riva_kernel_contract.sh
 3 | anatomy skill integration tests | bash scripts/tests/test_anatomy_integration.sh
 1 | aeon-update plan/apply tests | python3 scripts/tests/test_aeon_update.py
+3 | name resolver tests (Diel Cloud bridge, python) | python3 scripts/tests/test_names.py
+6 | name resolver tests (Diel Cloud bridge, shell) | bash scripts/tests/test_names.sh
+2 | skill alias map tests (old key runs new skill when present) | bash scripts/tests/test_skill_aliases.sh
 8 | ICP skill-pack parser and state tests | node scripts/tests/test_icp_skill_pack.mjs
 
 1 | filing-registry sync-with-change (last_synced) | bash scripts/tests/test_filing_registry_sync.sh
