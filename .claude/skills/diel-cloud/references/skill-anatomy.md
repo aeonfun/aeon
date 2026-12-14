@@ -1,6 +1,6 @@
-# How Aeon skills are actually written
+# How Diel Cloud skills are actually written
 
-Surveyed across all 93 skills in `aeonfun/aeon`. Frequencies are real counts - match the dominant convention unless there's a reason not to. Bodies run 14-1228 lines (~221 median); a skill is a prompt, not a config file, and reads as prose.
+Surveyed across all 93 skills in `aeonfun/diel-cloud`. Frequencies are real counts - match the dominant convention unless there's a reason not to. Bodies run 14-1228 lines (~221 median); a skill is a prompt, not a config file, and reads as prose.
 
 ## Frontmatter
 
@@ -19,7 +19,7 @@ Then, in descending real-world use:
 
 | Field | Used by | Meaning |
 |---|---|---|
-| `var:` | 81 | the operator-tunable knob (topic, filter, mode). Default value; `./aeon skills set <name> --var` overrides at run time |
+| `var:` | 81 | the operator-tunable knob (topic, filter, mode). Default value; `./diel-cloud skills set <name> --var` overrides at run time |
 | `requires:` | 41 | API keys to inject. **This is an allowlist** - see the trap below |
 | `mode:` | 38 | `read-only` (21) or `write` (17). **Absent = `write`** |
 | `capabilities:` | 29 | declared blast radius, e.g. `external_api`, `sends_notifications`. Taxonomy locked by `ci-capabilities-parity` |
@@ -47,7 +47,7 @@ This is **least-privilege secret injection**: the run exports only the keys list
 
 ### Trap 3 - `schedule:` / `cron:` in frontmatter does nothing
 
-Upstream skills no longer carry one, but forks and third-party skills may (`schedule: "0 14 * * *"`, `cron: "0 9,15 * * *"`). Nothing reads it. `.github/workflows/scheduler.yml` parses **`aeon.yml` only** (`done < aeon.yml`). Such a line is inert, stale documentation. Never set a schedule by editing `SKILL.md`, and don't trust one you find there - check `aeon.yml`.
+Upstream skills no longer carry one, but forks and third-party skills may (`schedule: "0 14 * * *"`, `cron: "0 9,15 * * *"`). Nothing reads it. `.github/workflows/scheduler.yml` parses **`diel-cloud.yml` only** (`done < diel-cloud.yml`). Such a line is inert, stale documentation. Never set a schedule by editing `SKILL.md`, and don't trust one you find there - check `diel-cloud.yml`.
 
 ## Body structure
 
@@ -87,7 +87,7 @@ var=<value>
 
 ## Calling external scripts
 
-**These do not exist in the repo.** The workflow copies them to the repo root before each run (`.github/workflows/aeon.yml:904-913`), which is why `ls` shows no `notify` but 78 skills call `./notify`. Don't "fix" the missing file, and don't expect them locally.
+**These do not exist in the repo.** The workflow copies them to the repo root before each run (`.github/workflows/diel-cloud.yml:904-913`), which is why `ls` shows no `notify` but 78 skills call `./notify`. Don't "fix" the missing file, and don't expect them locally.
 
 | Call | Skills | Notes |
 |---|---|---|
