@@ -1086,34 +1086,24 @@ jobs:
             echo "GATEWAY=${CANDIDATES%% *}" >> "$GITHUB_OUTPUT"   # provisional; overwritten with the winner below
           fi
 
-          # Generate notify script in workspace (the agent calls: ./notify "message").
-          # Undelivered messages queue under $DIELCLOUD_PENDING_DIR for post-run re-delivery.
-          # notify's staging area, OUTSIDE the workspace. A read-only skill runs
-          # under an OS sandbox that mounts the repo read-only, so queues kept in
-          # the workspace can't be written; and the json-render staging file was
-          # being committed (.gitignore ignores `.pending-*/` dirs, not
-          # `.pending-*.md`), which let a sandboxed run republish the PREVIOUS
-          # run's digest as its own. Exported to $GITHUB_ENV so the post-run
-          # capture / feed / re-delivery steps read from the same place.
+          # ./notify queues undelivered messages under $DIELCLOUD_PENDING_DIR, OUTSIDE the
+          # workspace: a read-only skill's sandbox mounts the repo read-only, and a staged
+          # .pending-*.md in the repo once got committed and republished. Exported to
+          # $GITHUB_ENV for the post-run capture, feed and re-delivery steps.
           DIELCLOUD_PENDING_DIR="${RUNNER_TEMP:-/tmp}/diel-cloud-pending"
           mkdir -p "$DIELCLOUD_PENDING_DIR/notify-queue"
           : > "$DIELCLOUD_PENDING_DIR/notify-sent-hashes"
           echo "DIELCLOUD_PENDING_DIR=$DIELCLOUD_PENDING_DIR" >> "$GITHUB_ENV"
           export DIELCLOUD_PENDING_DIR
 
-          # Structured audit log (scripts/audit.sh): one append-only JSON line per
-          # privileged action that reaches outside the run (notify send, secretcurl,
-          # git push). Lives beside the notify queue OUTSIDE the workspace so a
-          # read-only-sandboxed skill can still append to it, then a post-run step
-          # uploads it as an artifact. Touch it now so a run that performs no
-          # privileged action ends with an empty file, not a missing one.
+          # Audit log (scripts/audit.sh): one JSON line per privileged action (notify send,
+          # secretcurl, git push), beside the queue so a sandboxed skill can append; uploaded
+          # post-run. Touched now so a run with none ends with an empty file, not a missing one.
           DIELCLOUD_AUDIT_LOG="$DIELCLOUD_PENDING_DIR/audit.jsonl"
           : > "$DIELCLOUD_AUDIT_LOG"
           echo "DIELCLOUD_AUDIT_LOG=$DIELCLOUD_AUDIT_LOG" >> "$GITHUB_ENV"
           export DIELCLOUD_AUDIT_LOG
-          # Name the running skill in every audit record (audit.sh reads DIELCLOUD_SKILL).
-          # Without this the notify/secretcurl subprocesses don't see $SKILL and each
-          # record's skill field falls back to "unknown".
+          # Name the skill in every audit record (else notify/secretcurl log "unknown").
           DIELCLOUD_SKILL="${{ steps.skill.outputs.name }}"
           echo "DIELCLOUD_SKILL=$DIELCLOUD_SKILL" >> "$GITHUB_ENV"
           export DIELCLOUD_SKILL
