@@ -155,9 +155,10 @@ _ALIAS_ASSIGN = re.compile(
 # A redirect that writes to a file: `> path` / `>> path`, capturing the path so
 # a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups),
 # `>=` and `/dev/null` are not tainted stores; `2>err.log` and `=>` / `->` are
-# dropped by `_file_writes`. `tee [-a] path` writes the file too.
+# dropped by `_file_writes`. `tee [-a|--append|-i|-p] path` writes it too.
 _REDIRECT_TO_FILE = re.compile(
-    r"(?:>>?(?!=)|\btee\s+(?:-a\s+)?)\s*(?!&|=|/dev/null\b)"
+    r"(?:>>?(?!=)|\btee\s+(?:(?:-[aip]+|--append|--ignore-interrupts)\s+)*)"
+    r"\s*(?!&|=|/dev/null\b)"
     r"(\"[^\"]+\"|'[^']+'|[^\s;|&<>]+)"
 )
 
@@ -181,11 +182,13 @@ def _norm_path(path: str) -> str:
 # `@path` / `@/path` (curl upload), `< path` (stdin redirect),
 # `--upload-file path` / `--post-file path` / `-T path`, or `cat path`. The
 # captured path is matched against the set of files a secret was staged into.
+# A quoted path may hold spaces (`@"/tmp/my k"`), matching how writes read it.
+_PATH_ARG = r"(?:\"([^\"]+)\"|'([^']+)'|([^\s;|&<>\"']+))"
 _FILE_READ = re.compile(
-    r"@[\"']?([^\s;|&<>\"']+)"
-    r"|<\s*[\"']?([^\s;|&<>\"']+)"
-    r"|(?:--upload-file|--post-file|-T)\s+[\"']?([^\s;|&<>\"']+)"
-    r"|\bcat\s+[\"']?([^\s;|&<>\"']+)",
+    r"@" + _PATH_ARG
+    + r"|<\s*" + _PATH_ARG
+    + r"|(?:--upload-file|--post-file|-T)\s+" + _PATH_ARG
+    + r"|\bcat\s+" + _PATH_ARG,
     re.IGNORECASE,
 )
 
