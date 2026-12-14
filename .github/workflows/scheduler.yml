@@ -199,8 +199,18 @@ jobs:
           # channel keys as skills and read commented chain examples). Fixture
           # tests: scripts/tests/test_parse_aeon_config.sh. Invalid YAML fails the
           # tick loudly instead of dispatching from a half-parsed config.
-          if ! CONFIG_RECORDS=$(bash scripts/parse-aeon-config.sh aeon.yml); then
-            echo "::error::could not parse aeon.yml (see above); nothing dispatched this tick"
+          # The config file is the name resolver's pick (scripts/lib/names.sh: the
+          # legacy aeon.yml while it exists, else the Diel Cloud name). Skill keys stay
+          # as written (cron state is keyed by them); the runner maps an old key to
+          # its renamed skill dir.
+          . scripts/lib/names.sh
+          CONFIG_FILE=$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          CONFIG_FILE="${CONFIG_FILE#./}"
+          if dielcloud_both_configs .; then
+            echo "::warning::both $DIELCLOUD_CONFIG_LEGACY and $DIELCLOUD_CONFIG_NEW exist; $CONFIG_FILE is the one in use"
+          fi
+          if ! CONFIG_RECORDS=$(bash scripts/parse-aeon-config.sh "$CONFIG_FILE"); then
+            echo "::error::could not parse $CONFIG_FILE (see above); nothing dispatched this tick"
             exit 1
           fi
           declare -A SKILL_ENABLED SKILL_SCHEDULE SKILL_VAR CHAIN_SCHEDULE CHAIN_SKILLS REACTIVE_TRIGGERS
@@ -305,7 +315,8 @@ jobs:
           # --- Parse depends_on from SKILL.md frontmatter ---
           declare -A SKILL_DEPS
           for SKILL in "${MATCHED[@]}"; do
-            SKILL_FILE="skills/${SKILL}/SKILL.md"
+            # An old key reads the renamed skill's SKILL.md once it exists.
+            SKILL_FILE="skills/$(dielcloud_skill_name "$SKILL" .)/SKILL.md"
             if [ -f "$SKILL_FILE" ]; then
               # depends_on may be inline (`[a, b]`) or block (`- a` lines), top-level
               # or nested under `metadata:` (Agent Skills spec form). Emit comma-joined.

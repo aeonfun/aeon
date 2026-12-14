@@ -35,7 +35,7 @@ Every command below is **one Bash call**: run it, read the value it prints, and 
 
 ### S0. Bootstrap + load state
 
-If `memory/topics/aeon-update-state.json` does not exist, create it with Write:
+**The state file** (`STATE` below) is `memory/topics/diel-cloud-update-state.json`, or the legacy `memory/topics/aeon-update-state.json` when only that one exists (Diel Cloud rename bridge: `apply` moves it to the new path in the sync branch). If neither exists, create `memory/topics/diel-cloud-update-state.json` with Write:
 
 ```json
 {"baseline_sha": null, "upstream": null, "last_run": null, "last_pr": null, "pending_conflicts": [], "keep_local": []}
@@ -70,16 +70,16 @@ gh api "repos/<UPSTREAM>/commits/<UP_DEFAULT>" --jq '.sha'          # -> HEAD_SH
 
 ### S3. Establish / reset the baseline
 
-- **`reset=fork-point`** → run `git rev-parse HEAD` (-> LOCAL_HEAD), then `gh api "repos/<UPSTREAM>/compare/<HEAD_SHA>...<LOCAL_HEAD>" --jq '.merge_base_commit.sha'` -> `BASELINE`. `reset=<sha>` → `BASELINE=<sha>`. Persist it to the state file with Edit, then continue.
+- **`reset=fork-point`** → run `git rev-parse HEAD` (-> LOCAL_HEAD), then `gh api "repos/<UPSTREAM>/compare/<HEAD_SHA>...<LOCAL_HEAD>" --jq '.merge_base_commit.sha'` -> `BASELINE`. `reset=<sha>` → `BASELINE=<sha>`. Persist it to `STATE` with Edit, then continue.
 - **First run (`BASELINE` null and no `reset`):** a fresh instance already carries all of canon from fork time, so there is no delta to apply - just **anchor the watermark**. Set `baseline_sha = HEAD_SHA`, write state, log `AEON_UPDATE_BASELINE_SET`, send a one-line notify (`baseline initialized at <head7>; future runs sync from here`), and stop. (To backfill everything since the fork point instead, re-run with `reset=fork-point`.)
 - **`BASELINE` == `HEAD_SHA`:** in sync. Run the S4 `plan` command anyway: it returns `AEON_UPDATE_IN_SYNC` with `pending_conflicts` re-verified against HEAD. If that list differs from `PENDING` (a prior conflict was resolved), write it into the state file with Edit. Log `AEON_UPDATE_IN_SYNC`, notify nothing, stop.
 - **A sync PR is still open (sync mode):** the state file on `main` still holds the old baseline until that PR merges, so a second PR from it would carry the same commits again and two branches would each move the watermark. Check before doing any work, including before persisting a `reset=`:
 
   ```bash
-  gh pr list --repo "<SELF>" --state open --base "<UP_DEFAULT>" --limit 100 --json number,headRefName,url --jq '[.[] | select(.headRefName | startswith("aeon-update/sync-"))] | sort_by(.number) | last // empty | "\(.number) \(.headRefName) \(.url)"'
+  gh pr list --repo "<SELF>" --state open --base "<UP_DEFAULT>" --limit 100 --json number,headRefName,url --jq '[.[] | select(.headRefName | startswith("aeon-update/sync-") or startswith("diel-cloud-update/sync-"))] | sort_by(.number) | last // empty | "\(.number) \(.headRefName) \(.url)"'
   ```
 
-  If it prints a PR (`OPEN_PR`): write nothing (no state file, no branch, no PR) and log `AEON_UPDATE_PR_OPEN` with the PR and its range. If its branch already ends in `HEAD_SHA`'s first 7 chars, stay silent; if upstream has moved past it, send one line (`PR #N still open; upstream is M commits past it, merge or close it and the next run syncs the rest`, `--mute-key "aeon-update:${HEAD7}"`). Stop. `report` mode skips this check and notes the open PR in its report.
+  Both prefixes count: a sync PR opened under the old `aeon-update/sync-*` name and one under the new `diel-cloud-update/sync-*` name are the same watermark. If it prints a PR (`OPEN_PR`): write nothing (no state file, no branch, no PR) and log `AEON_UPDATE_PR_OPEN` with the PR and its range. If its branch already ends in `HEAD_SHA`'s first 7 chars, stay silent; if upstream has moved past it, send one line (`PR #N still open; upstream is M commits past it, merge or close it and the next run syncs the rest`, `--mute-key "aeon-update:${HEAD7}"`). Stop. `report` mode skips this check and notes the open PR in its report.
 
 ### S4-S6. Plan: compare, partition, 3-way classify
 
@@ -93,7 +93,8 @@ It prints a JSON summary and mutates nothing in the repo (its scratch goes to `$
 - `AEON_UPDATE_IN_SYNC`: handle as S3's in-sync case.
 - `AEON_UPDATE_BASELINE_UNREACHABLE` (exit 3; the baseline is not an ancestor of HEAD - history rewrite or unrelated repo): stop with that status and notify the operator to re-run with `reset=fork-point` or `reset=<sha>`.
 - `AEON_UPDATE_ERROR` (exit 2): stop, log the `error`, and notify it. Never fall back to classifying by hand.
-- `AEON_UPDATE_PLANNED`: the summary has `counts`, the `clean` paths per disposition, `conflicts` (path, reason, in-range `upstream_commits`, and a `diff` file with upstream's BASELINE..HEAD diff), `operator` (OPERATOR-owned paths upstream changed, each with a `diff` file), `unreadable`, `kept_local` (paths skipped by the `keep_local` list), the recomputed `pending_conflicts`, and the `commits` in range. Read the `diff` files you need with the Read tool.
+- `AEON_UPDATE_NEEDS_WORKFLOW_SCOPE`: the sync would write `workflow_paths` under `.github/workflows/`, and the push token is a classic PAT without the `workflow` scope, so GitHub would refuse the push and no PR could open. Nothing was planned or written. Log it and send one line with the plan's `fix` (`--mute-key "aeon-update:scope:${HEAD7}"`), e.g. `aeon-update: N upstream commits waiting, but they change workflows and the token cannot push those: <fix>`. Stop.
+- `AEON_UPDATE_PLANNED`: the summary has `counts`, the `clean` paths per disposition, `conflicts` (path, reason, in-range `upstream_commits`, and a `diff` file with upstream's BASELINE..HEAD diff), `operator` (OPERATOR-owned paths upstream changed, each with a `diff` file), `unreadable`, `kept_local` (paths skipped by the `keep_local` list), the recomputed `pending_conflicts`, the `commits` in range, and `workflow_scope` (`ok`, `not-needed`, or `unknown` when the token shows no scopes: a GitHub App, Actions or fine-grained token, where the S9 push is the test). Read the `diff` files you need with the Read tool.
 
 What the plan decides, so you can explain it in the PR:
 
@@ -102,9 +103,10 @@ What the plan decides, so you can explain it in the PR:
 **OPERATOR-owned** (surfaced, never written):
 
 ```
-aeon.yml            STRATEGY.md         soul/**             memory/**
-output/**           .mcp.json           .env*               aeon.db
-skills.lock         eyebrowlock.json    .claude/**  (except .claude/skills/aeon/**)
+aeon.yml            diel-cloud.yml      STRATEGY.md         soul/**
+memory/**           output/**           .mcp.json           .env*
+aeon.db             diel-cloud.db       skills.lock         eyebrowlock.json
+.claude/**  (except .claude/skills/aeon/** and .claude/skills/diel-cloud/**)
 catalog/*.json  (except catalog/skill-packs.json)
 apps/dashboard/outputs/**       .github/dependabot.yml
 ```
@@ -141,7 +143,7 @@ git checkout -b "aeon-update/sync-<HEAD7>"
 python3 scripts/aeon_update.py apply
 ```
 
-`apply` refuses to run off an `aeon-update/*` branch. It re-checks each file against the plan (a file that changed since is CONFLICT `changed-since-plan`), then:
+`apply` refuses to run off an `aeon-update/*` or `diel-cloud-update/*` branch. It re-checks each file against the plan (a file that changed since is CONFLICT `changed-since-plan`), then:
 
 1. Writes every CLEAN-ADD / CLEAN-UPDATE / CLEAN-MERGE (with upstream's exec bit) and `git rm`s every CLEAN-DELETE. A written `.json`/`.yml` that does not parse is put back and becomes CONFLICT `parse-failed`.
 2. Runs `node scripts/validate-skill-packs.mjs` when a pack-registry member was applied; on failure it puts the unit back as CONFLICT `skill-packs-parity` and returns the validator output as `skill_packs_validator`.
@@ -149,7 +151,7 @@ python3 scripts/aeon_update.py apply
 4. Copies each new skill's glyph from upstream's `catalog/skill-icons.json` (hand-authored, so the generator cannot invent it; `glyphs_carried`), then regenerates `bin/generate-skills-json`, `bin/generate-packs-json`, `bin/generate-skill-icons` and `node scripts/gen-agents-md.js` from the final tree. Failures are listed in `catalog_errors`.
 5. Runs `node scripts/validate-config.js aeon.yml`; its output, if it flagged anything, is `validate_config` (may be pre-existing drift: note it, do not abort).
 6. Recomputes `pending_conflicts`: this run's conflicts plus each prior entry that is still divergent (local differs from HEAD). Prior entries applied this run (CLEAN-UPDATE or CLEAN-MERGE) are resolved; an `enabled-skill-removed-upstream` entry resolves once the skill is disabled or upstream re-adds it.
-7. Writes `memory/topics/aeon-update-state.json` in the branch: `baseline_sha` = HEAD, `upstream`, `last_run`, `last_pr: null`, `applied` counts and `pending_conflicts` (other keys kept). It must reach `main` only through the PR merge: if the new baseline landed on `main` while the PR is open, the PR would conflict on the state file, and closing it unmerged would make the next run skip its commits.
+7. Writes `memory/topics/diel-cloud-update-state.json` in the branch (and `git rm`s the legacy `memory/topics/aeon-update-state.json` when it was there): `baseline_sha` = HEAD, `upstream`, `last_run`, `last_pr: null`, `applied` counts and `pending_conflicts` (other keys kept). It must reach `main` only through the PR merge: if the new baseline landed on `main` while the PR is open, the PR would conflict on the state file, and closing it unmerged would make the next run skip its commits.
 
 Its JSON result (`status`, the final `clean` lists, `conflicts`, `operator`, `pending_conflicts`, and the notes above) is also saved as `result.json` in its work dir. Statuses:
 - `AEON_UPDATE_APPLIED`: go to S9.
@@ -164,13 +166,15 @@ Write `/tmp/aeon-update-commit.txt` and `/tmp/aeon-update-pr-body.md` (below) wi
 
 ```bash
 git add -A -- . ':(exclude)memory' ':(exclude)output' ':(exclude)apps/dashboard/outputs' ':(exclude)notify' ':(exclude)notify-jsonrender' ':(exclude)secretcurl'
-git add -- memory/topics/aeon-update-state.json
+git add -- memory/topics/diel-cloud-update-state.json
 git commit -F /tmp/aeon-update-commit.txt
 git push -u origin "aeon-update/sync-<HEAD7>"
 gh pr create --repo "<SELF>" --base "<UP_DEFAULT>" --title "aeon-update: sync <N_COMMITS> upstream commits (<BASE7>..<HEAD7>)" --body-file /tmp/aeon-update-pr-body.md
 ```
 
 Never inline the commit message with `-m` (backticks or `$()` in it get shell-substituted).
+
+If the push is refused for a workflow file (`refusing to allow ... to create or update workflow ... without \`workflow\` scope`, or `workflows` permission for an App token), open no PR: log `AEON_UPDATE_NEEDS_WORKFLOW_SCOPE` and send the same one line as in S4-S6 (add a `GH_GLOBAL` repo secret: a classic PAT with `repo` + `workflow`; an App or fine-grained token needs Workflows: read and write). The baseline did not move, so the next run retries the same range.
 
 `/tmp/aeon-update-commit.txt`:
 ```
@@ -200,7 +204,7 @@ For each CONFLICT with reason `enabled-skill-removed-upstream`:
 
 ### Needs manual review (conflicts - your local copy diverges from upstream)
 For each *other* conflict reason (`enabled-skill-removed-upstream` is covered above, don't duplicate it here): what upstream changed and why it wasn't auto-applied.
-Keep the plan's order (workflow and harness drift first). If the same doc or deleted-on-purpose file shows up here run after run, add one line telling the operator to add it to `keep_local` in `memory/topics/aeon-update-state.json`.
+Keep the plan's order (workflow and harness drift first). If the same doc or deleted-on-purpose file shows up here run after run, add one line telling the operator to add it to `keep_local` in the state file.
 - `scripts/foo.sh` - you customized this locally; upstream changed it in {upstream_commits}. Upstream diff (from the conflict's `diff` file, trimmed):
   ```diff
   {short upstream base..head diff for the file}
@@ -216,7 +220,7 @@ Keep the plan's order (workflow and harness drift first). If the same doc or del
 | abc1234 | ... |
 ```
 
-Capture the PR URL; write it into `last_pr` in the branch's state file with Edit, then `git add -- memory/topics/aeon-update-state.json` and `git commit --amend --no-edit` (two calls; the post-run step pushes the amended branch) so the merged watermark records its own PR.
+Capture the PR URL; write it into `last_pr` in the branch's `memory/topics/diel-cloud-update-state.json` with Edit, then `git add -- memory/topics/diel-cloud-update-state.json` and `git commit --amend --no-edit` (two calls; the post-run step pushes the amended branch) so the merged watermark records its own PR.
 
 ### S10. Log + notify
 
@@ -247,7 +251,8 @@ Pass `--mute-key "aeon-update:${HEAD7}"` so a muted sync doesn't re-ping for the
 | `AEON_UPDATE_MANUAL_ONLY` | Upstream changed only operator-owned / conflicting files - no clean apply, no PR | Yes - manual call-out |
 | `AEON_UPDATE_REPORT` | `report` mode - delta computed, nothing mutated | Yes - dry-run summary |
 | `AEON_UPDATE_IN_SYNC` | Baseline already == upstream HEAD | No (log only) |
-| `AEON_UPDATE_PR_OPEN` | An earlier `aeon-update/sync-*` PR is still open - nothing written | Only if upstream moved past it (one line) |
+| `AEON_UPDATE_PR_OPEN` | An earlier `aeon-update/sync-*` or `diel-cloud-update/sync-*` PR is still open - nothing written | Only if upstream moved past it (one line) |
+| `AEON_UPDATE_NEEDS_WORKFLOW_SCOPE` | The sync changes `.github/workflows/` and the push token lacks workflow scope - nothing written | Yes - one line with the fix |
 | `AEON_UPDATE_BASELINE_SET` | First run - watermark anchored, nothing applied | One-line notify |
 | `AEON_UPDATE_IS_UPSTREAM` | This instance is the upstream repo itself | No (log only) |
 | `AEON_UPDATE_BASELINE_UNREACHABLE` | Baseline is not an ancestor of HEAD (history rewrite) | Yes - asks for `reset=` |

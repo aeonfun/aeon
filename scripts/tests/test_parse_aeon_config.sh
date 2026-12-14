@@ -92,6 +92,43 @@ printf 'model: x\n' > "$BAD"
 [ -z "$(bash "$SCRIPT" "$BAD")" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: config without sections should emit nothing"; }
 rm -f "$BAD"
 
+# --- Diel Cloud bridge: old keys through the alias map, config name resolver ---
+# shellcheck source=scripts/lib/names.sh
+. "$HERE/../lib/names.sh"
+BR=$(mktemp -d)
+mkdir -p "$BR/skills/aeon-update" "$BR/skills/diel-cloud-update" "$BR/skills/weekly-aeoncard" "$BR/skills/aeon-doctor"
+for d in aeon-update diel-cloud-update weekly-aeoncard aeon-doctor; do echo "# $d" > "$BR/skills/$d/SKILL.md"; done
+cat > "$BR/$DIELCLOUD_CONFIG_LEGACY" <<'YML'
+skills:
+  aeon-update: { enabled: true, schedule: "0 6 * * 1" }
+  weekly-aeoncard: { enabled: true, schedule: "0 9 * * 5" }
+  diel-cloud-doctor: { enabled: true, schedule: "0 5 * * *" }
+chains:
+  upkeep:
+    schedule: "0 4 * * *"
+    steps:
+      - skill: aeon-update
+      - parallel: [weekly-aeoncard, diel-cloud-doctor]
+YML
+OUT=$(records "$BR/$DIELCLOUD_CONFIG_LEGACY")
+has   "bridge: old key kept as written (cron state key)" "$OUT" "skill|aeon-update|true|0 6 * * 1|"
+has   "bridge: chain steps kept as written" "$OUT" "chain|upkeep|0 4 * * *|aeon-update,weekly-aeoncard,diel-cloud-doctor"
+RES=$(bash "$SCRIPT" --resolve-skills "$BR/$DIELCLOUD_CONFIG_LEGACY" | tr '\037' '|')
+has   "bridge: old key runs the renamed dir when it exists" "$RES" "skill|diel-cloud-update|true|0 6 * * 1|"
+has   "bridge: old key stays old when the new dir is missing" "$RES" "skill|weekly-aeoncard|true|0 9 * * 5|"
+has   "bridge: new key falls back to the old dir" "$RES" "skill|aeon-doctor|true|0 5 * * *|"
+has   "bridge: chain steps resolved" "$RES" "chain|upkeep|0 4 * * *|diel-cloud-update,weekly-aeoncard,aeon-doctor"
+# No argument: the resolver picks the config (legacy wins while present).
+cp "$FIX/mixed.yml" "$BR/$DIELCLOUD_CONFIG_NEW"
+DEF=$( (cd "$BR" && DIELCLOUD_NAMES_QUIET=1 bash "$SCRIPT") | tr '\037' '|')
+has   "bridge: default reads the legacy config while it exists" "$DEF" "skill|aeon-update|true|0 6 * * 1|"
+rm "$BR/$DIELCLOUD_CONFIG_LEGACY"
+DEF=$( (cd "$BR" && bash "$SCRIPT") | tr '\037' '|')
+has   "bridge: default reads the new config when alone" "$DEF" "skill|digest|true|0 7 * * *|ai"
+DEF=$( (cd "$BR" && DIELCLOUD_CONFIG="$FIX/mixed.yml" bash "$SCRIPT") | tr '\037' '|')
+has   "bridge: DIELCLOUD_CONFIG overrides" "$DEF" "skill|digest|true|0 7 * * *|ai"
+rm -rf "$BR"
+
 echo "---"
 echo "PASS: $pass   FAIL: $fail"
 [ "$fail" -eq 0 ]

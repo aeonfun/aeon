@@ -55,7 +55,7 @@ This skill provides two views over the same GitHub-Actions skill-run data. They 
 
 ### 1. Gather state
 
-- Parse `aeon.yml` → list of enabled skills with schedules. If `TARGET` is a single skill, filter to just that skill.
+- Parse the instance config (the file `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (Diel Cloud name resolver, `scripts/lib/names.sh`: `aeon.yml` while it exists, else the renamed config)) → list of enabled skills with schedules. If `TARGET` is a single skill, filter to just that skill.
 - Load `memory/cron-state.json` (if missing or unparseable, treat as empty — first run, not failure).
 - Load every `memory/skill-health/*.json` (except `last-report.json`).
 - Load `memory/skill-health/last-report.json` if present → `prev_report`. If missing, `prev_report = {}`.
@@ -258,7 +258,7 @@ The script's JSON shape (see `scripts/skill-runs`):
 
 ### 3. Cross-reference with cron schedule
 
-Read `aeon.yml` and build `SCHEDULED_SKILLS`: dict `{skill_name -> {enabled: bool, schedule: str}}` for every entry under `skills:`. Treat `schedule: "workflow_dispatch"` and `schedule: "reactive"` as exempt from the "no runs in window" anomaly — those are dispatched on demand, not by cron.
+Read the instance config (same file as in step 1) and build `SCHEDULED_SKILLS`. Skill names are alias-aware (`scripts/lib/skill-aliases.json`): a run, score or `memory/cron-state.json` entry under a renamed skill's old key or its new name belongs to the same skill, and status codes match in both spellings (`AEON_UPDATE_*` / `DIELCLOUD_UPDATE_*`, `AEON_DOCTOR_*` / `DIELCLOUD_DOCTOR_*`). `SCHEDULED_SKILLS` is a dict `{skill_name -> {enabled: bool, schedule: str}}` for every entry under `skills:`. Treat `schedule: "workflow_dispatch"` and `schedule: "reactive"` as exempt from the "no runs in window" anomaly — those are dispatched on demand, not by cron.
 
 For every skill in `SCHEDULED_SKILLS` where `enabled: true` AND schedule is a valid cron expression AND the skill is **not** present in the snapshot's `skills` array, mark `silent_scheduled: true` (zero runs in window despite an active schedule).
 

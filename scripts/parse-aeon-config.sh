@@ -11,7 +11,18 @@
 # and comments are never data.
 #
 # Usage:
-#   parse-aeon-config.sh [path/to/aeon.yml]      (default: ./aeon.yml)
+#   parse-aeon-config.sh [--resolve-skills] [path/to/config]
+#
+# Default config: the name resolver in scripts/lib/names.sh (DIELCLOUD_CONFIG
+# or legacy AEON_YML_PATH / AEON_YML; else ./aeon.yml while it exists; else the
+# new Diel Cloud config name), so an old caller that passes aeon.yml and a new
+# one that passes nothing read the same file.
+#
+# Skill names are the config keys as written (cron state is keyed by them, and
+# the runner maps an old key to its renamed skill itself). --resolve-skills
+# instead prints, for skill records and chain steps, the skills/<dir> that runs
+# for each key (old key -> renamed dir when it exists, see
+# scripts/lib/skill-aliases.json); dirs are looked up next to the config file.
 #
 # Output: one record per line, fields separated by the ASCII unit separator
 # (0x1f) so empty fields survive `IFS=$'\x1f' read -r` (a tab would collapse):
@@ -30,7 +41,21 @@
 # Tests: scripts/tests/test_parse_aeon_config.sh
 set -euo pipefail
 
-CONFIG="${1:-aeon.yml}"
+HERE_PAC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/names.sh
+. "$HERE_PAC/lib/names.sh"
+
+RESOLVE=0
+if [ "${1:-}" = "--resolve-skills" ]; then
+  RESOLVE=1
+  shift
+fi
+if [ -n "${1:-}" ]; then
+  CONFIG="$1"
+else
+  CONFIG="$(dielcloud_config_path .)"
+  CONFIG="${CONFIG#./}"
+fi
 
 if [ ! -f "$CONFIG" ]; then
   echo "parse-aeon-config: $CONFIG not found" >&2
@@ -51,7 +76,7 @@ if ! DOC=$(yq -o=json -I=0 'explode(.) | {
   exit 2
 fi
 
-printf '%s' "$DOC" | jq -r '
+RECORDS=$(printf '%s' "$DOC" | jq -r '
   def maps: if type == "object" then to_entries[] | select(.value | type == "object") else empty end;
   def okname: test("^[a-zA-Z0-9_-]+$");
   def str: if . == null then "" else tostring | gsub("[\n\u001f]"; " ") end;
@@ -79,4 +104,31 @@ printf '%s' "$DOC" | jq -r '
         | select(type == "object" and .on != null and .when != null)
         | ["reactive", $h, (.on | str), (.when | str)])
     )
-  | join("\u001f")'
+  | join("\u001f")')
+
+if [ "$RESOLVE" != 1 ]; then
+  [ -z "$RECORDS" ] || printf '%s\n' "$RECORDS"
+  exit 0
+fi
+
+# --resolve-skills: map skill keys and chain steps to the dir that runs.
+ROOT="$(dirname "$CONFIG")"
+while IFS=$'\x1f' read -r KIND F1 F2 F3 F4; do
+  case "$KIND" in
+    skill)
+      printf 'skill\x1f%s\x1f%s\x1f%s\x1f%s\n' "$(dielcloud_skill_name "$F1" "$ROOT")" "$F2" "$F3" "$F4"
+      ;;
+    chain)
+      STEPS=""
+      IFS=, read -r -a PARTS <<<"$F3"
+      for P in ${PARTS[@]+"${PARTS[@]}"}; do
+        STEPS="${STEPS:+$STEPS,}$(dielcloud_skill_name "$P" "$ROOT")"
+      done
+      printf 'chain\x1f%s\x1f%s\x1f%s\n' "$F1" "$F2" "$STEPS"
+      ;;
+    "") ;;
+    *)
+      printf '%s\x1f%s\x1f%s\x1f%s\n' "$KIND" "$F1" "$F2" "$F3"
+      ;;
+  esac
+done <<<"$RECORDS"

@@ -41,13 +41,65 @@
 //   - Exit 0 + only PASS lines  => CLEAN
 //   - Exit 1 + FAIL: / WARN: lines on stdout => ISSUES
 //
+// Config file: argv[2] when given (scripts/aeon_update.py passes its resolved
+// path), else the Diel Cloud name resolver (same rule as scripts/lib/names.sh:
+// DIELCLOUD_CONFIG / AEON_YML_PATH / AEON_YML, else aeon.yml while it exists,
+// else the new name). Skill references are alias-aware
+// (scripts/lib/skill-aliases.json): an old key resolves when either its old or
+// its renamed skills/<dir> exists, and the other way round.
+//
 // Reads local files only — no network, no dependencies.
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const AEON_YML = path.join(ROOT, 'aeon.yml');
+const NAMES_SH = path.join(ROOT, 'scripts', 'lib', 'names.sh');
+const ALIASES_FILE = path.join(ROOT, 'scripts', 'lib', 'skill-aliases.json');
+
+// The two config file names, read from scripts/lib/names.sh so there is one
+// source for them. Falls back to the built-in names when the file cannot be
+// read (a fork synced before scripts/lib existed, or a bundled copy of this
+// script, such as the dashboard build, where ROOT is not the repo).
+const CONFIG_NAMES_BUILTIN = { legacy: 'aeon.yml', next: 'diel-cloud.yml' };
+function configNames() {
+  let sh;
+  try {
+    sh = fs.readFileSync(NAMES_SH, 'utf8');
+  } catch {
+    return CONFIG_NAMES_BUILTIN;
+  }
+  const get = (k) => {
+    const m = sh.match(new RegExp('^DIELCLOUD_CONFIG_' + k + '=(\\S+)$', 'm'));
+    if (!m) throw new Error('scripts/lib/names.sh has no DIELCLOUD_CONFIG_' + k);
+    return m[1];
+  };
+  return { legacy: get('LEGACY'), next: get('NEW') };
+}
+
+function resolveConfigPath(root = ROOT, env = process.env, argv = process.argv) {
+  if (argv[2]) return path.resolve(argv[2]);
+  for (const k of ['DIELCLOUD_CONFIG', 'AEON_YML_PATH', 'AEON_YML']) {
+    if (env[k]) return path.resolve(root, env[k]);
+  }
+  const { legacy, next } = configNames();
+  const legacyPath = path.join(root, legacy);
+  return fs.existsSync(legacyPath) ? legacyPath : path.join(root, next);
+}
+
+// Old -> new skill names (empty when the map is missing or unreadable).
+function loadAliases(file = ALIASES_FILE) {
+  try {
+    const a = JSON.parse(fs.readFileSync(file, 'utf8')).aliases;
+    return a && typeof a === 'object' ? a : {};
+  } catch {
+    return {};
+  }
+}
+
+const AEON_YML = resolveConfigPath();
+const CONFIG_NAME = path.basename(AEON_YML);
+const ALIASES = loadAliases();
 const WORKFLOW = path.join(ROOT, '.github', 'workflows', 'aeon.yml');
 const SKILLS_DIR = path.join(ROOT, 'skills');
 
@@ -210,8 +262,12 @@ function checkDuplicateKeys(lines) {
 // skills: block (any enabled state, inline or multi-line) and every skill wired
 // into a chains: pipeline.
 // ---------------------------------------------------------------------------
-function skillExists(name) {
-  return fs.existsSync(path.join(SKILLS_DIR, name, 'SKILL.md'));
+function skillExists(name, skillsDir = SKILLS_DIR, aliases = ALIASES) {
+  const has = (n) => fs.existsSync(path.join(skillsDir, n, 'SKILL.md'));
+  if (has(name)) return true;
+  // Diel Cloud bridge: an old key runs the renamed dir and a new key the old one.
+  if (Object.hasOwn(aliases, name) && has(aliases[name])) return true;
+  return Object.keys(aliases).some((old) => aliases[old] === name && has(old));
 }
 
 function collectChainRefs(lines) {
@@ -643,7 +699,7 @@ function main() {
 
   const lines = readAeonYml();
   if (lines === null) {
-    fail('FAIL: aeon.yml not found at repo root');
+    fail('FAIL: ' + CONFIG_NAME + ' not found at ' + path.relative(process.cwd(), AEON_YML));
   } else {
     checkDuplicateKeys(lines);
     checkSkillRefs(lines);
@@ -665,4 +721,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { analyzeCheckout, parseSteps, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey };
+module.exports = { resolveConfigPath, configNames, loadAliases, skillExists, analyzeCheckout, parseSteps, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey };
