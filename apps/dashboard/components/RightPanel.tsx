@@ -58,13 +58,15 @@ export function RightPanel({
   // Restore the collapsed state on mount (set in an effect, not the initializer,
   // to avoid an SSR/client hydration mismatch).
   useEffect(() => {
-    if (localStorage.getItem('aeon-panel-collapsed') === '1') setCollapsed(true)
+    // Old `aeon-` key read as a fallback, so the saved state survives the rename.
+    const saved = localStorage.getItem('diel-cloud-panel-collapsed') ?? localStorage.getItem('aeon-panel-collapsed')
+    if (saved === '1') setCollapsed(true)
   }, [])
 
   const toggleCollapsed = (next: boolean) => {
     setCollapsed(next)
     try {
-      localStorage.setItem('aeon-panel-collapsed', next ? '1' : '0')
+      localStorage.setItem('diel-cloud-panel-collapsed', next ? '1' : '0')
     } catch {}
   }
 

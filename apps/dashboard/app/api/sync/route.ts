@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/http'
 import { syncStatus, syncPush } from '@/lib/sync'
 
-// The git status/commit/push logic lives in lib/sync.ts so `aeon sync` and this
+// The git status/commit/push logic lives in lib/sync.ts so `diel-cloud sync` and this
 // route behave identically.
 export async function GET() {
   try {

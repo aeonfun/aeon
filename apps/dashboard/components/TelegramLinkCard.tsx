@@ -183,15 +183,15 @@ export function TelegramLinkCard({ sessionBotToken, chatIdSet, onLinked }: Teleg
       ) : status === 'backlog' ? (
         <div className="mt-2 space-y-3">
           <StatusNote tone="error">
-            This bot has 100+ old updates waiting, so Aeon cannot see your new /start. Paste the chat id yourself with
-            Find my chat ID under TELEGRAM_CHAT_ID above, or clear the bot&apos;s old updates and try again.
+            This bot has 100+ old updates waiting, so Diel Cloud cannot see your new /start. Paste the chat id yourself
+            with Find my chat ID under TELEGRAM_CHAT_ID above, or clear the bot&apos;s old updates and try again.
           </StatusNote>
           <ActionButton onClick={() => setStatus('idle')}>Try again</ActionButton>
         </div>
       ) : (
         <StatusNote tone="error" className="mt-2">
-          This bot uses a webhook (instant replies), so Aeon cannot read its messages here. Use Find my chat ID under
-          TELEGRAM_CHAT_ID above instead.
+          This bot uses a webhook (instant replies), so Diel Cloud cannot read its messages here. Use Find my chat ID
+          under TELEGRAM_CHAT_ID above instead.
         </StatusNote>
       )}
     </div>

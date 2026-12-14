@@ -13,7 +13,10 @@ const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 function page(state: string, ok: boolean, title: string, detail: string): Response {
-  const msg = JSON.stringify({ type: 'aeon-openrouter', state, status: ok ? 'done' : 'error' }).replace(/</g, '\\u003c')
+  const msg = JSON.stringify({ type: 'diel-cloud-openrouter', state, status: ok ? 'done' : 'error' }).replace(
+    /</g,
+    '\\u003c',
+  )
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <body style="font-family:ui-monospace,monospace;background:#0a0a0a;color:#fafafa;display:grid;place-items:center;min-height:100vh;margin:0">

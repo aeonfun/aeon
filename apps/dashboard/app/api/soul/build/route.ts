@@ -3,7 +3,7 @@ import { errorResponse } from '@/lib/http'
 import { buildSoul } from '@/lib/builders'
 import type { SoulSources } from '@/lib/types'
 
-// The input normalizers + gh dispatch live in lib/builders.ts so `aeon soul build`
+// The input normalizers + gh dispatch live in lib/builders.ts so `diel-cloud soul build`
 // and this route compose the brief identically.
 export async function POST(request: Request) {
   try {
