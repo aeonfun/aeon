@@ -1,12 +1,12 @@
 ---
 layout: default
-title: ADK - Diel Cloud Developer Kit
+title: DDK - Diel Cloud Developer Kit
 description: Build products on top of Diel Cloud - authorize access to your users' instances with a GitHub App, drive skills over the GitHub API, and ship your own skills as a pack.
 ---
 
-# ADK - Diel Cloud Developer Kit
+# DDK - Diel Cloud Developer Kit
 
-The **Diel Cloud Developer Kit (ADK)** is for developers building **on top of** Diel Cloud - a SaaS dashboard, a vertical agent product, a bot, or a service whose users each run their own Diel Cloud instance. It covers the three integration surfaces:
+The **Diel Cloud Developer Kit (DDK)** is for developers building **on top of** Diel Cloud - a SaaS dashboard, a vertical agent product, a bot, or a service whose users each run their own Diel Cloud instance. It covers the three integration surfaces:
 
 1. **The GitHub App pattern** - get authorized, revocable access to your users' instances (no PATs, no credential custody).
 2. **Driving skills** - discover, run, schedule, and credential skills over the GitHub API.
