@@ -864,6 +864,37 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
         print(f"{s.slug}\t{','.join(sorted(s.undeclared))}\t{' '.join(locs)}")
 
 
+def _gh_escape(value: str, prop: bool = False) -> str:
+    """Escape a value for a GitHub Actions workflow command."""
+    value = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if prop:
+        value = value.replace(":", "%3A").replace(",", "%2C")
+    return value
+
+
+def _print_github(result: PackResult) -> None:
+    """One ::warning annotation per undeclared capability, at its first evidence.
+
+    Paths are relative to the current directory (the checkout root in CI) so
+    GitHub can place the annotation inline on the PR diff.
+    """
+    for s in result.skills:
+        seen: set[str] = set()
+        for e in s.evidence:
+            if e.capability not in s.undeclared or e.capability in seen:
+                continue
+            seen.add(e.capability)
+            try:
+                path = os.path.relpath(e.file)
+            except ValueError:
+                path = str(e.file)
+            title = f"undeclared capability ({e.capability})"
+            msg = (f"{s.slug}: {e.label} observed but {e.capability} "
+                   f"is not declared in capabilities[]")
+            print(f"::warning file={_gh_escape(path, True)},line={e.line_no},"
+                  f"title={_gh_escape(title, True)}::{_gh_escape(msg)}")
+
+
 def _print_baselined(result: PackResult) -> None:
     """One TAB-separated line per skill a baseline is waiving: slug \t caps.
 
@@ -888,6 +919,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--porcelain", action="store_true",
                         help="one TAB-separated line per mismatch (for validate-pack.sh)")
+    parser.add_argument("--github", action="store_true",
+                        help="emit GitHub Actions ::warning annotations, one per "
+                             "undeclared capability")
     parser.add_argument("--baselined", action="store_true",
                         help="list, per skill, the capabilities a --baseline "
                              "waives (TAB-separated: slug\\tcaps); for validate-pack.sh")
@@ -935,6 +969,8 @@ def main(argv: list[str] | None = None) -> int:
             "mismatch_count": result.mismatch_count,
             "skills": [_result_to_dict(s, pack.root) for s in result.skills],
         }, indent=2))
+    elif args.github:
+        _print_github(result)
     elif args.baselined:
         _print_baselined(result)
     elif args.porcelain:
