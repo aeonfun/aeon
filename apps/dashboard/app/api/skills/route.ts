@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server'
 import { errorResponse, syncResult } from '@/lib/http'
-import { getFileContent, updateFile, commitAndPush, withFileLock } from '@/lib/github'
+import { getFileContent, updateFile, commitAndPush, withFileLock, configFile, CONFIG_LOCK } from '@/lib/github'
 import {
   upsertSkillInConfig,
   updateModelInConfig,
   updateHarnessInConfig,
   updateJsonrenderInConfig,
   removeSkillFromConfig,
+  parseConfig,
+  configKey,
 } from '@/lib/config'
+import { legacySkillName } from '@/lib/names'
 import { HARNESSES } from '@/lib/types'
 import type { Harness } from '@/lib/types'
 import { deleteDirectory } from '@/lib/github'
@@ -57,8 +60,9 @@ export async function PATCH(request: Request) {
       )
     }
 
-    const sync = await withFileLock('aeon.yml', async () => {
-      const { content, sha } = await getFileContent('aeon.yml')
+    const sync = await withFileLock(CONFIG_LOCK, async () => {
+      const file = await configFile()
+      const { content, sha } = await getFileContent(file)
       let updated = content
 
       if (typeof jsonrenderEnabled === 'boolean') {
@@ -83,9 +87,10 @@ export async function PATCH(request: Request) {
           typeof skillHarness === 'string')
       ) {
         // upsert, not update: the skill list is built from disk, so the UI can
-        // toggle a skill that has no aeon.yml entry yet (a freshly added
+        // toggle a skill that has no config entry yet (a freshly added
         // SKILL.md). A plain update would silently no-op on it.
-        updated = upsertSkillInConfig(updated, name, {
+        // A renamed skill still listed under its old key is written there.
+        updated = upsertSkillInConfig(updated, configKey(parseConfig(updated), name), {
           ...(typeof enabled === 'boolean' ? { enabled } : {}),
           ...(sched ? { schedule: sched } : {}),
           ...(typeof skillVar === 'string' ? { var: skillVar } : {}),
@@ -102,8 +107,8 @@ export async function PATCH(request: Request) {
           : typeof jsonrenderEnabled === 'boolean'
             ? `chore: ${jsonrenderEnabled ? 'enable' : 'disable'} json-render channel`
             : `chore: update ${name} config`
-      await updateFile('aeon.yml', updated, sha, msg)
-      return commitAndPush(['aeon.yml'], msg)
+      await updateFile(file, updated, sha, msg)
+      return commitAndPush([file], msg)
     })
 
     return NextResponse.json(syncResult(sync))
@@ -123,25 +128,30 @@ export async function DELETE(request: Request) {
 
     let configUpdated = true
     let configError: string | undefined
-    // One commit for both the removed skill dir and the aeon.yml cleanup. The
-    // aeon.yml read-modify-write is locked so it can't interleave with another
+    // One commit for both the removed skill dir and the config cleanup. The
+    // config read-modify-write is locked so it can't interleave with another
     // request's own unlocked read-modify-write of the same file (see withFileLock).
-    const sync = await withFileLock('aeon.yml', async () => {
+    const sync = await withFileLock(CONFIG_LOCK, async () => {
+      let file = ''
       try {
-        const { content, sha } = await getFileContent('aeon.yml')
-        const updated = removeSkillFromConfig(content, name)
+        file = await configFile()
+        const { content, sha } = await getFileContent(file)
+        // Drop the old key of a renamed skill too, so no stale entry stays.
+        const old = legacySkillName(name)
+        let updated = removeSkillFromConfig(content, name)
+        if (old !== name) updated = removeSkillFromConfig(updated, old)
         if (updated !== content) {
-          await updateFile('aeon.yml', updated, sha, `chore: remove ${name} from config`)
+          await updateFile(file, updated, sha, `chore: remove ${name} from config`)
         }
       } catch (e: unknown) {
-        // The aeon.yml write is a real GitHub-API/file-IO boundary that can throw;
+        // The config write is a real GitHub-API/file-IO boundary that can throw;
         // the skill dir is already deleted, so don't fail the request - but surface
         // it instead of swallowing it silently and reporting a clean removal.
         configUpdated = false
-        configError = e instanceof Error ? e.message : 'Failed to update aeon.yml'
-        console.error(`skills DELETE: failed to remove ${name} from aeon.yml:`, e)
+        configError = e instanceof Error ? e.message : 'Failed to update the config'
+        console.error(`skills DELETE: failed to remove ${name} from the config:`, e)
       }
-      return commitAndPush(['aeon.yml', `skills/${name}`], `chore: remove ${name} skill`)
+      return commitAndPush(file ? [file, `skills/${name}`] : [`skills/${name}`], `chore: remove ${name} skill`)
     })
 
     return NextResponse.json({ ...syncResult(sync), configUpdated, ...(configError ? { configError } : {}) })
