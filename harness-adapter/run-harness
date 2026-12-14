@@ -21,7 +21,7 @@
 #     cache_read_input_tokens, cache_creation_input_tokens}, [session_id], [total_cost_usd]}
 #   diagnostics on stderr; exit 0 ok / 3 abnormal-stop-with-no-output / other non-zero errors.
 #
-# Pattern generalized from aeonfun/aeon's scripts/run-grok.sh.
+# Pattern generalized from aeonfun/diel-cloud's scripts/run-grok.sh.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -119,7 +119,7 @@ if [ "$COMPAT" = "auto" ] && [ "$HARNESS" != "claude" ]; then
   # Read-only mode write-locks the WORKSPACE only — lib/sandbox.sh binds
   # everything else rw, so $TMPDIR and $HOME stay writable by design. Agents were
   # never told that, so an agent that reaches for a scratch file hits a denial
-  # inside the workspace and abandons the task. Measured on a real aeon runner:
+  # inside the workspace and abandons the task. Measured on a real Diel Cloud runner:
   # opencode ended two github-trending runs on "Let me use a Python script to
   # parse the trending page directly:" and produced no report, while /tmp was
   # writable the whole time. Mode-conditional because in write mode the workspace
@@ -201,7 +201,7 @@ fi
 if validate_envelope < "$OUT"; then
   cat "$OUT"
   # ensure exactly one trailing newline (if, not &&: a guard-style && here would
-  # become the script's exit status — the same pitfall aeon.yml warns about)
+  # become the script's exit status — the same pitfall diel-cloud.yml warns about)
   if [ -n "$(tail -c 1 "$OUT")" ]; then echo; fi
   # Emit a harness span (non-claude only; no-op unless OTLP telemetry is on).
   rh_emit_harness_span "$OUT" "$RH_SPAN_START" "$RH_SPAN_END"

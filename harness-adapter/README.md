@@ -3,19 +3,19 @@
 **One Claude Code-shaped contract, ten coding-agent harnesses.**
 
 This directory is exactly what the workflow runs: the `run-harness` dispatcher and
-the ten adapters aeon can dispatch to - **claude, grok, codex, pi, vibe, kimi, fx, cursor, hermes, droid**.
+the ten adapters Diel Cloud can dispatch to - **claude, grok, codex, pi, vibe, kimi, fx, cursor, hermes, droid**.
 It is self-contained, so fixes land here directly. Three further harnesses
 (`opencode`, `copilot`, `agy`) were evaluated and deliberately left out; the
 per-harness reasons are recorded in the allowlist comment in
-`.github/workflows/aeon.yml`.
+`.github/workflows/diel-cloud.yml`.
 
 `run-harness` wraps each CLI behind one headless interface — Claude Code's: prompt
 on stdin, flags mirroring `claude -p`, one JSON envelope on stdout. Swap the first
-argument, keep everything else. `.github/workflows/aeon.yml` runs **every** skill
+argument, keep everything else. `.github/workflows/diel-cloud.yml` runs **every** skill
 through it, whichever harness is configured (claude is wrapped in the multi-provider
 gateway cascade; `scripts/run-grok.sh` is now setup-only), so everything downstream
 (scoring, token accounting, memory, notifications) is unchanged. The pattern
-generalizes [aeonfun/aeon](https://github.com/aeonfun/aeon)'s original `run-grok.sh`,
+generalizes [aeonfun/diel-cloud](https://github.com/aeonfun/diel-cloud)'s original `run-grok.sh`,
 which proved it for one harness.
 
 ```sh
@@ -57,7 +57,7 @@ current pins (claude 2.1.301, grok 1.0.46, codex-cli 0.159.3, pi 0.99.2, vibe 2.
 kimi 2.1.1) are checked on every change by `.github/workflows/ci-harness-cli.yml`:
 each CLI is installed at its pin, its `--help` must still list every flag its
 adapter passes, and a prompt goes through `run-harness` against a local fake model
-server (no real model call). aeon runs all ten through
+server (no real model call). Diel Cloud runs all ten through
 this adapter; claude's call is additionally wrapped in the AI-gateway failover
 cascade.
 
@@ -92,7 +92,7 @@ exists on these.
 approval-denied"; re-measured 2026-07-27 on codex-cli 0.144.6, the real blocker was
 a translation bug in `lib/mcp-translate.sh` — `env`/`headers` were emitted as JSON
 objects, which codex (parsing `-c` values as TOML) rejects outright, killing the
-run before the model started. With inline tables emitted instead, a live aeon run
+run before the model started. With inline tables emitted instead, a live Diel Cloud run
 invoked `glim_twitter_get` and returned data only the MCP server could supply.
 ⁷ grok gates repo-local (project-scoped) MCP servers behind its folder-trust store
 (`~/.grok/trusted_folders.toml`); a CI checkout is never trusted, so the adapter
@@ -202,9 +202,9 @@ Only the harnesses you actually dispatch need to be installed.
 | Hermes Agent | `curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash` | `hermes setup --portal`; archive as `HERMES_AUTH` for CI |
 | Droid CLI | `curl -fsSL https://app.factory.ai/cli | sh` | `FACTORY_API_KEY` for headless runs |
 
-For aeon, these installs + auth are automated by `aeon.yml`'s *Install harness CLI*
+For Diel Cloud, these installs + auth are automated by `diel-cloud.yml`'s *Install harness CLI*
 step and the native-auth secrets (`CODEX_AUTH`, `KIMI_AUTH`, `MISTRAL_API_KEY`,
-`OPENROUTER_API_KEY`, …). See [docs/aeon-integration.md](docs/aeon-integration.md).
+`OPENROUTER_API_KEY`, …). See [docs/integration.md](docs/integration.md).
 
 ## Capability manifest
 
@@ -254,9 +254,9 @@ through, in its default `GATEWAY_ORDER`, with secret(s), key prefixes, base URL,
 transport (`native` / `anthropic-compatible` / `sidecar`) and where to get a key.
 
 resolve-harness.sh and llm-gateway.sh stay the runtime source; the manifests are a
-read-only mirror for `aeon init`, `bin/onboard` and the dashboard.
+read-only mirror for `diel-cloud init`, `bin/onboard` and the dashboard.
 `scripts/tests/test_credential_manifest.sh` (ci-tests) fails the moment they
-drift from those scripts, the install pins, the aeon.yml `env:` blocks, or the
+drift from those scripts, the install pins, the diel-cloud.yml `env:` blocks, or the
 dashboard's `harness-auth.ts` / `gateway-registry.ts`.
 
 ## Layout
@@ -274,13 +274,13 @@ lib/imports.sh         CLAUDE.md @import pre-expansion
 lib/schema-retry.sh    structured output for harnesses without --json-schema (pi/vibe/kimi)
 lib/sandbox.sh         wrapper OS sandbox (workspace read-only)
 lib/compat-rules.md    Claude-idiom translation preamble
-docs/aeon-integration.md  deployment runbook: wiring the swap into a live aeon
+docs/integration.md  deployment runbook: wiring the swap into a live Diel Cloud
 ```
 
 ## Credits
 
 The normalize-to-Claude's-envelope pattern, the grok permission stance, and the
-thought-firewall come from [aeonfun/aeon](https://github.com/aeonfun/aeon)'s
+thought-firewall come from [aeonfun/diel-cloud](https://github.com/aeonfun/diel-cloud)'s
 `run-grok.sh`.
 
 MIT — see [LICENSE](LICENSE).

@@ -31,7 +31,7 @@
 #     fx's own real permission system — it's an allowlist-first admission
 #     layer plus an LLM-reviewed second opinion on borderline actions
 #     (src/core/permissions/), independently audited today and found solid.
-#     aeon's OS sandbox is still the actual write-boundary for read-only
+#     Diel Cloud's OS sandbox is still the actual write-boundary for read-only
 #     skills either way, same as every other harness here.
 #   * MCP config shape is NOT the mcpServers convention. fx reads
 #     {home}/.fx/mcp.json with top-level key "mcp", and per-server shape
@@ -40,7 +40,7 @@
 #     src/builtins/mcp.zig's own fixtures. translated below.
 #   * no FX_HOME override exists (fx reads real $HOME directly, confirmed —
 #     no override env anywhere in src/core/config or src/core/cli). so this
-#     adapter runs fx under an isolated HOME inside RH_TMPDIR: keeps aeon
+#     adapter runs fx under an isolated HOME inside RH_TMPDIR: keeps Diel Cloud
 #     runs from touching/depending on real user state and gives us a clean
 #     place to drop the translated mcp.json.
 # rh-meta-start - capability manifest source of truth (bin/generate-harnesses-json)
@@ -59,7 +59,7 @@
 #   "claude_md": "native",
 #   "default_model": "default",
 #   "credentials": [
-#     { "secret": "AI_GATEWAY_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Vercel AI Gateway key", "get_url": "https://vercel.com/docs/ai-gateway", "aeon_cmd": "./aeon auth --harness fx --key <key>" },
+#     { "secret": "AI_GATEWAY_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Vercel AI Gateway key", "get_url": "https://vercel.com/docs/ai-gateway", "aeon_cmd": "./diel-cloud auth --harness fx --key <key>" },
 #     { "secret": "VERCEL_OIDC_TOKEN", "kind": "oidc", "auth_mode": "native-key", "label": "Vercel OIDC token", "get_url": "https://vercel.com/docs/oidc", "login_cmd": "vercel env pull", "expires": "about 12h (short-lived; best where Vercel provisions it for you)", "refresh": "pull a fresh token with vercel env pull and set it again" }
 #   ],
 #   "native_control_path": "run-harness"
@@ -82,9 +82,9 @@ export HOME="$FX_HOME"
 [ -n "${RH_MODEL:-}" ] && [ "${RH_MODEL}" != "default" ] && export FX_MODEL="$RH_MODEL"
 [ -n "${RH_MAX_TURNS:-}" ] && export FX_MAX_AGENT_STEPS="$RH_MAX_TURNS"
 
-# translate aeon's mcpServers shape -> fx's {mcp:{name:{type,command|url,...}}}.
+# translate Diel Cloud's mcpServers shape -> fx's {mcp:{name:{type,command|url,...}}}.
 # stdio servers: command (string) + args (array) -> one argv array.
-# remote servers: preserve an explicit type:"sse"; Aeon's config has no separate
+# remote servers: preserve an explicit type:"sse"; Diel Cloud's config has no separate
 # transport field for unspecified URL servers, so those default to fx's streamable
 # HTTP type. This keeps hand-authored SSE entries correct without guessing for the
 # common URL-only form.

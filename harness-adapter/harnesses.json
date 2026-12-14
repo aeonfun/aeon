@@ -9,7 +9,7 @@
       "124": "timeout"
     }
   },
-  "generated": "2026-11-26T14:44:36Z",
+  "generated": "2026-12-14T16:56:30Z",
   "count": 10,
   "harnesses": [
     {
@@ -39,9 +39,9 @@
           "prefix": "sk-ant-oat",
           "get_url": "https://claude.ai",
           "login_cmd": "claude setup-token",
-          "aeon_cmd": "./aeon auth --harness claude-code",
+          "aeon_cmd": "./diel-cloud auth --harness claude-code",
           "expires": "about 1 year (claude setup-token mints a long-lived token)",
-          "refresh": "re-run ./aeon auth --harness claude-code before it expires"
+          "refresh": "re-run ./diel-cloud auth --harness claude-code before it expires"
         },
         {
           "secret": "ANTHROPIC_API_KEY",
@@ -50,7 +50,7 @@
           "label": "Anthropic API key (pay as you go)",
           "prefix": "sk-ant-api",
           "get_url": "https://console.anthropic.com/settings/keys",
-          "aeon_cmd": "./aeon auth --key <sk-ant-api...>"
+          "aeon_cmd": "./diel-cloud auth --key <sk-ant-api...>"
         }
       ],
       "gateways": "gateways.json",
@@ -91,12 +91,12 @@
           "label": "ChatGPT login (Plus/Pro)",
           "get_url": "https://chatgpt.com",
           "login_cmd": "codex login",
-          "aeon_cmd": "./aeon auth --harness codex",
+          "aeon_cmd": "./diel-cloud auth --harness codex",
           "cred_paths": [
             ".codex/auth.json"
           ],
           "expires": "codex refreshes at run start but a rotated token is not saved back, so the capture eventually expires",
-          "refresh": "re-run ./aeon auth --harness codex (or use an OpenAI key)"
+          "refresh": "re-run ./diel-cloud auth --harness codex (or use an OpenAI key)"
         },
         {
           "secret": "OPENAI_API_KEY",
@@ -105,7 +105,7 @@
           "label": "OpenAI API key",
           "prefix": "sk-",
           "get_url": "https://platform.openai.com/api-keys",
-          "aeon_cmd": "./aeon auth --harness codex --key <sk-...>"
+          "aeon_cmd": "./diel-cloud auth --harness codex --key <sk-...>"
         },
         {
           "secret": "OPENROUTER_API_KEY",
@@ -114,7 +114,7 @@
           "label": "OpenRouter key (one key covers most harnesses)",
           "prefix": "sk-or-",
           "get_url": "https://openrouter.ai/settings/keys",
-          "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin"
+          "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
         }
       ],
       "native_control_path": "run-harness",
@@ -153,7 +153,7 @@
           "auth_mode": "native-key",
           "label": "Cursor API key",
           "get_url": "https://cursor.com/dashboard",
-          "aeon_cmd": "./aeon auth --harness cursor --key <key>"
+          "aeon_cmd": "./diel-cloud auth --harness cursor --key <key>"
         }
       ],
       "native_control_path": "run-harness",
@@ -190,7 +190,7 @@
           "auth_mode": "native-key",
           "label": "Factory API key",
           "get_url": "https://app.factory.ai/settings/api-keys",
-          "aeon_cmd": "./aeon auth --harness droid --key <key>"
+          "aeon_cmd": "./diel-cloud auth --harness droid --key <key>"
         }
       ],
       "native_control_path": "run-harness",
@@ -227,7 +227,7 @@
           "auth_mode": "native-key",
           "label": "Vercel AI Gateway key",
           "get_url": "https://vercel.com/docs/ai-gateway",
-          "aeon_cmd": "./aeon auth --harness fx --key <key>"
+          "aeon_cmd": "./diel-cloud auth --harness fx --key <key>"
         },
         {
           "secret": "VERCEL_OIDC_TOKEN",
@@ -276,7 +276,7 @@
           "label": "X account login (grok login)",
           "get_url": "https://x.ai/grok",
           "login_cmd": "grok login --device-auth",
-          "aeon_cmd": "./aeon auth --harness grok",
+          "aeon_cmd": "./diel-cloud auth --harness grok",
           "cred_paths": [
             ".grok/auth.json"
           ],
@@ -294,7 +294,7 @@
           "label": "xAI API key",
           "prefix": "xai-",
           "get_url": "https://console.x.ai",
-          "aeon_cmd": "./aeon auth --harness grok --key <xai-...>"
+          "aeon_cmd": "./diel-cloud auth --harness grok --key <xai-...>"
         }
       ],
       "native_control_path": "run-grok.sh",
@@ -334,12 +334,12 @@
           "label": "Nous Portal login",
           "get_url": "https://portal.nousresearch.com",
           "login_cmd": "hermes auth add nous --type oauth",
-          "aeon_cmd": "./aeon auth --harness hermes",
+          "aeon_cmd": "./diel-cloud auth --harness hermes",
           "cred_paths": [
             ".hermes/auth.json",
             ".hermes/config.yaml"
           ],
-          "refresh": "re-run ./aeon auth --harness hermes if a run reports a login error"
+          "refresh": "re-run ./diel-cloud auth --harness hermes if a run reports a login error"
         },
         {
           "secret": "OPENROUTER_API_KEY",
@@ -348,7 +348,7 @@
           "label": "OpenRouter key (one key covers most harnesses)",
           "prefix": "sk-or-",
           "get_url": "https://openrouter.ai/settings/keys",
-          "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin"
+          "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
         }
       ],
       "native_control_path": "run-harness",
@@ -386,12 +386,12 @@
           "label": "Kimi (Moonshot) login",
           "get_url": "https://www.kimi.com",
           "login_cmd": "kimi login",
-          "aeon_cmd": "./aeon auth --harness kimi",
+          "aeon_cmd": "./diel-cloud auth --harness kimi",
           "cred_paths": [
             ".kimi-code/credentials",
             ".kimi-code/config.toml"
           ],
-          "refresh": "re-run ./aeon auth --harness kimi if a run reports a login error"
+          "refresh": "re-run ./diel-cloud auth --harness kimi if a run reports a login error"
         },
         {
           "secret": "MOONSHOT_API_KEY",
@@ -400,7 +400,7 @@
           "label": "Moonshot API key",
           "prefix": "sk-",
           "get_url": "https://platform.moonshot.ai/console/api-keys",
-          "aeon_cmd": "./aeon auth --harness kimi --key <sk-...>"
+          "aeon_cmd": "./diel-cloud auth --harness kimi --key <sk-...>"
         },
         {
           "secret": "OPENROUTER_API_KEY",
@@ -409,7 +409,7 @@
           "label": "OpenRouter key (one key covers most harnesses)",
           "prefix": "sk-or-",
           "get_url": "https://openrouter.ai/settings/keys",
-          "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin"
+          "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
         }
       ],
       "native_control_path": "run-harness",
@@ -449,7 +449,7 @@
           "label": "Anthropic API key",
           "prefix": "sk-ant-api",
           "get_url": "https://console.anthropic.com/settings/keys",
-          "aeon_cmd": "./aeon auth --harness pi --key <sk-ant-api...>"
+          "aeon_cmd": "./diel-cloud auth --harness pi --key <sk-ant-api...>"
         },
         {
           "secret": "ANTHROPIC_OAUTH_TOKEN",
@@ -459,7 +459,7 @@
           "prefix": "sk-ant-oat",
           "get_url": "https://claude.ai",
           "login_cmd": "claude setup-token",
-          "aeon_cmd": "./aeon auth --harness pi --key <sk-ant-oat...>",
+          "aeon_cmd": "./diel-cloud auth --harness pi --key <sk-ant-oat...>",
           "expires": "about 1 year (claude setup-token mints a long-lived token)"
         },
         {
@@ -469,7 +469,7 @@
           "label": "OpenAI API key",
           "prefix": "sk-",
           "get_url": "https://platform.openai.com/api-keys",
-          "aeon_cmd": "./aeon auth --harness pi --key <sk-...>"
+          "aeon_cmd": "./diel-cloud auth --harness pi --key <sk-...>"
         },
         {
           "secret": "OPENROUTER_API_KEY",
@@ -478,7 +478,7 @@
           "label": "OpenRouter key (one key covers most harnesses)",
           "prefix": "sk-or-",
           "get_url": "https://openrouter.ai/settings/keys",
-          "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin"
+          "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
         }
       ],
       "native_control_path": "run-harness",
@@ -517,7 +517,7 @@
           "auth_mode": "native-key",
           "label": "Mistral API key",
           "get_url": "https://console.mistral.ai/api-keys",
-          "aeon_cmd": "./aeon auth --harness vibe --key <key>"
+          "aeon_cmd": "./diel-cloud auth --harness vibe --key <key>"
         },
         {
           "secret": "OPENROUTER_API_KEY",
@@ -526,7 +526,7 @@
           "label": "OpenRouter key (one key covers most harnesses)",
           "prefix": "sk-or-",
           "get_url": "https://openrouter.ai/settings/keys",
-          "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin"
+          "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
         }
       ],
       "native_control_path": "run-harness",

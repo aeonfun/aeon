@@ -23,7 +23,7 @@ set -eo pipefail
 # openrouter}) is DERIVED from that list here, so the two cannot disagree.
 # `default_model` mirrors resolve-harness.sh's DEFAULT_HM for a fresh instance.
 # resolve-harness.sh stays the runtime source for both; the manifest is a
-# read-only mirror for the dashboard, `aeon init` and bin/onboard, and
+# read-only mirror for the dashboard, `diel-cloud init` and bin/onboard, and
 # scripts/tests/test_credential_manifest.sh fails CI the moment they drift.
 #
 # claude.sh also carries a gw-meta block: the claude harness's LLM-gateway
