@@ -32,7 +32,7 @@
   "devDependencies": {
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
-    "wrangler": "4.169.0"
+    "wrangler": "4.173.1"
   },
   "dependencies": {
     "@microlabs/otel-cf-workers": "^1.0.0-rc.52",
