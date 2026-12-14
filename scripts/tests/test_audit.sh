@@ -33,7 +33,7 @@ export GITHUB_RUN_ID=1234567890
 export DIELCLOUD_SKILL=digest
 
 bash "$SCRIPT" notify.telegram "chat:REDACTED" 0 "TELEGRAM_BOT_TOKEN"
-bash "$SCRIPT" git.push "aeonfun/aeon@main" 0 ""
+bash "$SCRIPT" git.push "aeonfun/diel-cloud@main" 0 ""
 LINES=$(wc -l < "$DIELCLOUD_AUDIT_LOG")
 [ "$LINES" -eq 2 ] && ok || no "expected 2 lines, got $LINES"
 
