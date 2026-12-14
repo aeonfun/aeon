@@ -1318,8 +1318,9 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   of `scripts/llm-gateway.sh` sets `ANTHROPIC_CUSTOM_HEADERS` so every Claude Code
   request routed through `openrouter.ai` carries `HTTP-Referer: https://www.aeon.fun`
   and `X-Title: Aeon`, ranking the usage on OpenRouter's public app leaderboard
-  instead of counting as anonymous volume. Overridable per fork via the
-  `OPENROUTER_SITE_URL` / `OPENROUTER_APP_TITLE` repo vars; base URL, auth, and
+  instead of counting as anonymous volume. Overridable per fork by setting
+  `OPENROUTER_SITE_URL` / `OPENROUTER_APP_TITLE` in the run environment (the
+  workflows do not pass repo vars of these names through); base URL, auth, and
   model are untouched. (#881)
 - **Documented Langfuse v4 compatibility** in `docs/langfuse.md`: the OTLP
   ingestion contract is identical across v3 and v4, existing `pk-lf-`/`sk-lf-` keys
