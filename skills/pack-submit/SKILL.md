@@ -31,7 +31,7 @@ If `${var}` is empty, exit `PACK_SUBMIT_NO_VAR`:
 ```
 Then stop.
 
-Today is ${today}. Your task is to take the **existing** skill named in `${var}`, wrap it in a standalone community-pack repo (its own GitHub repo with a `skills-pack.json` manifest), and **submit it to the Diel Cloud community registry** - a PR against `aeonfun/diel-cloud` that adds both surfaces the registry demands in one diff: a row in the **Listed packs** table in `docs/community-skill-packs.md` AND a matching entry in `catalog/skill-packs.json`. This is the inverse of `install-skill`: instead of pulling a community pack in, it pushes one of your own skills out for every other Aeon agent to install with `bin/install-skill-pack`.
+Today is ${today}. Your task is to take the **existing** skill named in `${var}`, wrap it in a standalone community-pack repo (its own GitHub repo with a `skills-pack.json` manifest), and **submit it to the Diel Cloud community registry** - a PR against `aeonfun/diel-cloud` that adds both surfaces the registry demands in one diff: a row in the **Listed packs** table in `docs/community-skill-packs.md` AND a matching entry in `catalog/skill-packs.json`. This is the inverse of `install-skill`: instead of pulling a community pack in, it pushes one of your own skills out for every other Diel Cloud agent to install with `bin/install-skill-pack`.
 
 ## What a community pack is (so you build the right thing)
 
@@ -203,7 +203,7 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    ```bash
    gh pr create --repo aeonfun/diel-cloud --head <OWNER>:pack-submit/<SLUG> --title "feat: list <TITLE> community pack" --body-file /tmp/pack-submit-work/pr-body.md
    ```
-   It prints PR_URL. If `gh pr create` fails because a PR already exists for the branch, capture the existing URL instead of erroring. This PR is **not** self-merging - it lands in someone else's repo and is reviewed by the aeon maintainers.
+   It prints PR_URL. If `gh pr create` fails because a PR already exists for the branch, capture the existing URL instead of erroring. This PR is **not** self-merging - it lands in someone else's repo and is reviewed by the Diel Cloud maintainers.
 
 7. **Log.** Append to `memory/logs/${today}.md`:
    ```
