@@ -2,7 +2,7 @@
 # The credential manifest (harness-adapter/harnesses.json `credentials` +
 # `default_model`, and harness-adapter/gateways.json) is a read-only MIRROR of
 # decisions that live in code. This suite fails the moment the mirror and the
-# code disagree, so `aeon init`, bin/onboard and the dashboard can trust it.
+# code disagree, so `diel-cloud init`, bin/onboard and the dashboard can trust it.
 #
 # Held against, per harness:
 #   1. scripts/resolve-harness.sh - credential precedence (parsed statically AND
@@ -10,7 +10,7 @@
 #      preferred one must win over a less preferred one), plus default_model.
 #   2. apps/dashboard/lib/harness-auth.ts - authSecrets order and the OAuth
 #      capture's secret + credPaths (read-only parse; that file is not edited here).
-#   3. .github/workflows/aeon.yml - every credential is bound in the steps that
+#   3. the runner workflow (.github/workflows/diel-cloud.yml) - every credential is bound in the steps that
 #      read it (Resolve harness, Install harness CLI / Run).
 #   4. scripts/install-harness.sh + scripts/resolve-harness.sh - an
 #      OPENROUTER_API_KEY entry exists only where a real OpenRouter path does.
@@ -27,8 +27,11 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WF=$(runner_workflow "$ROOT")
 
-python3 - "$ROOT" <<'PY'
+python3 - "$ROOT" "$WF" <<'PY'
 import json
 import os
 import re
@@ -41,6 +44,7 @@ import yaml
 
 root = sys.argv[1]
 read = lambda rel: open(os.path.join(root, rel), encoding="utf-8").read()
+WF = sys.argv[2]  # runner workflow: diel-cloud.yml, or legacy aeon.yml
 
 manifest = json.loads(read("harness-adapter/harnesses.json"))
 gateways = json.loads(read("harness-adapter/gateways.json"))["gateways"]
@@ -51,7 +55,7 @@ gateway_src = read("scripts/llm-gateway.sh")
 harness_auth_src = read("apps/dashboard/lib/harness-auth.ts")
 registry_src = read("apps/dashboard/lib/gateway-registry.ts")
 constants_src = read("apps/dashboard/lib/constants.ts")
-workflow = yaml.safe_load(read(".github/workflows/aeon.yml"))
+workflow = yaml.safe_load(read(WF))
 
 errors = []
 checks = 0
@@ -83,7 +87,7 @@ if block:
         end = arms[i + 1].start() if i + 1 < len(arms) else len(body)
         arm = body[m.start():end]
         if m.group(1) == "claude":
-            # Only the auto-pick secrets decide claude's label; the gateway pin is aeon.yml.
+            # Only the auto-pick secrets decide claude's label; the gateway pin is in the runner workflow.
             at = arm.find('if [ "$GW_PROVIDER" = "auto" ]')
             check(at >= 0, "resolve-harness.sh: claude arm has no `if [ \"$GW_PROVIDER\" = \"auto\" ]` block")
             arm = arm[at:] if at >= 0 else ""
@@ -105,7 +109,7 @@ ALL_CRED_VARS = sorted({c["secret"] for h in H.values() for c in h["credentials"
 
 def resolve(harness, env_extra):
     with tempfile.TemporaryDirectory() as ws:
-        with open(os.path.join(ws, "aeon.yml"), "w") as f:
+        with open(os.path.join(ws, "diel-cloud.yml"), "w") as f:
             f.write(f"model: claude-sonnet-5-5\nharness: {harness}\nskills:\n  heartbeat: {{ enabled: true }}\n")
         env = {k: v for k, v in os.environ.items() if k not in ALL_CRED_VARS
                and k not in ("INPUT_HARNESS", "INPUT_MODEL", "HARNESS_MODEL", "GATEWAY_ORDER")}
@@ -133,7 +137,7 @@ dcase = re.search(r'case "\$HARNESS" in\n(.*?)\nesac\nHM=', resolve_src, re.S)
 check(dcase is not None, "resolve-harness.sh: could not find the DEFAULT_HM case block")
 defaults = dict(re.findall(r'^\s*([a-z0-9]+)\)\s*DEFAULT_HM="([^"]+)"', dcase.group(1), re.M)) if dcase else {}
 claude_default = re.search(r'CONFIG_MODEL:-(claude-[a-z0-9-]+)\}', resolve_src)
-grok_default = re.search(r'case "\$MODEL" in claude-\*\|default\|""\) MODEL="([^"]+)"', read(".github/workflows/aeon.yml"))
+grok_default = re.search(r'case "\$MODEL" in claude-\*\|default\|""\) MODEL="([^"]+)"', read(WF))
 for h, spec in H.items():
     want = spec["default_model"]
     if h in defaults:
@@ -142,10 +146,10 @@ for h, spec in H.items():
         check(claude_default and want == claude_default.group(1),
               f"claude: default_model {want} != resolve-harness.sh claude fallback {claude_default and claude_default.group(1)}")
     elif h == "grok":
-        # grok never consumes DEFAULT_HM: aeon.yml's Run step swaps a claude-* id
+        # grok never consumes DEFAULT_HM: the runner workflow's Run step swaps a claude-* id
         # for grok's own default.
         check(grok_default and want == grok_default.group(1),
-              f"grok: default_model {want} != aeon.yml grok fallback {grok_default and grok_default.group(1)}")
+              f"grok: default_model {want} != runner workflow grok fallback {grok_default and grok_default.group(1)}")
     else:
         # Not in the case block -> the generic fallback, which the harness never
         # consumes (MODEL_ARG stays empty), so the harness's own default runs.
@@ -186,25 +190,25 @@ if specs:
 check(sorted(covered) == sorted(set(H) - {"claude", "grok"}),
       f"harness-auth.ts covers {sorted(covered)}; expected every harness but claude/grok")
 
-# --- 3. aeon.yml binds every credential where it is read -----------------------
+# --- 3. the runner workflow binds every credential where it is read ---------------
 steps = {}
 for job in workflow["jobs"].values():
     for st in job.get("steps", []):
         if st.get("name") in ("Resolve harness", "Install harness CLI", "Run"):
             steps[st["name"]] = set((st.get("env") or {}).keys())
 for name in ("Resolve harness", "Install harness CLI", "Run"):
-    check(name in steps, f"aeon.yml: no '{name}' step")
+    check(name in steps, f"runner workflow: no '{name}' step")
 for h, spec in H.items():
     for c in spec["credentials"]:
         s = c["secret"]
         if c["auth_mode"] != "openrouter":
             check(s in steps.get("Resolve harness", set()),
-                  f"aeon.yml 'Resolve harness' env lacks {s} ({h} cannot be detected on it)")
+                  f"runner workflow 'Resolve harness' env lacks {s} ({h} cannot be detected on it)")
         where = steps.get("Run", set()) if h == "claude" else steps.get("Install harness CLI", set()) | steps.get("Run", set())
-        check(s in where, f"aeon.yml: {s} ({h}) is not bound in the step that stages/runs {h}")
+        check(s in where, f"runner workflow: {s} ({h}) is not bound in the step that stages/runs {h}")
         for aux in c.get("aux_secrets", []):
             check(aux in steps.get("Install harness CLI", set()),
-                  f"aeon.yml 'Install harness CLI' env lacks {aux} ({h} {s} refresh)")
+                  f"runner workflow 'Install harness CLI' env lacks {aux} ({h} {s} refresh)")
 # Gateway secrets must reach the Run step, where llm-gateway.sh is sourced.
 # Known gap, kept visible: XAI_API_KEY was dropped from the Run step's shared env
 # (per-skill least privilege; it is injected only for skills that list it in
@@ -215,9 +219,9 @@ RUN_ENV_KNOWN_GAPS = {"XAI_API_KEY"}
 for g in gateways:
     for s in g["secrets"]:
         if s in RUN_ENV_KNOWN_GAPS:
-            check(s not in steps.get("Run", set()), f"aeon.yml Run env now binds {s}: drop it from RUN_ENV_KNOWN_GAPS")
+            check(s not in steps.get("Run", set()), f"runner workflow Run env now binds {s}: drop it from RUN_ENV_KNOWN_GAPS")
             continue
-        check(s in steps.get("Run", set()), f"aeon.yml 'Run' env lacks gateway secret {s} ({g['id']})")
+        check(s in steps.get("Run", set()), f"runner workflow 'Run' env lacks gateway secret {s} ({g['id']})")
 
 # --- 4. OPENROUTER_API_KEY only where a real OpenRouter path exists ------------
 def install_arm(h):
@@ -250,7 +254,7 @@ def first(pattern, text, group=1):
 
 
 pins = {
-    "claude": first(r'@anthropic-ai/claude-code@([0-9][0-9.]*)', read(".github/workflows/aeon.yml")),
+    "claude": first(r'@anthropic-ai/claude-code@([0-9][0-9.]*)', read(WF)),
     "grok": first(r'^GROK_CLI_VERSION="\$\{GROK_CLI_VERSION:-([0-9][0-9.]*)\}"$', read("scripts/run-grok.sh")),
     "codex": first(r'@openai/codex@([0-9][0-9.]*)', install_src),
     "pi": first(r'@earendil-works/pi-coding-agent@([0-9][0-9.]*)', install_src),

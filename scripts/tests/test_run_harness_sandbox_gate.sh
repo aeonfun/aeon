@@ -170,7 +170,7 @@ done
 
 # Live check where a working bwrap exists (Linux with unprivileged userns; ci-tests
 # installs bwrap and lifts Ubuntu's AppArmor userns restriction, then sets
-# AEON_REQUIRE_LIVE_BWRAP=1 so a broken setup fails here instead of skipping).
+# DIELCLOUD_REQUIRE_LIVE_BWRAP=1 so a broken setup fails here instead of skipping).
 # Inside the real sandbox the workspace, the runner file-command dir, ~/.gitconfig
 # and ~/.local/bin must reject writes, memory/ + output/ must take them, and
 # GITHUB_ENV must be gone.
@@ -268,8 +268,8 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
   [ "$escape_any" = 1 ] \
     && echo "live bwrap: SANDBOX ESCAPE CONFIRMED (parent-directory rename moves the ro mount aside)" \
     || echo "live bwrap: no parent-rename escape (host fs is read-only by default)"
-elif [ "${AEON_REQUIRE_LIVE_BWRAP:-}" = 1 ]; then
-  bad "live bwrap checks required (AEON_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
+elif [ "${DIELCLOUD_REQUIRE_LIVE_BWRAP:-${AEON_REQUIRE_LIVE_BWRAP:-}}" = 1 ]; then
+  bad "live bwrap checks required (DIELCLOUD_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
 else
   echo "skip - live bwrap checks (no working bwrap on this machine)"
 fi

@@ -3,28 +3,32 @@
 # `model` choice, and every per-harness runtime default must be one the
 # dashboard offers.
 #
-# The dashboard dispatches `gh workflow run aeon.yml -f model=<id>` with an id
-# from one of its per-harness lists in apps/dashboard/lib/constants.ts. aeon.yml's
+# The dashboard dispatches `gh workflow run diel-cloud.yml -f model=<id>` with an id
+# from one of its per-harness lists in apps/dashboard/lib/constants.ts. The runner workflow's
 # `model` input is a `choice`, so an id missing from its options is rejected with
 # HTTP 422 at dispatch time. Separately, scripts/resolve-harness.sh carries a
 # per-harness DEFAULT_HM that must be the first entry of that harness's dashboard
-# list (the harness-switch snap writes list[0] into aeon.yml), and the workflows'
+# list (the harness-switch snap writes list[0] into diel-cloud.yml), and the workflows'
 # grok fallback must be GROK_MODELS[0].
 #
 # Run: bash scripts/tests/test_dashboard_model_choices.sh
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WF=$(runner_workflow_name "$ROOT")
 
-python3 - "$ROOT" <<'PY'
+python3 - "$ROOT" "$WF" <<'PY'
 import re
 import sys
 
 import yaml
 
 root = sys.argv[1]
+runner = sys.argv[2]  # diel-cloud.yml, or legacy aeon.yml
 constants = open(f"{root}/apps/dashboard/lib/constants.ts", encoding="utf-8").read()
-workflow = yaml.safe_load(open(f"{root}/.github/workflows/aeon.yml", encoding="utf-8"))
+workflow = yaml.safe_load(open(f"{root}/.github/workflows/{runner}", encoding="utf-8"))
 # PyYAML parses the bare `on:` key as boolean True.
 dispatch = (workflow.get("on") or workflow.get(True))["workflow_dispatch"]["inputs"]
 option_list = dispatch["model"]["options"]
@@ -47,7 +51,7 @@ errors = []
 lists = {}
 dupes = sorted({o for o in option_list if option_list.count(o) > 1})
 if dupes:
-    errors.append(f"aeon.yml: duplicated workflow_dispatch model options: {', '.join(dupes)}")
+    errors.append(f"{runner}: duplicated workflow_dispatch model options: {', '.join(dupes)}")
 for name in LISTS:
     m = re.search(rf"^export const {name} = \[(.*?)\]", constants, re.S | re.M)
     if not m:
@@ -59,7 +63,7 @@ for name in LISTS:
     lists[name] = ids
     for model_id in ids:
         if model_id not in options:
-            errors.append(f"{name}: '{model_id}' is not a workflow_dispatch model option in aeon.yml (dispatch would 422)")
+            errors.append(f"{name}: '{model_id}' is not a workflow_dispatch model option in {runner} (dispatch would 422)")
 
 # Every harness that modelsForHarness() maps must be covered above.
 fn = re.search(r"export function modelsForHarness\(.*?\n\}", constants, re.S)
@@ -79,7 +83,7 @@ else:
     defaults = dict(re.findall(r'^\s*([a-z0-9]+)\)\s*DEFAULT_HM="([^"]+)"', case.group(1), re.M))
     for name, harness in LISTS.items():
         if harness in ("claude", "grok"):
-            continue  # aeon-native ids; resolve-harness never consumes them
+            continue  # Diel Cloud native ids; resolve-harness never consumes them
         ids = lists.get(name) or []
         if harness not in defaults:
             errors.append(f"resolve-harness.sh: no DEFAULT_HM for {harness}")
@@ -92,7 +96,7 @@ else:
 # The workflows' grok fallback (a claude-* model on the grok harness) must be
 # the grok dashboard default.
 grok = (lists.get("GROK_MODELS") or [None])[0]
-for wf in ("aeon.yml", "messages.yml"):
+for wf in (runner, "messages.yml"):
     text = open(f"{root}/.github/workflows/{wf}", encoding="utf-8").read()
     for fallback in re.findall(r'case "\$MODEL" in claude-\*[^)]*\) MODEL="([^"]+)"', text):
         if fallback != grok:

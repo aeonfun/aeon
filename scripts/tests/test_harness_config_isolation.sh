@@ -261,8 +261,8 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
   else
     bad "live bwrap: could not start the leftover-process probe"
   fi
-elif [ "${AEON_REQUIRE_LIVE_BWRAP:-}" = 1 ]; then
-  bad "live bwrap checks required (AEON_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
+elif [ "${DIELCLOUD_REQUIRE_LIVE_BWRAP:-${AEON_REQUIRE_LIVE_BWRAP:-}}" = 1 ]; then
+  bad "live bwrap checks required (DIELCLOUD_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
 else
   echo "skip - live bwrap checks (no working bwrap on this machine)"
 fi
