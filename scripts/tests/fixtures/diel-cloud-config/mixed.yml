@@ -1,4 +1,4 @@
-# Fixture for scripts/tests/test_parse_aeon_config.sh. Mirrors the shapes that
+# Fixture for scripts/tests/test_parse_diel_cloud_config.sh. Mirrors the shapes that
 # broke the old inline line-regex parsers in scheduler.yml.
 skills:
   # --- inline flow entries ---

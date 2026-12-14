@@ -15,8 +15,12 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const {
-  analyzeCheckout, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey,
+  analyzeCheckout, resolveWorkflowPath, collectReactiveRefs, validateWhen, validateChainWhen, validateSchedule, dowToNumbers, collectSchedules, collectSkillEntries, analyzeSkillKeys, suggestSkillKey,
 } = require('./validate-config.js');
+
+// The shipped root config, through the same resolver the validator uses
+// (diel-cloud.yml upstream; legacy aeon.yml on a fork that still has it).
+const CONFIG_PATH = require('./validate-config.js').resolveConfigPath(path.resolve(__dirname, '..'), {}, []);
 
 // Wrap an indented steps body in a minimal single-job workflow.
 const wf = (steps) => `name: run
@@ -126,8 +130,8 @@ test('FAIL: the skill-run step cannot be located', () => {
 // Regression guard: the live workflow (two conditional checkouts by design) must
 // PASS. The old "unconditional & first" rule false-failed here once the if:
 // detection actually worked.
-test('PASS: the live .github/workflows/aeon.yml', () => {
-  const wfPath = path.resolve(__dirname, '..', '.github', 'workflows', 'aeon.yml');
+test('PASS: the live run workflow (diel-cloud.yml, or legacy aeon.yml)', () => {
+  const wfPath = resolveWorkflowPath(path.resolve(__dirname, '..', '.github', 'workflows'));
   const r = analyzeCheckout(fs.readFileSync(wfPath, 'utf8'));
   assert.equal(r.ok, true, r.line);
 });
@@ -179,11 +183,10 @@ test('validateWhen: rejects malformed / unsupported conditions', () => {
   assert.equal(validateWhen(''), false);
 });
 
-// The live aeon.yml ships the reactive examples commented out, so it must parse to
+// The live config ships the reactive examples commented out, so it must parse to
 // zero references (and therefore never fail the reactive check).
-test('the live aeon.yml has no uncommented reactive references', () => {
-  const ymlPath = path.resolve(__dirname, '..', 'aeon.yml');
-  const lines = fs.readFileSync(ymlPath, 'utf8').split('\n');
+test('the live config has no uncommented reactive references', () => {
+  const lines = fs.readFileSync(CONFIG_PATH, 'utf8').split('\n');
   const r = collectReactiveRefs(lines);
   assert.equal(r.targets.length, 0, 'unexpected uncommented reactive target(s)');
 });
@@ -253,8 +256,8 @@ test('collectSchedules: reads skills + chains schedules and skips comments', () 
   assert.deepEqual(collectSchedules(lines).map((s) => s.schedule), ['0 8 * * *', '*/0 * * * *', 'workflow_dispatch']);
 });
 
-test('the live aeon.yml has only valid schedules', () => {
-  const lines = fs.readFileSync(path.join(__dirname, '..', 'aeon.yml'), 'utf8').split('\n');
+test('the live config has only valid schedules', () => {
+  const lines = fs.readFileSync(CONFIG_PATH, 'utf8').split('\n');
   const bad = collectSchedules(lines).filter((s) => validateSchedule(s.schedule) !== null);
   assert.deepEqual(bad, []);
 });
@@ -264,7 +267,6 @@ test('the live aeon.yml has only valid schedules', () => {
 const skillsBlock = (body, tail = '') => `skills:
 ${body}
 ${tail}`;
-const AEON_YML_PATH = path.resolve(__dirname, '..', 'aeon.yml');
 const validatorPath = path.join(__dirname, 'validate-config.js');
 
 test('FAIL: an unknown skill key names the key and suggests the near miss', () => {
@@ -372,12 +374,12 @@ test('PASS: workflow_dispatch is the explicit on-demand spelling and is not flag
   assert.deepEqual(analyzeSkillKeys(skillsBlock('  tx-explain: { enabled: true, schedule: "workflow_dispatch" }').split('\n')), []);
 });
 
-test('the real aeon.yml has no skill key problems', () => {
-  const lines = fs.readFileSync(AEON_YML_PATH, 'utf8').split('\n');
+test('the real config has no skill key problems', () => {
+  const lines = fs.readFileSync(CONFIG_PATH, 'utf8').split('\n');
   assert.deepEqual(analyzeSkillKeys(lines), []);
 });
 
-test('the real aeon.yml makes validate-config.js exit 0 with a skill-keys PASS line', () => {
+test('the real config makes validate-config.js exit 0 with a skill-keys PASS line', () => {
   const r = spawnSync(process.execPath, [validatorPath], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /^PASS skill-keys: /m);
@@ -388,9 +390,9 @@ test('the real aeon.yml makes validate-config.js exit 0 with a skill-keys PASS l
 // auto-merge line used to leave the validator CLEAN while dropping the skill from
 // the schedule.
 test('FAIL: the misspelled real auto-merge entry names both bad keys', () => {
-  const lines = fs.readFileSync(AEON_YML_PATH, 'utf8').split('\n');
+  const lines = fs.readFileSync(CONFIG_PATH, 'utf8').split('\n');
   const at = lines.findIndex((l) => l.startsWith('  auto-merge:'));
-  assert.notEqual(at, -1, 'auto-merge entry not found in aeon.yml');
+  assert.notEqual(at, -1, 'auto-merge entry not found in ' + path.basename(CONFIG_PATH));
   lines[at] = '  auto-merge: { enabld: true, shedule: "0 14 * * *", harness: "claud", model: "claude-sonet" }';
   const problems = analyzeSkillKeys(lines);
   assert.equal(problems.length, 2, problems.join('\n'));
@@ -430,6 +432,18 @@ test('skillExists: old key resolves through the alias map both ways', () => {
     assert.equal(skillExists('kept-old', dir, aliases), true);
     assert.equal(skillExists('missing', dir, aliases), false);
     assert.equal(skillExists('renamed-old', dir, {}), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveWorkflowPath: diel-cloud.yml when present, else legacy aeon.yml', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vc-wf-'));
+  try {
+    assert.equal(resolveWorkflowPath(dir), path.join(dir, 'aeon.yml'));
+    fs.writeFileSync(path.join(dir, 'aeon.yml'), 'name: shim\n');
+    fs.writeFileSync(path.join(dir, 'diel-cloud.yml'), 'name: runner\n');
+    assert.equal(resolveWorkflowPath(dir), path.join(dir, 'diel-cloud.yml'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

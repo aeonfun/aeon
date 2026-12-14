@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Tests for scripts/parse-aeon-config.sh - the scheduler's aeon.yml reader.
-# Run:  bash scripts/tests/test_parse_aeon_config.sh
+# Tests for scripts/parse-diel-cloud-config.sh - the scheduler's config reader
+# (and its legacy shim scripts/parse-aeon-config.sh).
+# Run:  bash scripts/tests/test_parse_diel_cloud_config.sh
 # Needs yq (mikefarah v4, preinstalled on GitHub's ubuntu runners) and jq.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT="$HERE/../parse-aeon-config.sh"
-FIX="$HERE/fixtures/aeon-config"
-ROOT_CFG="$HERE/../../aeon.yml"
+SCRIPT="$HERE/../parse-diel-cloud-config.sh"
+SHIM="$HERE/../parse-aeon-config.sh"
+FIX="$HERE/fixtures/diel-cloud-config"
+# The shipped root config, through the same resolver the scheduler uses.
+# shellcheck source=scripts/lib/names.sh
+. "$HERE/../lib/names.sh"
+ROOT_CFG="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$HERE/../..")"
 
 if ! command -v yq >/dev/null 2>&1; then
   echo "SKIP - yq not installed"; exit 0
@@ -54,13 +59,14 @@ has   "block-form trigger, bare on:"    "$OUT" "reactive|notifier|digest|last_st
 has   "second trigger in the list"      "$OUT" "reactive|notifier|block-on|success_rate < 0.5"
 hasnt "commented reactive not registered" "$OUT" "^reactive\|autoresearch\|"
 
-# --- the shipped root aeon.yml ---
+# --- the shipped root config (diel-cloud.yml) ---
 ROOT=$(records "$ROOT_CFG")
 # Shipped DEFAULT values only hold in canon: an instance's operator edits its own
-# aeon.yml (heartbeat var/schedule, chains, reactive triggers), so on an instance
+# config (heartbeat var/schedule, chains, reactive triggers), so on an instance
 # these would go red on every push with nothing broken. The structural checks
 # below (no stray skill records, every entry parses) hold everywhere.
-if [ "${GITHUB_REPOSITORY:-aeonfun/aeon}" = "aeonfun/aeon" ]; then
+case "${GITHUB_REPOSITORY:-aeonfun/diel-cloud}" in aeonfun/diel-cloud | aeonfun/aeon) CANON=1 ;; *) CANON=0 ;; esac
+if [ "$CANON" = 1 ]; then
   has   "root: heartbeat enabled"         "$ROOT" "skill|heartbeat|true|0 8 * * *|"
   has   "root: dev-loop chain is manual"  "$ROOT" "chain|dev-loop|workflow_dispatch|feature,pr-review"
   hasnt "root: no morning-digest chain (commented example)" "$ROOT" "^chain\|morning-digest\|"
@@ -92,9 +98,12 @@ printf 'model: x\n' > "$BAD"
 [ -z "$(bash "$SCRIPT" "$BAD")" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: config without sections should emit nothing"; }
 rm -f "$BAD"
 
+# --- legacy shim: an old scheduler.yml calls parse-aeon-config.sh by path ---
+[ "$(bash "$SHIM" "$FIX/mixed.yml" | tr '\037' '|')" = "$OUT" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: shim output differs from parse-diel-cloud-config.sh"; }
+bash "$SHIM" "$FIX/mixed.yml.missing" >/dev/null 2>&1; rc=$?
+[ "$rc" = "2" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: shim should pass through exit 2 (got $rc)"; }
+
 # --- Diel Cloud bridge: old keys through the alias map, config name resolver ---
-# shellcheck source=scripts/lib/names.sh
-. "$HERE/../lib/names.sh"
 BR=$(mktemp -d)
 mkdir -p "$BR/skills/aeon-update" "$BR/skills/diel-cloud-update" "$BR/skills/weekly-aeoncard" "$BR/skills/aeon-doctor"
 for d in aeon-update diel-cloud-update weekly-aeoncard aeon-doctor; do echo "# $d" > "$BR/skills/$d/SKILL.md"; done
