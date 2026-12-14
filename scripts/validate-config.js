@@ -58,9 +58,17 @@ const NAMES_SH = path.join(ROOT, 'scripts', 'lib', 'names.sh');
 const ALIASES_FILE = path.join(ROOT, 'scripts', 'lib', 'skill-aliases.json');
 
 // The two config file names, read from scripts/lib/names.sh so there is one
-// source for them.
+// source for them. Falls back to the built-in names when the file cannot be
+// read (a fork synced before scripts/lib existed, or a bundled copy of this
+// script, such as the dashboard build, where ROOT is not the repo).
+const CONFIG_NAMES_BUILTIN = { legacy: 'aeon.yml', next: 'diel-cloud.yml' };
 function configNames() {
-  const sh = fs.readFileSync(NAMES_SH, 'utf8');
+  let sh;
+  try {
+    sh = fs.readFileSync(NAMES_SH, 'utf8');
+  } catch {
+    return CONFIG_NAMES_BUILTIN;
+  }
   const get = (k) => {
     const m = sh.match(new RegExp('^DIELCLOUD_CONFIG_' + k + '=(\\S+)$', 'm'));
     if (!m) throw new Error('scripts/lib/names.sh has no DIELCLOUD_CONFIG_' + k);
