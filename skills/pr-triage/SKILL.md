@@ -28,7 +28,7 @@ Everything else is **external** and gets triaged.
 ```markdown
 # Watched Repos
 - aeonfun/diel-cloud
-- aeonfun/aeon-agent
+- aeonfun/diel-cloud-aeon
 
 ## Trusted Authors
 - alice
