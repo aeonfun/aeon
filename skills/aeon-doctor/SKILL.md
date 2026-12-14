@@ -22,6 +22,12 @@ You do **not** fix anything — a diagnostic that inspects config must never mut
 1. Read `memory/MEMORY.md` for context and scan the last ~3 days of `memory/logs/` — **drop any finding you already reported** so you don't re-nag a known-but-unfixed issue every run. (A finding is "the same" if it's the same check on the same skill.)
 2. Resolve scope from `${var}`: empty → all skills; a slug → restrict every check to that skill (skip fleet-wide-only checks like duplicate-key detection unless they touch the target).
 3. Every check below is a **pure local file read** - `grep`, `sort`, and `node` (inline or `node scripts/*.js`). This skill is `read-only`, whose tool allowlist (`scripts/skill_mode.sh`) has `grep`/`sort`/`head`/`tail`/`wc`/`cat`/`jq`/`node` but not `awk`/`sed`/`comm`/`bash`, so the checks use those. No network, no secrets, no GitHub API. If a referenced script is missing, skip that check and note it; **never let one check's failure stop the others**.
+4. **Config file.** The instance config is the file the name resolver picks (`scripts/lib/names.sh`, same rule in `scripts/validate-config.js`): `aeon.yml` while it exists, else the renamed Diel Cloud config. Print it once, and in every `grep` below read `aeon.yml` as that path (the `node` checks resolve it themselves):
+   ```bash
+   node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'
+   node -e 'const fs=require("fs");const n=require("./scripts/validate-config.js").configNames();if(fs.existsSync(n.legacy)&&fs.existsSync(n.next))console.log("both "+n.legacy+" and "+n.next+" exist; "+n.legacy+" is the one in use")'
+   ```
+   A printed "both ... exist" line is a **warn** finding (the second file is ignored; fix: remove it, or migrate to it with the update skill's migrate step). Skill names are alias-aware (`scripts/lib/skill-aliases.json`): an old key such as `aeon-doctor` and its new name count as the same skill, and either dir satisfies it.
 
 ## Steps — run every check, collect findings
 
@@ -40,19 +46,19 @@ Each printed line is an entry whose `schedule:` isn't double-quoted. **critical*
 A repeated skill name under the `skills:` map silently disables the first copy (last-wins YAML).
 ```bash
 node scripts/validate-config.js                        # authoritative — dup keys, misspelled entry keys, checkout ordering
-node -e 'const k=require("fs").readFileSync("aeon.yml","utf8").match(/^  [a-z0-9-]+:/gm)||[];const c={};for(const x of k)c[x]=(c[x]||0)+1;for(const x in c)if(c[x]>1)console.log(x.trim().slice(0,-1))'    # names appearing more than once
+node -e 'const k=require("fs").readFileSync(require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[]),"utf8").match(/^  [a-z0-9-]+:/gm)||[];const c={};for(const x of k)c[x]=(c[x]||0)+1;for(const x in c)if(c[x]>1)console.log(x.trim().slice(0,-1))'    # names appearing more than once
 ```
 Any printed name (or a dup-key error from the validator) is a finding. **critical** if either copy is enabled. Fix: remove the shadow copy.
 
 ### 3 · On disk but unconfigured — invisible skills (warn)
 A skill with a `SKILL.md` but no `aeon.yml` entry defaults to disabled, so "not configured" and "deliberately off" look identical.
 ```bash
-node -e 'const fs=require("fs");const k=new Set((fs.readFileSync("aeon.yml","utf8").match(/^  [a-z0-9-]+:/gm)||[]).map(x=>x.trim().slice(0,-1)));for(const d of fs.readdirSync("skills").sort())if(fs.existsSync("skills/"+d+"/SKILL.md")&&!k.has(d))console.log(d)'
+node -e 'const fs=require("fs");const v=require("./scripts/validate-config.js");const a=v.loadAliases();const k=new Set((fs.readFileSync(v.resolveConfigPath(".",process.env,[]),"utf8").match(/^  [a-z0-9-]+:/gm)||[]).map(x=>x.trim().slice(0,-1)));const o=d=>[d,a[d],...Object.keys(a).filter(x=>a[x]===d)].some(n=>n&&k.has(n));for(const d of fs.readdirSync("skills").sort())if(fs.existsSync("skills/"+d+"/SKILL.md")&&!o(d))console.log(d)'
 ```
 Each printed name exists on disk but has no config entry. **warn** — list them so the operator can decide (enable, or accept it's intentionally uninstalled).
 
 ### 4 · Enabled skill with no `SKILL.md` — broken entry (critical)
-The inverse: an `aeon.yml` entry pointing at a skill dir that doesn't exist. For every `enabled: true` key, confirm `skills/<key>/SKILL.md` is present. Missing → **critical** (the run fails or no-ops).
+The inverse: an `aeon.yml` entry pointing at a skill dir that doesn't exist. For every `enabled: true` key, confirm `skills/<key>/SKILL.md` is present, or the dir of its other name from the alias map (`node -p 'require("./scripts/validate-config.js").skillExists("<key>")'` prints `true` when either exists). Missing → **critical** (the run fails or no-ops).
 
 ### 5 · `requires:` entry the allowlist silently drops (warn)
 Both list forms parse — inline (`requires: [KEY?]`) and block (`- KEY` on its own line), top-level or nested under `metadata:`. What still bites is the *value*: `scripts/skill_requires.sh` injects only names matching `^[A-Z][A-Z0-9_]{2,}$` (a trailing `?` = "works better with" is allowed). An entry that fails the filter — lowercase, fewer than 3 chars, a leading digit, or stray punctuation — is silently dropped, so the skill declares a credential it never receives and fails or degrades with a confusing auth error.
@@ -133,4 +139,4 @@ Each hit → **warn**. Fix: change the Log-section heading (the instruction line
 ## Log
 
 This skill is `read-only`, so the workflow's read-only guard writes its `### aeon-doctor` log entry from your captured output; a self-written entry would be a duplicate. Don't append to `memory/logs/` yourself - put this record in your **final output** as bullets: checks run, findings by severity (or `clean`), and whether a notification was sent.
-End-states: `AEON_DOCTOR_CLEAN`, `AEON_DOCTOR_FINDINGS`, `AEON_DOCTOR_ERROR`.
+End-states: `AEON_DOCTOR_CLEAN`, `AEON_DOCTOR_FINDINGS`, `AEON_DOCTOR_ERROR` (readers also accept the Diel Cloud spelling `DIELCLOUD_DOCTOR_*`).
