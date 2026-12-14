@@ -2,7 +2,7 @@
 #
 # The skill runner moved to .github/workflows/diel-cloud.yml. This file stays
 # (at least 90 days) so every caller that still dispatches "aeon.yml" by name
-# keeps working: old dashboards, CLIs, webhook workers, Aeon Connect, minitor,
+# keeps working: old dashboards, CLIs, webhook workers, the Diel Cloud dashboard, minitor,
 # and an operator-customized scheduler or chain-runner. It only forwards a
 # workflow_dispatch to the runner with the same inputs and secrets.
 #

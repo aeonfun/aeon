@@ -5,7 +5,7 @@ description: First-run setup for the Diel Cloud plugin. Checks the connection to
 
 # Get started with Diel Cloud
 
-Diel Cloud is an agent that runs skills on a schedule with GitHub Actions in the user's own GitHub repo. This plugin connects to their Diel Cloud agent through Aeon Connect (`https://www.aeon.fun/connect/mcp`).
+Diel Cloud is an agent that runs skills on a schedule with GitHub Actions in the user's own GitHub repo. This plugin connects to their Diel Cloud agent through the Diel Cloud hosted MCP server (`https://www.aeon.fun/connect/mcp`).
 
 ## 1. Check the connection
 
@@ -55,5 +55,5 @@ Tell the user what they can ask from now on, for example:
 ## Rules
 
 - `update_skill`, `update_strategy`, `update_soul`, `install_pack` (it opens a pull request), `switch_instance`, `update_instance_settings` and the settings switches change the user's setup. Say what will change and get a yes before calling them.
-- Never ask for API keys, tokens or secrets. `setup_status` shows key names only; keys are added in Aeon Connect, not in chat.
+- Never ask for API keys, tokens or secrets. `setup_status` shows key names only; keys are added in the Diel Cloud dashboard, not in chat.
 - If a Diel Cloud tool fails or answers wrong, `send_feedback` reports it to the Diel Cloud team (pass `run_id` for a failed run). Tell the user what you sent; never include secrets.

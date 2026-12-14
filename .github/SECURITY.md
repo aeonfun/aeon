@@ -90,16 +90,16 @@ injection — see the `## Security` section of [`CLAUDE.md`](../CLAUDE.md).
   skills use an optional `GH_GLOBAL` token (a classic PAT with `repo` +
   `workflow`, see [Cross-repo access](../docs/CONFIGURATION.md#cross-repo-access));
   leave it unset if you don't run those skills.
-- Instances set up with [Aeon Connect](https://www.aeon.fun/connect) are driven
-  through the Aeon Connect GitHub App, installed on that one repo only. Keys you
-  connect are encrypted straight into the repo's Actions secrets; Aeon Connect
-  does not store them.
+- Instances set up with [the Diel Cloud dashboard](https://www.aeon.fun/connect)
+  are driven through the Diel Cloud GitHub App, installed on that one repo only.
+  Keys you connect are encrypted straight into the repo's Actions secrets; the
+  Diel Cloud dashboard does not store them.
 - The hosted MCP server at [www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)
   uses OAuth 2.1 with GitHub sign-in. A client reaches only the repos you
-  approve, through the same Aeon Connect GitHub App. Its write tools
+  approve, through the same Diel Cloud GitHub App. Its write tools
   (`run_skill`, `update_skill`, `update_strategy`, `update_soul`,
   `install_pack`) act on that repo. Secret values are never readable or
-  writable over it. To cut access at once, uninstall the Aeon Connect GitHub
+  writable over it. To cut access at once, uninstall the Diel Cloud GitHub
   App or remove the repo from it; otherwise unused access expires after 30
   days.
 - A public instance's `memory/`, `output/`, and run logs are public. To keep

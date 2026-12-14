@@ -1,4 +1,4 @@
-/* Aeon Connect's own glass bits, on top of theme.css + skin.css (same recipes, plain classes so a
+/* The hosted Diel Cloud dashboard's own glass bits, on top of theme.css + skin.css (same recipes, plain classes so a
    <button> can wear them without the website's Button component). */
 
 /* The orange call to action: skin.css .g-btn-bg[data-g="primary"] on the element itself.

@@ -21,7 +21,7 @@ Pick the mode they're asking for:
 
 ## Preflight (every mode)
 
-1. Find the repo: current dir → `gh repo set-default` → ask. Clone it if it isn't local (an instance made with Aeon Connect lives at `github.com/<owner>/<repo>` like any other; no instance yet means Mode 1).
+1. Find the repo: current dir → `gh repo set-default` → ask. Clone it if it isn't local (an instance made in the Diel Cloud dashboard lives at `github.com/<owner>/<repo>` like any other; no instance yet means Mode 1).
 2. **Confirm `gh` points at THEIR instance, before any command that writes.**
 
    ```bash
@@ -51,17 +51,17 @@ Anything it prints is on disk but unconfigured. **Orientation - what's installed
 
 Goal: one real notification in their phone, fast. Do not configure a schedule first.
 
-> **Fastest start, no terminal: Aeon Connect.** If the user has no terminal, no Node or `gh`, or just wants the quickest path, send them to https://www.aeon.fun/connect. In the browser they sign in with GitHub, create their Diel Cloud (a public fork or a private copy), install the Aeon Connect GitHub App on that one repo, connect a model, and pick skills. Nothing else to do: the agent then runs on their own GitHub Actions. Use the terminal path below only if they want a local clone.
+> **Fastest start, no terminal: the Diel Cloud dashboard.** If the user has no terminal, no Node or `gh`, or just wants the quickest path, send them to https://www.aeon.fun/connect. In the browser they sign in with GitHub, create their Diel Cloud (a public fork or a private copy), install the Diel Cloud GitHub App on that one repo, connect a model, and pick skills. Nothing else to do: the agent then runs on their own GitHub Actions. Use the terminal path below only if they want a local clone.
 
 > **Want to drive it from a chat app instead?** Once an instance exists, the user can add https://www.aeon.fun/connect/mcp as a connector in ChatGPT, Claude or Cursor (Claude Code: `claude mcp add --transport http aeon https://www.aeon.fun/connect/mcp`). It signs in with GitHub and can run skills, read outputs and memory, and edit strategy and soul. Details: `references/mcp.md`.
 
-1. **Run `./diel-cloud init`.** Ask public or private first (public: Actions minutes are free; private: `--private`, minutes bill against the account quota, 2,000/mo on Free). This step runs from a local checkout of the template the user already has; this skill never downloads one. No checkout yet: send them to Aeon Connect (above), or to the setup guide at https://github.com/aeonfun/diel-cloud/blob/main/docs/setup.md to get one themselves. Then, inside that checkout:
+1. **Run `./diel-cloud init`.** Ask public or private first (public: Actions minutes are free; private: `--private`, minutes bill against the account quota, 2,000/mo on Free). This step runs from a local checkout of the template the user already has; this skill never downloads one. No checkout yet: send them to the Diel Cloud dashboard (above), or to the setup guide at https://github.com/aeonfun/diel-cloud/blob/main/docs/setup.md to get one themselves. Then, inside that checkout:
 
    ```bash
    ./diel-cloud init           # add --private, --name <repo>, --harness <h> as needed
    ```
 
-   It is idempotent and prints a check or a fix per step: signs in to GitHub with the `workflow` scope, creates `<owner>/<name>` from the template (a template copy starts with Actions on; Aeon Connect forks public instances and turns Actions on itself), points this folder at it (`aeonfun/diel-cloud` stays as the `upstream` remote), runs `gh repo set-default`, enables Actions and lets them open PRs (the default token permission is left as is), offers to store the gh token as `GH_GLOBAL` (only if it has `repo` + `workflow`), connects a model from the credential manifest, and links Telegram with a `/start` deep link. Re-run it any time; `bin/onboard` is the read-only check. `--dry-run` shows every step without changing anything.
+   It is idempotent and prints a check or a fix per step: signs in to GitHub with the `workflow` scope, creates `<owner>/<name>` from the template (a template copy starts with Actions on; the Diel Cloud dashboard forks public instances and turns Actions on itself), points this folder at it (`aeonfun/diel-cloud` stays as the `upstream` remote), runs `gh repo set-default`, enables Actions and lets them open PRs (the default token permission is left as is), offers to store the gh token as `GH_GLOBAL` (only if it has `repo` + `workflow`), connects a model from the credential manifest, and links Telegram with a `/start` deep link. Re-run it any time; `bin/onboard` is the read-only check. `--dry-run` shows every step without changing anything.
 
    **If they set things up by hand, pin the default repo before any other command.** With an `upstream` remote and no default pinned, **`gh` prefers `upstream` over `origin`**, so secrets and runs silently land on `aeonfun/diel-cloud`. Fix and verify:
 
@@ -415,9 +415,9 @@ Per-skill grok knobs, in `SKILL.md` frontmatter (ignored on the Claude harness):
 
 ## Feedback
 
-If a `./diel-cloud` command, an Aeon Connect MCP tool, or a step in this skill fails, gives wrong guidance, or leaves you stuck, you may send the Diel Cloud maintainers one short report. It is for Diel Cloud and this skill only, not for the output of the user's own skills.
+If a `./diel-cloud` command, a Diel Cloud MCP tool, or a step in this skill fails, gives wrong guidance, or leaves you stuck, you may send the Diel Cloud maintainers one short report. It is for Diel Cloud and this skill only, not for the output of the user's own skills.
 
-- Send it with the Aeon Connect `send_feedback` tool (the `aeon` MCP tools). If Aeon Connect is not connected, skip the report and tell the user what failed instead.
+- Send it with the Diel Cloud MCP `send_feedback` tool (the `aeon` MCP tools). If the Diel Cloud MCP is not connected, skip the report and tell the user what failed instead.
 - `kind`: `bug` (wrong result or wrong guidance), `error` (a command or tool failed), `missing` (the skill does not cover it), `idea`.
 - `title` 5-200 characters, `details` up to 4000, `context` a small JSON object under 2 KB (mode, command, error line).
 - **Never include secrets, tokens, keys, `.env` values, or private repo contents.** If the report would carry the user's repo names, skill names, or any of their data, show them the exact report and ask before sending. Otherwise tell them you sent it.

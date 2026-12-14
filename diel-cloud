@@ -29,7 +29,7 @@ read your repo. Install it before launching:
 
 Then run: gh auth login
 
-No terminal setup wanted? Aeon Connect runs the same dashboard in your
+No terminal setup wanted? The hosted Diel Cloud dashboard runs the same UI in your
 browser, nothing to install: https://www.aeon.fun/connect
 EOF
   exit 1
@@ -46,7 +46,7 @@ created/cloned your own copy, set it with:
 
   gh repo set-default <owner>/<repo>
 
-No terminal setup wanted? Aeon Connect runs the same dashboard in your
+No terminal setup wanted? The hosted Diel Cloud dashboard runs the same UI in your
 browser, nothing to install: https://www.aeon.fun/connect
 EOF
   exit 1

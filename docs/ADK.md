@@ -12,7 +12,7 @@ The **Diel Cloud Developer Kit (ADK)** is for developers building **on top of** 
 2. **Driving skills** - discover, run, schedule, and credential skills over the GitHub API.
 3. **Linking your product** - ship your own skills so every Diel Cloud instance can talk to your service.
 
-The patterns here come from a production hosted multi-tenant dashboard built exactly this way: [Aeon Connect](https://www.aeon.fun/connect), where anyone can sign in with GitHub, create an instance, and drive it from the browser - treat it as the reference implementation throughout.
+The patterns here come from a production hosted multi-tenant dashboard built exactly this way: [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect), where anyone can sign in with GitHub, create an instance, and drive it from the browser - treat it as the reference implementation throughout.
 
 ---
 
@@ -343,7 +343,7 @@ Total infrastructure on your side: one GitHub App and a session store. No agent 
 
 ### 5.4 Other entry points worth knowing
 
-- **Hosted MCP server** ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) - Aeon Connect's remote MCP server (Streamable HTTP, OAuth 2.1 with GitHub sign-in): users drive their own instance from ChatGPT, Claude, Claude Code or Cursor, with runs on the instance's own GitHub Actions. Secret values are never readable or writable over it.
+- **Hosted MCP server** ([www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp)) - the Diel Cloud dashboard's remote MCP server (Streamable HTTP, OAuth 2.1 with GitHub sign-in): users drive their own instance from ChatGPT, Claude, Claude Code or Cursor, with runs on the instance's own GitHub Actions. Secret values are never readable or writable over it.
 - **Local MCP server** ([`apps/mcp-server`](../apps/mcp-server/README.md)) - every skill as a `diel-cloud-<slug>` tool in Claude Desktop/Code; the local, push-button complement to your hosted integration.
 - **`ai-build` label** - label any GitHub issue `ai-build` and the agent implements it and opens a PR; your app can create labeled issues to request work.
 - **Telegram instant mode** ([`apps/webhook`](../apps/webhook/README.md)) - ~1s command replies via a Cloudflare Worker, if your product fronts a chat surface.

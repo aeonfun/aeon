@@ -173,7 +173,7 @@ One classic PAT covers the whole instance - no separate read or secrets PAT is n
 - **`repo`** - cross-repo and private-repo read/write, repository security advisories + private vulnerability reports (the disclosure/PVR skills), and writing Actions secrets back (the OAuth-MCP / Grok refresh path).
 - **`workflow`** - required only for skills that push changes under `.github/workflows/` (`diel-cloud-update`, `spawn-instance`, `auto-workflow`); without it those pushes 403.
 
-Instances set up with [Aeon Connect](https://www.aeon.fun/connect) don't need it to get started: the dashboard reaches the repo through the Aeon Connect GitHub App and runs use `GITHUB_TOKEN`. Add `GH_GLOBAL` there (Settings) only when you turn on a cross-repo skill. From the terminal, the quickest way to set it: `./diel-cloud init` (or `./diel-cloud auth --github`) copies your `gh` login token into `GH_GLOBAL`, after checking it carries `repo` + `workflow` (`gh auth refresh -h github.com -s repo,workflow` adds them). A gh login token works like a classic PAT, but GitHub revokes it after a year without use, or when more than 10 tokens exist for the same user, app and scopes (each `gh auth login` mints one). That is fine to get started; for an instance that should run for months, create a **dedicated classic PAT** (`repo` + `workflow`) and set it with `./diel-cloud secrets set GH_GLOBAL --stdin`.
+Instances set up with [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect) don't need it to get started: the dashboard reaches the repo through the Diel Cloud GitHub App and runs use `GITHUB_TOKEN`. Add `GH_GLOBAL` there (Settings) only when you turn on a cross-repo skill. From the terminal, the quickest way to set it: `./diel-cloud init` (or `./diel-cloud auth --github`) copies your `gh` login token into `GH_GLOBAL`, after checking it carries `repo` + `workflow` (`gh auth refresh -h github.com -s repo,workflow` adds them). A gh login token works like a classic PAT, but GitHub revokes it after a year without use, or when more than 10 tokens exist for the same user, app and scopes (each `gh auth login` mints one). That is fine to get started; for an instance that should run for months, create a **dedicated classic PAT** (`repo` + `workflow`) and set it with `./diel-cloud secrets set GH_GLOBAL --stdin`.
 
 **`GH_SECRETS_PAT` is optional.** The two paths that write rotated logins back as secrets (MCP OAuth refresh, grok's X login) try `GH_SECRETS_PAT` first and fall back to `GH_GLOBAL`. Set it only to keep that secrets-write power on a separate token (a fine-grained PAT with **Secrets: read/write** on this repo).
 
@@ -265,8 +265,8 @@ The gate also rejects state-changing requests whose `Origin` isn't allowlisted, 
 
 This repo is a public template; your instance is your own repo next to it. Pick its visibility for what it holds:
 
-- **Public** (free Actions minutes; memory, articles, and run logs are public). [Aeon Connect](https://www.aeon.fun/connect) makes it a real fork of `aeonfun/diel-cloud` and turns Actions on for you. By hand, use the template, or fork and enable workflows in the fork's Actions tab (forks start with Actions off).
-- **Private** (memory, articles, and logs stay private; runs use your own Actions minutes). GitHub does not allow a private fork of a public repo, so this is a copy: Aeon Connect generates it from the template, `./diel-cloud init --private` does the same, or click **Use this template** and pick Private.
+- **Public** (free Actions minutes; memory, articles, and run logs are public). [The hosted Diel Cloud dashboard](https://www.aeon.fun/connect) makes it a real fork of `aeonfun/diel-cloud` and turns Actions on for you. By hand, use the template, or fork and enable workflows in the fork's Actions tab (forks start with Actions off).
+- **Private** (memory, articles, and logs stay private; runs use your own Actions minutes). GitHub does not allow a private fork of a public repo, so this is a copy: the hosted Diel Cloud dashboard generates it from the template, `./diel-cloud init --private` does the same, or click **Use this template** and pick Private.
 
 API keys stay private either way: they are encrypted repo secrets, never files.
 
@@ -317,7 +317,7 @@ Private repos: Free plan = 2,000 min/mo, Pro/Team = 3,000 + $0.008/min overage. 
 
 ## Authentication
 
-Diel Cloud needs **at least one** way to reach a model. Add it with **Connect a model** in the dashboard (in [Aeon Connect](https://www.aeon.fun/connect) or the local `./diel-cloud` dashboard), or from the terminal with `./diel-cloud auth`:
+Diel Cloud needs **at least one** way to reach a model. Add it with **Connect a model** in the dashboard (in [the hosted Diel Cloud dashboard](https://www.aeon.fun/connect) or the local `./diel-cloud` dashboard), or from the terminal with `./diel-cloud auth`:
 
 - **A Claude subscription** - one-click OAuth, or `claude setup-token` on the CLI (prints an `sk-ant-oat01-…` token, valid 1 year).
 - **An API key** - Anthropic, Anthropic-compatible, or an [LLM gateway](#llm-gateways) key (Bankr, OpenRouter, Surplus, Venice, UsePod). Paste it and the provider is auto-detected from its prefix.

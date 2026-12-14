@@ -5,7 +5,7 @@
 //   1. GitHub CLI: installed, signed in, token carries repo + workflow
 //   2. Your instance repo: created from the aeonfun/diel-cloud TEMPLATE (a template
 //      copy starts with Actions on and is not limited to one fork per account;
-//      Aeon Connect forks public instances and turns Actions on itself), and
+//      the Diel Cloud dashboard forks public instances and turns Actions on itself), and
 //      this folder pointed at it
 //   3. gh default repo = your instance (secrets never land on aeonfun/diel-cloud)
 //   4. Actions enabled + Actions may open PRs (the default token is left as is)
@@ -64,7 +64,7 @@ Options:
 Each step prints a check (${'✓'}) or what it fixed. Run bin/onboard any time for a
 read-only health check.
 
-No terminal setup wanted? Aeon Connect does the same in the browser:
+No terminal setup wanted? The Diel Cloud dashboard does the same in the browser:
 https://www.aeon.fun/connect`
 
 const TEMPLATE = 'aeonfun/diel-cloud'

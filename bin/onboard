@@ -325,7 +325,7 @@ if [[ -n "$REPO_SLUG" && "$GH_READY" == "true" ]]; then
     emit pass "GitHub Actions" "messages.yml has run at least once" ""
   else
     emit warn "GitHub Actions" "no runs yet for messages.yml" \
-      "./diel-cloud init (or Aeon Connect) enables Actions for you. Forks start with Actions off: open https://github.com/$REPO_SLUG/actions and enable workflows (or Settings -> Actions -> General)."
+      "./diel-cloud init (or the Diel Cloud dashboard) enables Actions for you. Forks start with Actions off: open https://github.com/$REPO_SLUG/actions and enable workflows (or Settings -> Actions -> General)."
   fi
 else
   emit warn "GitHub Actions" "could not query run history" \

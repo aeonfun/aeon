@@ -37,7 +37,7 @@ at your instance repo when it asks.
 
 ## Connect your agent
 
-The plugin also connects to your agent through Aeon Connect's hosted MCP server,
+The plugin also connects to your agent through the Diel Cloud hosted MCP server,
 `https://www.aeon.fun/connect/mcp`. Sign in with GitHub and pick your agent repo;
 from then on you can ask, from any chat:
 
@@ -71,7 +71,7 @@ checks the connection, says what setup is missing, and runs a first skill with y
 - The [GitHub CLI](https://cli.github.com/) (`gh`) authenticated - the skill drives
   everything through `gh`, the same way the dashboard does.
 - A Diel Cloud instance repo to operate on. No instance yet? Create one in the browser
-  with [Aeon Connect](https://www.aeon.fun/connect), or follow the
+  with [the Diel Cloud dashboard](https://www.aeon.fun/connect), or follow the
   [setup guide](https://github.com/aeonfun/diel-cloud/blob/main/docs/setup.md).
 
 Everything the skill does is plain `gh` + `./diel-cloud` commands, so nothing about it is

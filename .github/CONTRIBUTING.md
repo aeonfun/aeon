@@ -15,7 +15,7 @@ Most contributions fall into one of three buckets, each with its own checklist b
 ## Before you start
 
 - **Fork to contribute.** PRs come from a fork (`gh repo fork aeonfun/diel-cloud --clone`).
-  Just want to run an agent? Use [Aeon Connect](https://www.aeon.fun/connect)
+  Just want to run an agent? Use [Diel Cloud in your browser](https://www.aeon.fun/connect)
   (browser) or `./diel-cloud init` (terminal) instead; open PRs back here for changes
   that benefit everyone.
 - **Branch from `main`.** Never push to `main`. Use a descriptive branch name
@@ -153,7 +153,7 @@ skills/                  ← each skill is a SKILL.md prompt file (`category:` =
 apps/                    ← standalone sub-projects, each with its own package.json
   dashboard/             ← local web UI (Next.js + json-render feed)
   cli/                   ← headless CLI (`./diel-cloud <command>`) — the dashboard's features as commands
-  mcp-server/            ← local stdio MCP server (the hosted one lives in Aeon Connect)
+  mcp-server/            ← local stdio MCP server (the hosted one lives in the Diel Cloud dashboard)
   webhook/               ← Telegram instant-mode Cloudflare Worker (~1s delivery)
 memory/                  ← durable memory the agent reads/writes across runs
   MEMORY.md              ← goals, active topics, pointers

@@ -6,14 +6,14 @@ Expose every Diel Cloud skill as a [Model Context Protocol](https://modelcontext
 
 There are two Diel Cloud MCP servers. Pick the one that fits:
 
-| | Hosted (Aeon Connect) | Local (this app) |
+| | Hosted (Diel Cloud dashboard) | Local (this app) |
 |---|---|---|
 | **Add it with** | `https://www.aeon.fun/connect/mcp` as a connector | `bin/add-mcp` |
 | **Transport** | Streamable HTTP, OAuth 2.1 with GitHub sign-in | stdio |
 | **Works in** | ChatGPT, Claude, Claude Code, Cursor, any remote MCP client | Claude Code, Claude Desktop |
 | **Runs skills on** | your repo's own GitHub Actions | your machine, through `harness-adapter/run-harness` |
 | **Tools** | about 20: list and run skills, read runs, output and memory, edit skills, strategy and soul, check setup, install packs, switch between your Diel Cloud repos | one `diel-cloud-<slug>` tool per skill |
-| **Needs** | a Diel Cloud repo with the Aeon Connect GitHub App installed | a clone of your repo, Node 20+, a harness CLI signed in, and the keys your skills use |
+| **Needs** | a Diel Cloud repo with the Diel Cloud GitHub App installed | a clone of your repo, Node 20+, a harness CLI signed in, and the keys your skills use |
 
 **Hosted how-to.** Add `https://www.aeon.fun/connect/mcp` as a custom connector (custom MCP server) in ChatGPT, Claude or Cursor. In Claude Code:
 

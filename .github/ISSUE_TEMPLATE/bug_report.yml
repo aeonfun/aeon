@@ -54,7 +54,7 @@ body:
       options:
         - "GitHub Actions (scheduled / cron)"
         - "Run now (dashboard)"
-        - "Hosted (Aeon Connect, www.aeon.fun/connect)"
+        - "Hosted (Diel Cloud dashboard, www.aeon.fun/connect)"
         - "Local (./diel-cloud)"
         - "Other / not sure"
     validations:

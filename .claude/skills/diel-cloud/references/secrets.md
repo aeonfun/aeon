@@ -38,7 +38,7 @@ The first two are the direct-to-Anthropic options; the rest are gateways. Settin
 
 | Secret | Where to get it |
 |---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Run `claude setup-token` locally → paste the `sk-ant-oat01-…` (valid 1 year). Or press **Connect a model** in the dashboard (Aeon Connect at https://www.aeon.fun/connect, or the local `./diel-cloud`). Runs on your Pro/Max subscription, no per-token billing |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Run `claude setup-token` locally → paste the `sk-ant-oat01-…` (valid 1 year). Or press **Connect a model** in the dashboard (the hosted Diel Cloud dashboard at https://www.aeon.fun/connect, or the local `./diel-cloud`). Runs on your Pro/Max subscription, no per-token billing |
 | `ANTHROPIC_API_KEY` | console.anthropic.com - pay-as-you-go `sk-ant-…`. Also accepts any Anthropic-compatible key for a proxy |
 | `OPENROUTER_API_KEY` | openrouter.ai/keys - `sk-or-…` |
 | `BANKR_LLM_KEY` | bankr.bot/api-keys - `bk_…`, discounted Opus |
