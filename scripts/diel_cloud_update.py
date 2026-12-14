@@ -1069,6 +1069,346 @@ def cmd_apply(_args):
     print(json.dumps(result, indent=1))
 
 
+# --- migrate (M, fork_migration M5) -------------------------------------------
+
+LEGACY_WORKFLOW = ".github/workflows/aeon.yml"
+NEW_WORKFLOW = ".github/workflows/diel-cloud.yml"
+PARKED_WORKFLOW = ".github/workflows/aeon.yml.edited"
+SHIM_MARKER = "# diel-cloud: legacy dispatch shim"
+CLAUDE_OLD, CLAUDE_NEW = names.OPERATOR_SKILL_DIRS
+MIGRATE_BRANCH = "diel-cloud-update/migrate"
+CONFIG_OVERRIDES = ("DIELCLOUD_CONFIG", "AEON_YML_PATH", "AEON_YML")
+# Kept by name on purpose (keep list): onchain fee names and a community pack's secret.
+KEPT_ENV = ("AEON_FEE_", "AEON_X402_")
+# Text the rename changed in the runner workflow. Both sides of the carry merge get
+# it, so the 3-way merge sees only the operator's edits, not the rename itself.
+WORKFLOW_NAME_MAP = (
+    ("Aeon · Skill Runner", "Diel Cloud · Skill Runner"),
+    (LEGACY_WORKFLOW, NEW_WORKFLOW),
+    ("aeon-update", "diel-cloud-update"),
+    ("aeon-doctor", "diel-cloud-doctor"),
+    ("weekly-aeoncard", "weekly-card"),
+)
+# Config sections whose keys or values name skills.
+SKILL_SECTIONS = ("skills", "reactive", "chains")
+
+
+def _split_comment(line):
+    """(code, comment) with the comment starting at the first # outside quotes
+    that opens the line or follows whitespace (YAML's rule)."""
+    q = None
+    for i, ch in enumerate(line):
+        if q:
+            if ch == q:
+                q = None
+        elif ch in "\"'":
+            q = ch
+        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i], line[i:]
+    return line, ""
+
+
+def rename_config_keys(text, aliases):
+    """Old skill keys -> new ones in skills:, reactive: and chains:, as a line
+    edit that keeps every comment and the rest of the file byte for byte.
+    Returns (new_text, renamed [old], skipped [old]): an old key whose new key is
+    already under skills: is left alone (both-skill-keys)."""
+    lines = text.splitlines(True)
+    present = set()
+    section = None
+    for ln in lines:
+        code, _ = _split_comment(ln)
+        m = re.match(r"^([A-Za-z_][\w-]*)\s*:", code)
+        if m:
+            section = m.group(1)
+            continue
+        if section == "skills":
+            k = re.match(r"^  ([A-Za-z0-9_-]+)\s*:", code)
+            if k:
+                present.add(k.group(1))
+    skipped = sorted(o for o, n in aliases.items() if o in present and n in present)
+    live = {o: n for o, n in aliases.items() if o not in skipped}
+    if not live:
+        return text, [], skipped
+    names_re = "|".join(re.escape(o) for o in sorted(live, key=len, reverse=True))
+    edge = r"(?![A-Za-z0-9_-])"
+    key_re = re.compile(rf"^(  )({names_re}){edge}(\s*:)")
+    value_re = re.compile(rf"(\b(?:skill|on)\s*:\s*[\"']?)({names_re}){edge}")
+    list_re = re.compile(r"(\b(?:parallel|consume)\s*:\s*\[)([^\]]*)(\])")
+    item_re = re.compile(rf"(^|,)(\s*[\"']?)({names_re}){edge}")
+    block_item_re = re.compile(rf"^(\s+-\s+[\"']?)({names_re}){edge}([\"']?\s*)$")
+    renamed = set()
+
+    def sub(rx, s, g):
+        def f(m):
+            renamed.add(m.group(g))
+            return m.group(0)[:m.start(g) - m.start(0)] + live[m.group(g)] + m.group(0)[m.end(g) - m.start(0):]
+        return rx.sub(f, s)
+
+    out, section = [], None
+    for ln in lines:
+        code, comment = _split_comment(ln.rstrip("\r\n"))
+        eol = ln[len(ln.rstrip("\r\n")):]
+        m = re.match(r"^([A-Za-z_][\w-]*)\s*:", code)
+        if m:
+            section = m.group(1)
+        elif section in SKILL_SECTIONS and code.strip():
+            if section in ("skills", "reactive"):
+                code = sub(key_re, code, 2)
+            if section in ("reactive", "chains"):
+                code = sub(value_re, code, 2)
+                code = list_re.sub(lambda lm: lm.group(1) + sub(item_re, lm.group(2), 3) + lm.group(3), code)
+                code = sub(block_item_re, code, 2)
+        out.append(code + comment + eol)
+    return "".join(out), sorted(renamed), skipped
+
+
+def _tracked(path):
+    return run(["git", "ls-files", "--error-unmatch", "--", path]).returncode == 0
+
+
+def _repo_names():
+    """AEON_* secret and variable names on this repo (advisory). None when unreadable."""
+    forced = names.env("UPDATE_REPO_NAMES")
+    if forced is not None:
+        found = [] if forced == "none" else [s.strip() for s in forced.split(",") if s.strip()]
+    else:
+        found = []
+        for kind in ("secret", "variable"):
+            p = run(["gh", kind, "list", "--json", "name", "-q", ".[].name"])
+            if p.returncode != 0:
+                return None
+            found += p.stdout.decode().split()
+    return sorted({n for n in found if n.startswith("AEON_") and not n.startswith(KEPT_ENV)})
+
+
+def _map_names(data):
+    t = data.decode(errors="replace")
+    for old, new in WORKFLOW_NAME_MAP:
+        t = t.replace(old, new)
+    return t.encode()
+
+
+def _carry_workflow(up, head, head_tree, work):
+    """Step 6: carry an edited non-shim aeon.yml runner into diel-cloud.yml.
+    Returns (files {path: bytes|None}, moves [(src, dst)], manual or None)."""
+    local = Path(LEGACY_WORKFLOW).read_bytes()
+    if not os.path.isfile(NEW_WORKFLOW):
+        return {}, [], {"item": LEGACY_WORKFLOW, "reason": "no-new-workflow",
+                        "detail": f"{NEW_WORKFLOW} is missing: run a sync first"}
+    try:
+        hist = up.blob_history([LEGACY_WORKFLOW], head).get(LEGACY_WORKFLOW, set())
+        versions = []
+        for sha in sorted(hist):
+            data = up.blob(sha)
+            if SHIM_MARKER.encode() not in data:
+                versions.append(data)
+    except RuntimeError as e:
+        return {}, [], {"item": LEGACY_WORKFLOW, "reason": "upstream-unreadable", "detail": str(e)[-200:]}
+    if not versions:
+        return {}, [], {"item": LEGACY_WORKFLOW, "reason": "no-upstream-base",
+                        "detail": "no older upstream runner to merge the edits against"}
+    # The upstream version the operator started from is the one closest to their copy.
+    text = local.decode(errors="replace")
+    base = max(versions, key=lambda v: difflib.SequenceMatcher(None, v.decode(errors="replace"), text).ratio())
+    shim = None
+    if LEGACY_WORKFLOW in head_tree:
+        shim = up.blob(head_tree[LEGACY_WORKFLOW][1])
+        if SHIM_MARKER.encode() not in shim:
+            shim = None
+    d = work / "migrate"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "base").write_bytes(_map_names(base))
+    (d / "edited").write_bytes(_map_names(local))
+    (d / "current").write_bytes(Path(NEW_WORKFLOW).read_bytes())
+    p = run(["git", "merge-file", "-p", "--diff3", "-L", NEW_WORKFLOW, "-L", "upstream base", "-L", LEGACY_WORKFLOW,
+             str(d / "current"), str(d / "base"), str(d / "edited")])
+    if p.returncode != 0 or not parses(NEW_WORKFLOW, p.stdout):
+        (d / "workflow-conflict.diff").write_bytes(p.stdout)
+        return {}, [], {"item": LEGACY_WORKFLOW, "reason": "workflow-edits-overlap",
+                        "detail": f"your edits overlap upstream changes; {LEGACY_WORKFLOW} keeps running issue events "
+                                  f"until you move them by hand (merge output: {d / 'workflow-conflict.diff'})"}
+    files = {}
+    if p.stdout != Path(NEW_WORKFLOW).read_bytes():
+        files[NEW_WORKFLOW] = p.stdout
+    moves = [(LEGACY_WORKFLOW, PARKED_WORKFLOW)]
+    if shim is not None:
+        files[LEGACY_WORKFLOW] = shim
+    return files, moves, None
+
+
+def cmd_migrate(args):
+    work = work_dir()
+    work.mkdir(parents=True, exist_ok=True)
+    up = upstream_backend(args.upstream)
+    if not args.dry_run:
+        branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.decode().strip()
+        if not branch.startswith(MIGRATE_BRANCH):
+            die(f"on branch {branch!r}: check out {MIGRATE_BRANCH}-names first, or pass --dry-run")
+    try:
+        head_tree = up.tree(args.head)
+    except RuntimeError as e:
+        die(str(e))
+    aliases = names.load_aliases(".")
+    moved, manual, conflicts = [], [], []
+    files, moves, removes = {}, [], []
+    override = next((k for k in CONFIG_OVERRIDES if os.environ.get(k)), None)
+    legacy_cfg, new_cfg = names.CONFIG_LEGACY, names.CONFIG_NEW
+
+    # (1) config
+    cfg = config_file()
+    if override:
+        if os.path.isfile(legacy_cfg):
+            manual.append({"item": legacy_cfg, "reason": "config-override",
+                           "detail": f"{override} is set, so the config stays where it points; rename it by hand"})
+    elif os.path.isfile(legacy_cfg):
+        if os.path.isfile(new_cfg):
+            mine = local_entry(new_cfg)[1]
+            try:
+                known = up.blob_history([new_cfg], args.head).get(new_cfg, set())
+            except RuntimeError:
+                known = set()
+            if new_cfg in head_tree:
+                known.add(head_tree[new_cfg][1])
+            if mine not in known:
+                conflicts.append({"path": new_cfg, "reason": "both-configs",
+                                  "detail": f"{legacy_cfg} (in use) and an edited {new_cfg} both exist: keep one, "
+                                            f"delete the other, and the next run migrates the rest"})
+            else:
+                removes.append(new_cfg)
+        moves.append((legacy_cfg, new_cfg))
+        moved.append({"what": "config", "from": legacy_cfg, "to": new_cfg})
+        cfg = new_cfg
+    if conflicts:
+        print(json.dumps({"status": ST + "MIGRATE_CONFLICT", "conflicts": conflicts,
+                          "note": "nothing was written"}, indent=1))
+        return
+
+    # (2) skill keys (in the file that is the config once this lands)
+    src = legacy_cfg if (moves and moves[0] == (legacy_cfg, new_cfg)) else cfg
+    in_repo = os.path.isfile(src) and not os.path.relpath(os.path.abspath(src)).startswith("..")
+    if in_repo:
+        text = Path(src).read_text()
+        new_text, renamed, skipped = rename_config_keys(text, aliases)
+        for k in skipped:
+            manual.append({"item": f"{cfg}: {k}", "reason": "both-skill-keys",
+                           "detail": f"{k} and {aliases[k]} are both configured; keep one"})
+        if renamed and not parses(cfg, new_text.encode()):
+            manual.append({"item": cfg, "reason": "skill-keys-unparsed",
+                           "detail": "renaming the old skill keys would not parse as YAML; the alias map keeps them working"})
+        elif renamed:
+            files[cfg] = new_text.encode()
+            moved += [{"what": "skill-key", "from": k, "to": aliases[k]} for k in renamed]
+
+    # (3) state file
+    old_state, new_state = names.UPDATE_STATE_LEGACY, names.UPDATE_STATE_NEW
+    if os.path.isfile(old_state):
+        if os.path.isfile(new_state):
+            removes.append(old_state)
+        else:
+            moves.append((old_state, new_state))
+        moved.append({"what": "state", "from": old_state, "to": new_state})
+
+    # (4) database (only a tracked one; an ignored local file stays, legacy-wins reads it)
+    if os.path.isfile(names.DB_LEGACY) and _tracked(names.DB_LEGACY) and not os.path.exists(names.DB_NEW):
+        moves.append((names.DB_LEGACY, names.DB_NEW))
+        moved.append({"what": "database", "from": names.DB_LEGACY, "to": names.DB_NEW})
+
+    # (5) operator skill for Claude Code
+    want = {p: v for p, v in head_tree.items() if p.startswith(CLAUDE_NEW) and v[0] != "160000"}
+    if want:
+        added = []
+        for p, (mode, sha) in sorted(want.items()):
+            if local_entry(p) is None:
+                try:
+                    files[p] = up.blob(sha)
+                except RuntimeError as e:
+                    manual.append({"item": p, "reason": "upstream-unreadable", "detail": str(e)[-200:]})
+                    continue
+                if mode == "100755":
+                    files[p] = (files[p], mode)
+                added.append(p)
+        if added:
+            moved.append({"what": "claude-skill-backfill", "from": None, "to": CLAUDE_NEW, "files": added})
+        old = [p for p in run(["git", "ls-files", "-z", "--", CLAUDE_OLD]).stdout.decode().split("\0") if p]
+        gone = [p for p in old if p not in head_tree]
+        try:
+            hist = up.blob_history(gone, args.head) if gone else {}
+        except RuntimeError:
+            hist = {}
+        drop = []
+        for p in gone:
+            if local_entry(p)[1] in hist.get(p, ()):
+                drop.append(p)
+            else:
+                manual.append({"item": p, "reason": "claude-skill-edited",
+                               "detail": f"edited copy kept; its upstream home is now {CLAUDE_NEW}"})
+        if drop:
+            removes += drop
+            moved.append({"what": "claude-skill-removed", "from": CLAUDE_OLD, "to": None, "files": drop})
+
+    # (6) an edited, non-shim runner workflow
+    scope = "not-needed"
+    if os.path.isfile(LEGACY_WORKFLOW) and SHIM_MARKER.encode() not in Path(LEGACY_WORKFLOW).read_bytes():
+        scope = "skipped" if args.skip_workflows else token_workflow_scope()
+        if scope in ("skipped", "missing"):
+            manual.append({"item": LEGACY_WORKFLOW, "reason": "needs-workflow-scope",
+                           "detail": f"carrying your workflow edits into {NEW_WORKFLOW} needs a token with workflow "
+                                     f"scope: {SCOPE_FIX}"})
+        else:
+            wf_files, wf_moves, wf_manual = _carry_workflow(up, args.head, head_tree, work)
+            if wf_manual:
+                manual.append(wf_manual)
+            else:
+                moves += wf_moves
+                files.update(wf_files)
+                moved.append({"what": "workflow", "from": LEGACY_WORKFLOW, "to": NEW_WORKFLOW,
+                              "parked": PARKED_WORKFLOW, "shim": LEGACY_WORKFLOW in wf_files})
+
+    # (7) advisory only: the workflows read both names, nothing breaks
+    advisory = _repo_names()
+    out = {"upstream": args.upstream, "head": args.head, "moved": moved, "manual": manual,
+           "advisory_names": advisory, "workflow_scope": scope}
+    if advisory is None:
+        out["advisory_note"] = "could not list repo secrets and variables (token scope); nothing depends on it"
+    if not (moves or files or removes):
+        out["status"] = ST + ("MIGRATE_MANUAL_ONLY" if manual else "MIGRATE_NOT_NEEDED")
+        print(json.dumps(out, indent=1))
+        return
+    if args.dry_run:
+        out["status"] = ST + "MIGRATE_PLANNED"
+        print(json.dumps(out, indent=1))
+        return
+
+    for p in removes:
+        if _tracked(p):
+            run(["git", "rm", "-q", "-f", "--", p], check=True)
+        elif os.path.lexists(p):
+            os.remove(p)
+    for a, b in moves:
+        if _tracked(a):
+            run(["git", "mv", "-f", "--", a, b], check=True)
+        else:
+            Path(b).parent.mkdir(parents=True, exist_ok=True)
+            os.replace(a, b)
+    for p, data in files.items():
+        mode = None
+        if isinstance(data, tuple):
+            data, mode = data
+        Path(p).parent.mkdir(parents=True, exist_ok=True)
+        Path(p).write_bytes(data)
+        if mode == "100755":
+            os.chmod(p, os.stat(p).st_mode | 0o111)
+    touched = [b for _a, b in moves] + list(files)
+    run(["git", "add", "-f", "--", *touched], check=True)
+    vc = run_tool(["node", "scripts/validate-config.js", config_file()])
+    if vc and vc["rc"] != 0:
+        out["validate_config"] = vc["out"]
+    out["status"] = ST + "MIGRATED"
+    (work / "migrate.json").write_text(json.dumps(out, indent=2))
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1077,6 +1417,11 @@ def main():
     p.add_argument("--baseline", required=True)
     p.add_argument("--head", required=True)
     sub.add_parser("apply")
+    m = sub.add_parser("migrate")
+    m.add_argument("--upstream", required=True)
+    m.add_argument("--head", required=True)
+    m.add_argument("--dry-run", action="store_true")
+    m.add_argument("--skip-workflows", action="store_true")
     args = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", getattr(args, "upstream", "a/b")):
         die("--upstream must be owner/name")
@@ -1087,7 +1432,7 @@ def main():
     if not top:
         die("not inside a git repo")
     os.chdir(top)
-    {"plan": cmd_plan, "apply": cmd_apply}[args.cmd](args)
+    {"plan": cmd_plan, "apply": cmd_apply, "migrate": cmd_migrate}[args.cmd](args)
 
 
 if __name__ == "__main__":

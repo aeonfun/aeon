@@ -29,7 +29,7 @@ def lock(*entries):
     ]}
 
 
-class DielCloudUpdateTest(unittest.TestCase):
+class Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name).resolve()
@@ -67,6 +67,8 @@ class DielCloudUpdateTest(unittest.TestCase):
         out = json.loads(p.stdout) if p.stdout.strip() else None
         return p.returncode, out, p.stderr
 
+
+class DielCloudUpdateTest(Fixture):
     def build(self):
         base_files = {
             "scripts/a.sh": "a1\n",
@@ -452,6 +454,344 @@ class DielCloudUpdateTest(unittest.TestCase):
             rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", base, "--head", head)
             self.assertEqual((rc, out["status"], out["workflow_scope"]), (0, "DIELCLOUD_UPDATE_PLANNED", want), err)
             self.assertIn(".github/workflows/run.yml", out["clean"]["CLEAN-UPDATE"])
+
+
+# --- migrate (fork_migration M5) -------------------------------------------------
+
+SHIM = "# diel-cloud: legacy dispatch shim\nname: Aeon (legacy dispatch name)\non:\n  workflow_dispatch:\njobs:\n  run:\n    uses: ./.github/workflows/diel-cloud.yml\n    secrets: inherit\n"
+
+
+def runner(name, **edits):
+    lines = [f"name: {name}", "on:", "  workflow_dispatch:", "  issues:", "jobs:", "  run:", "    runs-on: ubuntu-24.04", "    steps:"]
+    for i in range(1, 9):
+        lines += [f"      - name: step{i}", f"        run: echo {edits.get(f's{i}', f'step {i}')}"]
+    return "\n".join(lines) + "\n"
+
+
+OLD_RUNNER = runner("Aeon · Skill Runner")
+NEW_RUNNER = runner("Diel Cloud · Skill Runner", s2="step 2 upstream")
+OLD_CONFIG = ("# my config\nskills:\n  aeon-update: { enabled: true, schedule: \"0 11 * * 1\" } # weekly sync\n"
+              "  aeon-doctor: { enabled: false }\n  weekly-aeoncard: { enabled: true }\n  digest: { enabled: true }\n"
+              "reactive:\n  aeon-doctor:\n    trigger:\n      - { on: aeon-update, when: \"last_status = success\" }\n"
+              "chains:\n  weekly:\n    steps:\n      - { parallel: [aeon-doctor, digest] }\n"
+              "      - { skill: weekly-aeoncard, consume: [aeon-doctor, \"digest\"] } # aeon-update stays in comments\n"
+              "      - skill: aeon-update\n"
+              "model: claude-sonnet-5-5\n")
+NEW_CONFIG = ("# my config\nskills:\n  diel-cloud-update: { enabled: true, schedule: \"0 11 * * 1\" } # weekly sync\n"
+              "  diel-cloud-doctor: { enabled: false }\n  weekly-card: { enabled: true }\n  digest: { enabled: true }\n"
+              "reactive:\n  diel-cloud-doctor:\n    trigger:\n      - { on: diel-cloud-update, when: \"last_status = success\" }\n"
+              "chains:\n  weekly:\n    steps:\n      - { parallel: [diel-cloud-doctor, digest] }\n"
+              "      - { skill: weekly-card, consume: [diel-cloud-doctor, \"digest\"] } # aeon-update stays in comments\n"
+              "      - skill: diel-cloud-update\n"
+              "model: claude-sonnet-5-5\n")
+TEMPLATE = "skills:\n  diel-cloud-update: { enabled: false }\n"
+
+
+class MigrateBase(Fixture):
+
+    def setUp(self):
+        super().setUp()
+        self.env["DIELCLOUD_UPDATE_TOKEN_SCOPES"] = "repo, workflow"
+        self.env["DIELCLOUD_UPDATE_REPO_NAMES"] = "AEON_RUNNER,AEON_FEE_BPS,AEON_X402_WALLET_PRIVATE_KEY,XAI_API_KEY"
+
+    def build_upstream(self):
+        """BASELINE has the old names, HEAD the renamed tree with the shims."""
+        self.git(self.root, "init", "-q", "-b", "main", str(self.up))
+        self.write(self.up, {
+            "aeon.yml": "skills:\n  aeon-update: { enabled: false }\n",
+            ".github/workflows/aeon.yml": OLD_RUNNER,
+            ".claude/skills/aeon/SKILL.md": "operator skill v1\n",
+            ".claude/skills/aeon/ref.md": "ref v1\n",
+            "scripts/x.sh": "x\n",
+        })
+        self.git(self.up, "add", "-A")
+        self.git(self.up, "commit", "-qm", "old names")
+        self.base = self.git(self.up, "rev-parse", "HEAD")
+        self.write(self.up, {
+            "aeon.yml": None, "diel-cloud.yml": TEMPLATE,
+            ".github/workflows/aeon.yml": SHIM, ".github/workflows/diel-cloud.yml": NEW_RUNNER,
+            ".claude/skills/aeon/SKILL.md": None, ".claude/skills/aeon/ref.md": None,
+            ".claude/skills/diel-cloud/SKILL.md": "operator skill v2\n",
+            ".claude/skills/diel-cloud/ref.md": "ref v2\n",
+        })
+        self.git(self.up, "add", "-A")
+        self.git(self.up, "commit", "-qm", "rename")
+        self.head = self.git(self.up, "rev-parse", "HEAD")
+
+    def transitioned(self, extra=None, workflow=None):
+        """An instance after the transition sync merged: HEAD's tree plus what the
+        old script left (operator config, legacy state, the old .claude dir)."""
+        self.build_upstream()
+        self.git(self.root, "clone", "-q", str(self.up), str(self.inst))
+        files = {
+            "aeon.yml": OLD_CONFIG,
+            OLD_STATE: {"baseline_sha": self.head, "upstream": "acme/diel-cloud", "pending_conflicts": []},
+            ".claude/skills/aeon/SKILL.md": "operator skill v1\n",
+            ".claude/skills/aeon/ref.md": "ref v1\n",
+            ".claude/skills/diel-cloud/SKILL.md": None, ".claude/skills/diel-cloud/ref.md": None,
+            "aeon.db": "db\n",
+        }
+        if workflow is not None:
+            files[".github/workflows/aeon.yml"] = workflow
+        files.update(extra or {})
+        self.write(self.inst, files)
+        self.git(self.inst, "add", "-A")
+        self.git(self.inst, "commit", "-qm", "transition merged")
+
+    def migrate(self, *flags, branch=True):
+        if branch and "--dry-run" not in flags:
+            self.git(self.inst, "checkout", "-qB", "diel-cloud-update/migrate-names")
+        return self.tool("migrate", "--upstream", "acme/diel-cloud", "--head", self.head, *flags)
+
+    def staged(self):
+        return self.git(self.inst, "diff", "--cached", "--name-status", "-M")
+
+    def f(self, p):
+        return (self.inst / p).read_text()
+
+class MigrateTest(MigrateBase):
+    """`migrate` moves an instance's old names to the new ones in one staged
+    change, and every failure leaves the repo as it was (nothing staged)."""
+
+    def test_full_migrate(self):
+        self.transitioned(extra={"diel-cloud.yml": TEMPLATE})
+        rc, out, err = self.migrate("--dry-run")
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATE_PLANNED"), err)
+        self.assertEqual(self.git(self.inst, "status", "--porcelain"), "", "dry run writes nothing")
+        rc, out, err = self.migrate(branch=False)
+        self.assertEqual((rc, out["status"]), (2, "DIELCLOUD_UPDATE_ERROR"), "refuses to write on main")
+        self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
+
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        # (1) config: the template diel-cloud.yml is an upstream version, so it is replaced
+        self.assertFalse((self.inst / "aeon.yml").exists())
+        # (2) keys in skills, reactive and chains, comments and everything else kept
+        self.assertEqual(self.f("diel-cloud.yml"), NEW_CONFIG)
+        # (3) state moved, watermark untouched
+        self.assertFalse((self.inst / OLD_STATE).exists())
+        self.assertEqual(json.loads(self.f(NEW_STATE))["baseline_sha"], self.head)
+        # (4) tracked db moved
+        self.assertEqual(self.f("diel-cloud.db"), "db\n")
+        # (5) .claude backfilled from HEAD, the unedited old copy removed
+        self.assertEqual(self.f(".claude/skills/diel-cloud/SKILL.md"), "operator skill v2\n")
+        self.assertFalse((self.inst / ".claude/skills/aeon").exists())
+        # (7) advisory names: AEON_ only, kept names left out
+        self.assertEqual(out["advisory_names"], ["AEON_RUNNER"])
+        self.assertEqual(out["workflow_scope"], "not-needed", "the runner is already the shim")
+        st = self.staged()
+        for want in ("D\taeon.yml", "M\tdiel-cloud.yml", f"{OLD_STATE}\t{NEW_STATE}", "aeon.db\tdiel-cloud.db",
+                     "A\t.claude/skills/diel-cloud/ref.md", "D\t.claude/skills/aeon/ref.md"):
+            self.assertIn(want, st)
+        self.assertEqual(self.git(self.inst, "status", "--porcelain", "--untracked-files=all").count("??"), 0,
+                         "everything is staged for the one commit")
+        # idempotent: once merged, nothing is left to migrate
+        self.git(self.inst, "commit", "-qm", "migrate")
+        rc, out, err = self.migrate("--dry-run")
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATE_NOT_NEEDED"), err)
+
+    def test_config_absent_new_name(self):
+        self.transitioned(extra={"diel-cloud.yml": None})
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertEqual(self.f("diel-cloud.yml"), NEW_CONFIG)
+        self.assertRegex(self.staged(), r"(?m)^(A\tdiel-cloud\.yml|R\d+\taeon\.yml\tdiel-cloud\.yml)$")
+        self.assertIn({"what": "config", "from": "aeon.yml", "to": "diel-cloud.yml"}, out["moved"])
+
+    def test_both_configs_conflict_writes_nothing(self):
+        self.transitioned(extra={"diel-cloud.yml": "skills:\n  mine-too: { enabled: true }\n"})
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATE_CONFLICT"), err)
+        self.assertEqual([c["reason"] for c in out["conflicts"]], ["both-configs"])
+        self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
+        self.assertEqual(self.f("aeon.yml"), OLD_CONFIG)
+
+    def test_config_override_skips_move(self):
+        self.transitioned()
+        self.env["AEON_YML"] = "aeon.yml"
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertTrue((self.inst / "aeon.yml").exists())
+        self.assertEqual(self.f("diel-cloud.yml"), TEMPLATE, "the template is not touched")
+        self.assertIn("config-override", [m["reason"] for m in out["manual"]])
+        self.assertIn("diel-cloud-update:", self.f("aeon.yml"), "keys are still renamed in place")
+
+    def test_both_skill_keys_left_alone(self):
+        cfg = "skills:\n  aeon-update: { enabled: true }\n  diel-cloud-update: { enabled: false }\n  aeon-doctor: { enabled: true }\n"
+        self.transitioned(extra={"aeon.yml": cfg})
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertEqual(self.f("diel-cloud.yml"), cfg.replace("aeon-doctor", "diel-cloud-doctor"))
+        self.assertIn("both-skill-keys", [m["reason"] for m in out["manual"]])
+
+    def test_edited_claude_skill_kept(self):
+        self.transitioned(extra={".claude/skills/aeon/ref.md": "my own notes\n"})
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertEqual(self.f(".claude/skills/aeon/ref.md"), "my own notes\n")
+        self.assertFalse((self.inst / ".claude/skills/aeon/SKILL.md").exists())
+        self.assertIn("claude-skill-edited", [m["reason"] for m in out["manual"]])
+
+    def test_edited_workflow_carried(self):
+        edited = OLD_RUNNER.replace("echo step 7", "echo step 7 operator")
+        self.transitioned(workflow=edited)
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertEqual(out["workflow_scope"], "ok")
+        new = self.f(".github/workflows/diel-cloud.yml")
+        self.assertIn("echo step 7 operator", new, "operator edit carried")
+        self.assertIn("echo step 2 upstream", new, "upstream change kept")
+        self.assertIn("name: Diel Cloud · Skill Runner", new)
+        self.assertEqual(self.f(".github/workflows/aeon.yml.edited"), edited, "old copy parked")
+        self.assertEqual(self.f(".github/workflows/aeon.yml"), SHIM, "dispatch name kept as the shim")
+
+    def test_edited_workflow_overlap_untouched(self):
+        edited = OLD_RUNNER.replace("echo step 2", "echo step 2 operator")
+        self.transitioned(workflow=edited)
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+        self.assertIn("workflow-edits-overlap", [m["reason"] for m in out["manual"]])
+        self.assertEqual(self.f(".github/workflows/aeon.yml"), edited)
+        self.assertEqual(self.f(".github/workflows/diel-cloud.yml"), NEW_RUNNER)
+        self.assertFalse((self.inst / ".github/workflows/aeon.yml.edited").exists())
+        self.assertNotIn(".github/", self.staged())
+
+    def test_workflow_scope_missing_lands_the_rest(self):
+        """Without workflow scope (or with --skip-workflows) steps 1-5 still land and
+        the workflow carry is listed as manual; no workflow file is touched."""
+        edited = OLD_RUNNER.replace("echo step 7", "echo step 7 operator")
+        for flags, scopes in (((), "repo"), (("--skip-workflows",), "repo, workflow")):
+            with self.subTest(flags=flags):
+                self.tearDown()
+                self.setUp()
+                self.env["DIELCLOUD_UPDATE_TOKEN_SCOPES"] = scopes
+                self.transitioned(workflow=edited)
+                rc, out, err = self.migrate(*flags)
+                self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATED"), err)
+                self.assertIn("needs-workflow-scope", [m["reason"] for m in out["manual"]])
+                self.assertNotIn(".github/", self.staged())
+                self.assertEqual(self.f(".github/workflows/aeon.yml"), edited)
+                self.assertEqual(self.f("diel-cloud.yml"), NEW_CONFIG)
+
+    def test_only_manual_items_opens_no_pr(self):
+        edited = OLD_RUNNER.replace("echo step 2", "echo step 2 operator")
+        self.transitioned(workflow=edited, extra={
+            "aeon.yml": None, "diel-cloud.yml": "skills:\n  digest: { enabled: true }\n", OLD_STATE: None,
+            ".claude/skills/aeon/SKILL.md": None, ".claude/skills/aeon/ref.md": None,
+            ".claude/skills/diel-cloud/SKILL.md": "operator skill v2\n", ".claude/skills/diel-cloud/ref.md": "ref v2\n",
+            "aeon.db": None})
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_MIGRATE_MANUAL_ONLY"), err)
+        self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
+
+    def test_upstream_error_is_a_no_op(self):
+        self.transitioned()
+        self.head = "0" * 40
+        rc, out, err = self.migrate()
+        self.assertEqual((rc, out["status"]), (2, "DIELCLOUD_UPDATE_ERROR"))
+        self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
+
+    def test_legacy_shim_keeps_old_statuses(self):
+        """scripts/aeon_update.py runs the new script and prints AEON_UPDATE_* for
+        an old skill copy an operator kept."""
+        self.transitioned()
+        p = subprocess.run([sys.executable, str(ROOT / "scripts" / "aeon_update.py"), "migrate", "--dry-run",
+                            "--upstream", "acme/diel-cloud", "--head", self.head],
+                           cwd=self.inst, env=self.env, text=True, capture_output=True)
+        self.assertEqual(json.loads(p.stdout)["status"], "AEON_UPDATE_MIGRATE_PLANNED", p.stderr)
+
+
+OLD_SCRIPT_REV = "837751bb"
+
+
+class TransitionTest(MigrateBase):
+    """P3 transition fixture: an instance at the pre-rename baseline syncs with the
+    OLD aeon_update.py (from 837751bb, before the bridge) against the renamed HEAD,
+    then the new script's migrate step finishes the move."""
+
+    def old_script(self):
+        p = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_SCRIPT_REV}:scripts/aeon_update.py"],
+                           capture_output=True)
+        if p.returncode != 0:
+            self.skipTest(f"{OLD_SCRIPT_REV} not in this clone (shallow checkout)")
+        path = self.root / "old_aeon_update.py"
+        path.write_bytes(p.stdout)
+        return path
+
+    def test_old_script_then_migrate(self):
+        old = self.old_script()
+        self.git(self.root, "init", "-q", "-b", "main", str(self.up))
+        lib = ROOT / "scripts" / "lib"
+        self.write(self.up, {
+            "aeon.yml": "skills:\n  aeon-update: { enabled: false }\n",
+            ".github/workflows/aeon.yml": OLD_RUNNER,
+            ".claude/skills/aeon/SKILL.md": "operator skill v1\n",
+            "scripts/aeon_update.py": old.read_text(),
+            "skills/aeon-update/SKILL.md": "old skill\n",
+        })
+        self.git(self.up, "add", "-A")
+        self.git(self.up, "commit", "-qm", "old names")
+        base = self.git(self.up, "rev-parse", "HEAD")
+        self.git(self.root, "clone", "-q", str(self.up), str(self.inst))
+        self.write(self.inst, {"aeon.yml": OLD_CONFIG})
+        self.git(self.inst, "commit", "-qam", "operator config")
+        new_skill = (ROOT / "skills" / "diel-cloud-update" / "SKILL.md").read_text()
+        self.write(self.up, {
+            "aeon.yml": None, "diel-cloud.yml": TEMPLATE,
+            ".github/workflows/aeon.yml": SHIM, ".github/workflows/diel-cloud.yml": NEW_RUNNER,
+            ".claude/skills/aeon/SKILL.md": None, ".claude/skills/diel-cloud/SKILL.md": "operator skill v2\n",
+            "scripts/aeon_update.py": (ROOT / "scripts" / "aeon_update.py").read_text(),
+            "scripts/diel_cloud_update.py": SCRIPT.read_text(),
+            "scripts/lib/names.py": (lib / "names.py").read_text(),
+            "scripts/lib/skill-aliases.json": (lib / "skill-aliases.json").read_text(),
+            "skills/aeon-update/SKILL.md": new_skill, "skills/diel-cloud-update/SKILL.md": new_skill,
+        })
+        self.git(self.up, "add", "-A")
+        self.git(self.up, "commit", "-qm", "rename")
+        self.head = self.git(self.up, "rev-parse", "HEAD")
+
+        env = {**self.env, "AEON_UPDATE_WORK": str(self.root / "oldwork"), "AEON_UPDATE_UPSTREAM_GIT": str(self.up),
+               "AEON_UPDATE_EYEBROW_BIN": "none"}
+
+        def old_run(*a):
+            p = subprocess.run([sys.executable, str(old), *a], cwd=self.inst, env=env, text=True, capture_output=True)
+            return json.loads(p.stdout), p.stderr
+
+        plan, err = old_run("plan", "--upstream", "acme/diel-cloud", "--baseline", base, "--head", self.head)
+        self.assertEqual(plan["status"], "AEON_UPDATE_PLANNED", err)
+        clean = plan["clean"]
+        self.assertNotIn("scripts/aeon_update.py", clean.get("CLEAN-DELETE", []), "old path is never deleted")
+        self.assertIn("scripts/aeon_update.py", clean["CLEAN-UPDATE"])
+        self.assertIn(".github/workflows/aeon.yml", clean["CLEAN-UPDATE"])
+        self.assertIn("scripts/diel_cloud_update.py", clean["CLEAN-ADD"])
+        self.assertIn(".github/workflows/diel-cloud.yml", clean["CLEAN-ADD"])
+        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{self.head[:7]}")
+        res, err = old_run("apply")
+        self.assertEqual(res["status"], "AEON_UPDATE_APPLIED", err)
+        self.git(self.inst, "add", "-A")
+        self.git(self.inst, "commit", "-qm", "transition sync")
+        self.git(self.inst, "checkout", "-q", "main")
+        self.git(self.inst, "merge", "-q", "--ff-only", f"aeon-update/sync-{self.head[:7]}")
+
+        # the old script dropped the template config in; legacy-wins keeps aeon.yml in use
+        self.assertEqual(self.f("diel-cloud.yml"), TEMPLATE)
+        self.assertEqual(self.f(".github/workflows/aeon.yml"), SHIM)
+        names_py = subprocess.run([sys.executable, "-I", "-c",
+                                   "import sys; sys.path.insert(0, 'scripts/lib'); import names; print(names.config_path('.'))"],
+                                  cwd=self.inst, text=True, capture_output=True)
+        self.assertEqual(names_py.stdout.strip(), "./aeon.yml")
+        self.assertTrue((self.inst / OLD_STATE).exists(), "old script wrote the old state path")
+
+        # the next diel-cloud-update run opens the migrate PR
+        self.git(self.inst, "checkout", "-qb", "diel-cloud-update/migrate-names")
+        p = subprocess.run([sys.executable, "scripts/diel_cloud_update.py", "migrate", "--upstream", "acme/diel-cloud",
+                            "--head", self.head], cwd=self.inst, env=self.env, text=True, capture_output=True)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["status"], "DIELCLOUD_UPDATE_MIGRATED", p.stderr)
+        self.assertEqual(self.f("diel-cloud.yml"), NEW_CONFIG)
+        self.assertFalse((self.inst / "aeon.yml").exists())
+        self.assertTrue((self.inst / NEW_STATE).exists())
+        self.assertEqual(self.f(".claude/skills/diel-cloud/SKILL.md"), "operator skill v2\n")
 
 
 if __name__ == "__main__":
