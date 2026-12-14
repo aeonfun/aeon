@@ -1,11 +1,11 @@
 import { execFileSync } from 'child_process'
-import { REPO_ROOT } from './gh'
+import { REPO_ROOT, runnerWorkflow } from './gh'
 import { normLinks, sanitizeModel } from './dispatch'
 
 // Dispatch logic for the strategy-builder and soul-builder skills. Dedicated to
 // each (rather than the generic run route) because their briefs carry URLs and a
 // free-text goal, which the generic var-sanitizer would mangle. Shared by the
-// /api/strategy/build + /api/soul/build routes and `aeon strategy/soul build`.
+// /api/strategy/build + /api/soul/build routes and `diel-cloud strategy/soul build`.
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/
 const HANDLE_RE = /^[A-Za-z0-9_]{1,30}$/
@@ -80,7 +80,7 @@ export function buildStrategy(
   if (goal) parts.push(`goal=${goal}`)
   const composedVar = parts.join(' | ')
 
-  const args = ['workflow', 'run', 'aeon.yml', '-f', 'skill=strategy-builder', '-f', `var=${composedVar}`]
+  const args = ['workflow', 'run', runnerWorkflow(), '-f', 'skill=strategy-builder', '-f', `var=${composedVar}`]
   if (model) args.push('-f', `model=${model}`)
 
   if (opts.dispatch) execFileSync('gh', args, { stdio: 'pipe', cwd: REPO_ROOT })
@@ -112,7 +112,7 @@ export function buildSoul(
   if (links.length) parts.push(`links=${links.join(',')}`)
   const composedVar = parts.join(' | ')
 
-  const args = ['workflow', 'run', 'aeon.yml', '-f', 'skill=soul-builder', '-f', `var=${composedVar}`]
+  const args = ['workflow', 'run', runnerWorkflow(), '-f', 'skill=soul-builder', '-f', `var=${composedVar}`]
   if (model) args.push('-f', `model=${model}`)
 
   if (opts.dispatch) execFileSync('gh', args, { stdio: 'pipe', cwd: REPO_ROOT })

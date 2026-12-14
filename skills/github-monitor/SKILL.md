@@ -17,10 +17,10 @@ metadata:
 > - **`owner/repo`** (a bare repo, no view keyword) → combined **monitor** scoped to that one repo.
 > - **`issues [scope]`** → new-issue triage queue. `scope` accepts `owner/repo`, `org:foo`, `user:bar`, or a bare login; empty = all repos owned by the authenticated user.
 > - **`releases [repo,repo,…]`** → release upgrade-triage digest. Comma-separated repo list; empty = the built-in watch list.
-> - **`prs`** → status tracker for PRs this aeon instance opened across external repos.
+> - **`prs`** → status tracker for PRs this Diel Cloud instance opened across external repos.
 > - **`add-repo:<owner/repo>`** → append `owner/repo` to `memory/watched-repos.md`, confirm, and end (the shape the Telegram force-reply sends — see the config-capture note in Shared setup). No view runs.
 
-This skill is four focused views of the same GitHub surface. The combined monitor is the default; `issues`, `releases`, and `prs` each drill into one dimension with the sibling view's own filtering, ranking, and output format. Only the `monitor` and `issues` views take a repo scope; `releases` takes a repo list; `prs` takes no scope (it reads its config from `aeon.yml`/env).
+This skill is four focused views of the same GitHub surface. The combined monitor is the default; `issues`, `releases`, and `prs` each drill into one dimension with the sibling view's own filtering, ranking, and output format. Only the `monitor` and `issues` views take a repo scope; `releases` takes a repo list; `prs` takes no scope (it reads its config from `diel-cloud.yml`/env).
 
 ---
 
@@ -405,7 +405,7 @@ Append to `memory/logs/${today}.md` under the `### github-monitor` heading (firs
 
 ## View: prs  (`prs`)
 
-Track the status of all PRs opened by this aeon instance across external repos — recent merges, stale open, active open, and closures. Today is `${today}`.
+Track the status of all PRs opened by this Diel Cloud instance across external repos — recent merges, stale open, active open, and closures. Today is `${today}`.
 
 ### Voice
 
@@ -413,17 +413,17 @@ If `soul/SOUL.md` and `soul/STYLE.md` are populated, match the operator's voice 
 
 ### Configuration
 
-The author and bot-branch prefix used to identify aeon-originated PRs are configurable:
+The author and bot-branch prefix used to identify Diel Cloud-originated PRs are configurable (`diel-cloud.yml` below means the config file at the path `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (the legacy `aeon.yml` while the repo still has it, else `diel-cloud.yml`)):
 
 1. **Author** — read from (in priority order):
-   - `aeon.yml` top-level key `pr_tracker.author:` (e.g. `pr_tracker: { author: "operatorname" }`)
-   - environment variable `AEON_PR_AUTHOR`
+   - `diel-cloud.yml` top-level key `pr_tracker.author:` (e.g. `pr_tracker: { author: "operatorname" }`)
+   - environment variable `DIELCLOUD_PR_AUTHOR` (the legacy `AEON_PR_AUTHOR` is still read)
    - falls back to the authenticated `gh api user --jq .login` (i.e. whoever owns the token)
 2. **Bot author email** — read from (priority order):
-   - `aeon.yml` `pr_tracker.bot_email:`
-   - environment variable `AEON_BOT_EMAIL`
+   - `diel-cloud.yml` `pr_tracker.bot_email:`
+   - environment variable `DIELCLOUD_BOT_EMAIL` (legacy `AEON_BOT_EMAIL`)
    - defaults to no email filter (relies solely on branch prefix)
-3. **Branch prefix** — read from `aeon.yml` `pr_tracker.branch_prefix:` or `AEON_BRANCH_PREFIX`; defaults to `ai/`.
+3. **Branch prefix** — read from `diel-cloud.yml` `pr_tracker.branch_prefix:` or `DIELCLOUD_BRANCH_PREFIX` (legacy `AEON_BRANCH_PREFIX`); defaults to `ai/`.
 
 This way the same view works for any operator without code changes.
 
@@ -435,7 +435,7 @@ Bot PRs are typically **filed by the operator's GitHub account** while the commi
 
 #### 1. Resolve config
 
-Resolve `AUTHOR`, `BOT_EMAIL`, and `BRANCH_PREFIX` from the sources above (read an env var with its own call, e.g. `node -e 'console.log(process.env.AEON_PR_AUTHOR || "")'`, never `$AEON_PR_AUTHOR` in a shell line). If `AUTHOR` cannot be resolved at all (no `aeon.yml` value, no env var, no token), log `PR_TRACKER_SKIP: no author configured` (under `### github-monitor`) and stop.
+Resolve `AUTHOR`, `BOT_EMAIL`, and `BRANCH_PREFIX` from the sources above (read an env var with its own call, e.g. `node -e 'console.log(process.env.DIELCLOUD_PR_AUTHOR || process.env.AEON_PR_AUTHOR || "")'`, never `$DIELCLOUD_PR_AUTHOR` in a shell line). If `AUTHOR` cannot be resolved at all (no `diel-cloud.yml` value, no env var, no token), log `PR_TRACKER_SKIP: no author configured` (under `### github-monitor`) and stop.
 
 #### 2. Fetch PRs opened by the bot
 

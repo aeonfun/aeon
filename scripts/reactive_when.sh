@@ -9,7 +9,7 @@
 #   1  condition does not hold (do not fire)
 #   2  condition is unparseable
 #
-# Supported conditions (kept in lockstep with the `reactive:` docs in aeon.yml):
+# Supported conditions (kept in lockstep with the `reactive:` docs in diel-cloud.yml):
 #   consecutive_failures >= N     — source skill failed N+ times in a row
 #   last_status = <value>         — source skill's last run ended <value>
 #   success_rate <op> X           — op is one of  <  <=  >  >=  (0.0-1.0 float)

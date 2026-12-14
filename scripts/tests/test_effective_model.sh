@@ -77,12 +77,13 @@ warns=$(for e in '{"result":"ok"}' '{"model":"gpt-6-sol"}'; do printf '%s' "$e" 
 if [ "$note" = 1 ] && [ "$quiet" = 0 ] && [ "$warns" = 0 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: no-model notice only when no model reported, never a warning (note=$note quiet=$quiet warns=$warns)"; fi
 
 # The workflow must call the helper with the harness, base model and model arg,
-# and append its output to GITHUB_OUTPUT. Pull that call out of aeon.yml and run
+# and append its output to GITHUB_OUTPUT. Pull that call out of the runner workflow and run
 # it, so a change to either side is caught here.
-WF="$ROOT/.github/workflows/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+WF="$(runner_workflow "$ROOT")"
 CALL=$(grep -F 'bash scripts/effective-model.sh' "$WF" | sed 's/^ *//')
 if [ "$(printf '%s\n' "$CALL" | grep -c .)" != 1 ]; then
-  fail=$((fail+1)); echo "FAIL: expected exactly one effective-model.sh call in aeon.yml"
+  fail=$((fail+1)); echo "FAIL: expected exactly one effective-model.sh call in ${WF##*/}"
 else
   # wf <harness> <base model> <harness arg> <envelope> <want output lines, space separated>
   wf() {

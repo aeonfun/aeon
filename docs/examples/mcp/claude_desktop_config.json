@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "aeon": {
+    "diel-cloud": {
       "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/aeon/apps/mcp-server/dist/index.js"]
+      "args": ["/ABSOLUTE/PATH/TO/diel-cloud/apps/mcp-server/dist/index.js"]
     }
   }
 }

@@ -94,7 +94,7 @@ cat > "$TMP/claude-env.json" <<'JSON'
                "claude-haiku-5-5":{"inputTokens":10,"outputTokens":50,"cacheReadInputTokens":1000,"cacheCreationInputTokens":100}}}
 JSON
 TID=0123456789abcdef0123456789abcdef
-RES="service.name=aeon,aeon.component=skill-run,langfuse.session.id=77,aeon.skill=heartbeat,langfuse.trace.name=aeon:skill-run:heartbeat,langfuse.user.id=heartbeat,langfuse.release=canon-df013db"
+RES="service.name=diel-cloud,aeon.component=skill-run,langfuse.session.id=77,aeon.skill=heartbeat,langfuse.trace.name=diel-cloud:skill-run:heartbeat,langfuse.user.id=heartbeat,langfuse.release=canon-df013db"
 trace() { # <harness> <rc> <envelope> [VAR=value...] -> prints TRACEPARENT seen by the harness
   rm -f "$TMP/curl/"*
   env -i PATH="$TMP/cbin:$PATH" HOME="$HOME" TMPDIR="$TMP" CURL_STUB_DIR="$TMP/curl" \
@@ -112,7 +112,7 @@ tp=$(trace claude 0 "$TMP/claude-env.json")
 if [ -f "$TMP/curl/body" ]; then
   B="$TMP/curl/body"
   root_sid="${tp:36:16}"
-  jq -e --arg t "$TID" --arg s "$root_sid" '.resourceSpans[0].scopeSpans[0].spans[0] | .traceId == $t and .spanId == $s and (has("parentSpanId") | not) and .name == "aeon:skill-run:heartbeat"' "$B" >/dev/null \
+  jq -e --arg t "$TID" --arg s "$root_sid" '.resourceSpans[0].scopeSpans[0].spans[0] | .traceId == $t and .spanId == $s and (has("parentSpanId") | not) and .name == "diel-cloud:skill-run:heartbeat"' "$B" >/dev/null \
     && ok "root span: forced ids, no parent, named from langfuse.trace.name" || bad "root span ids/name"
   jq -e '[.resourceSpans[0].scopeSpans[0].spans[0].attributes[] | select(.key == "langfuse.session.id") | .value.stringValue] == ["77"]' "$B" >/dev/null \
     && ok "root span carries langfuse.session.id as a span attribute" || bad "root span session attribute"
@@ -141,7 +141,7 @@ if [ -f "$TMP/curl/body" ]; then
       and (has("langfuse.observation.status_message") | not) and (has("langfuse.observation.metadata.error_class") | not)' >/dev/null \
     && ok "root span: type agent, skill version, user, release" || bad "root span slicing fields ($(attrs 0))"
   for n in 1 2; do
-    attrs "$n" | jq -e '.["langfuse.trace.name"] == "aeon:skill-run:heartbeat" and .["langfuse.trace.tags"] == ["skill:heartbeat","component:skill-run"]
+    attrs "$n" | jq -e '.["langfuse.trace.name"] == "diel-cloud:skill-run:heartbeat" and .["langfuse.trace.tags"] == ["skill:heartbeat","component:skill-run"]
         and .["langfuse.user.id"] == "heartbeat" and .["langfuse.version"] == "abc1234" and .["langfuse.session.id"] == "77"' >/dev/null \
       && ok "usage generation $n: trace name, tags, user, version (cost groups by skill)" || bad "usage generation $n trace fields ($(attrs "$n"))"
   done
@@ -261,7 +261,7 @@ attrs 0 | jq -e '.["langfuse.observation.status_message"] == "rate_limit: exit 1
 jq -e '.resourceSpans[0].scopeSpans[0].spans[1].name == "usage glm-5.3-flash"' "$TMP/curl/body" >/dev/null \
   && ok "failover attempt with an envelope leaves a usage row" || bad "failover usage row"
 grep -q SECRET-RESULT "$TMP/curl/body" && bad "failover result text leaked" || ok "failover result text never sent"
-trace claude 0 "$TMP/claude-env.json" OTEL_RESOURCE_ATTRIBUTES="aeon.component=scorer,aeon.skill=heartbeat,langfuse.trace.name=aeon:scorer:heartbeat" >/dev/null
+trace claude 0 "$TMP/claude-env.json" OTEL_RESOURCE_ATTRIBUTES="aeon.component=scorer,aeon.skill=heartbeat,langfuse.trace.name=diel-cloud:scorer:heartbeat" >/dev/null
 attrs 0 | jq -e '.["langfuse.observation.type"] == "evaluator" and .["langfuse.trace.tags"] == ["skill:heartbeat","component:scorer"]' >/dev/null \
   && ok "scorer root: type evaluator" || bad "scorer root type ($(attrs 0))"
 trace claude 0 "$TMP/claude-env.json" OTEL_RESOURCE_ATTRIBUTES="aeon.component=message" AEON_LF_VERSION= >/dev/null

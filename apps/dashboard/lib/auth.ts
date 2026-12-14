@@ -12,7 +12,7 @@ export interface AuthResult {
 }
 
 // Configure how Claude Code authenticates, then push the credential to the repo.
-// Shared by POST /api/auth and `aeon auth`. Three paths, exactly as the route:
+// Shared by POST /api/auth and `diel-cloud auth`. Three paths, exactly as the route:
 //   - a gateway/API/OAuth key in `key`  → gh secret set <resolved secret name>
 //   - a custom `baseUrl`                → gh variable set ANTHROPIC_BASE_URL
 //   - neither                           → run `claude setup-token`, capture the

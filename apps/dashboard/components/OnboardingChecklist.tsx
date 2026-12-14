@@ -18,7 +18,7 @@ export interface ChecklistState {
   actionsEnabled: boolean | null
   harness: string
   hasModelKey: boolean
-  // A skill is turned on in aeon.yml beyond the default heartbeat.
+  // A skill is turned on in diel-cloud.yml beyond the default heartbeat.
   skillsPicked: boolean
   notificationsSet: boolean
   firstRunDone: boolean

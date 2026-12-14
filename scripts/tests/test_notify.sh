@@ -14,18 +14,18 @@ NOTIFY="scripts/notify.sh"
 DELIVER="scripts/notify-deliver.sh"
 
 # Queues live outside the repo now; isolate them per-run.
-AEON_PENDING_DIR="$(mktemp -d)"; export AEON_PENDING_DIR
-trap 'rm -rf "$AEON_PENDING_DIR"' EXIT
+DIELCLOUD_PENDING_DIR="$(mktemp -d)"; export DIELCLOUD_PENDING_DIR
+trap 'rm -rf "$DIELCLOUD_PENDING_DIR"' EXIT
 
 unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL \
       BUZZ_PRIVATE_KEY BUZZ_CHANNEL_ID RESEND_API_KEY NOTIFY_EMAIL_TO \
       JSONRENDER_ENABLED NOTIFY_MIN_SEVERITY NOTIFY_DRY_RUN 2>/dev/null
 
-WORK="$AEON_PENDING_DIR/notify-queue"
+WORK="$DIELCLOUD_PENDING_DIR/notify-queue"
 fail=0
 pass() { echo "ok   - $1"; }
 bad()  { echo "FAIL - $1"; fail=1; }
-reset() { rm -rf "$WORK" "$AEON_PENDING_DIR/notify-sent-hashes" "$AEON_PENDING_DIR/notify-delivered-hashes"; }
+reset() { rm -rf "$WORK" "$DIELCLOUD_PENDING_DIR/notify-sent-hashes" "$DIELCLOUD_PENDING_DIR/notify-delivered-hashes"; }
 payload() { ls -t "$WORK"/*.json 2>/dev/null | head -1; }
 # Queue via notify.sh then render the newest payload with notify-deliver.sh (dry-run).
 deliver() { local p; p="$(payload)"; [ -n "$p" ] && NOTIFY_DRY_RUN=1 bash "$DELIVER" "$p" >/dev/null 2>&1; }
@@ -110,7 +110,7 @@ ROOT="$(pwd)"; ABS_NOTIFY="$ROOT/scripts/notify.sh"
 
 # 7. --buttons attaches an inline_keyboard to the payload's reply_markup
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active \
   bash "$NOTIFY" "Alert body long enough to clear the probe filter here" \
   --buttons '[[{"text":"Snooze","callback_data":"snooze:x:y:60"}]]' >/dev/null 2>&1
 p="$(payload)"
@@ -118,6 +118,7 @@ p="$(payload)"
   && pass "--buttons attaches inline_keyboard" || bad "--buttons attaches inline_keyboard"
 
 # 8. --force-reply + --context set force_reply and prefix the [skill::intent] marker in body
+#    (legacy AEON_MESSAGES_WF_STATE name: an old workflow that still exports it keeps working)
 reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active \
   bash "$NOTIFY" "Which repository should I track for you" \
@@ -151,7 +152,7 @@ cd "$ROOT" || exit 1; rm -rf "$MK"
 
 # 12. a normal skill notification gets the global Run again + Schedule weekly row
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
   bash "$NOTIFY" "A normal skill digest long enough to clear the probe filter here" >/dev/null 2>&1
 p="$(payload)"
 { [ -n "$p" ] && jq -e '.reply_markup.inline_keyboard[-1][0].callback_data=="run:token-movers"' "$p" >/dev/null 2>&1 \
@@ -161,7 +162,7 @@ p="$(payload)"
 
 # 13. skill --buttons rows are kept, with the global row appended beneath
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active SKILL_NAME=pr-review \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active SKILL_NAME=pr-review \
   bash "$NOTIFY" "Digest body long enough to clear the probe filter comfortably" \
   --buttons '[[{"text":"Open","url":"https://example.com"}]]' >/dev/null 2>&1
 p="$(payload)"
@@ -171,7 +172,7 @@ p="$(payload)"
 
 # 14. a force_reply prompt never carries inline buttons (mutual exclusivity)
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active SKILL_NAME=github-monitor \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active SKILL_NAME=github-monitor \
   bash "$NOTIFY" "Which repository should I track for you now" \
   --force-reply --placeholder "owner/repo" --context "github-monitor::add-repo" >/dev/null 2>&1
 p="$(payload)"
@@ -189,7 +190,7 @@ p="$(payload)"
 
 # 15b. inbound Messages workflow disabled -> interactive markup suppressed (still queued)
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=disabled_manually SKILL_NAME=token-movers \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=disabled_manually SKILL_NAME=token-movers \
   bash "$NOTIFY" "A broadcast body long enough to clear the probe filter here now" \
   --buttons '[[{"text":"Snooze","callback_data":"snooze:token-movers:BTC:60"}]]' >/dev/null 2>&1
 p="$(payload)"
@@ -198,7 +199,7 @@ p="$(payload)"
 
 # 15c. force_reply also suppressed when inbound disabled; body still carries the marker
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=disabled_manually SKILL_NAME=github-monitor \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=disabled_manually SKILL_NAME=github-monitor \
   bash "$NOTIFY" "Which repository should I track for you now" \
   --force-reply --placeholder "owner/repo" --context "github-monitor::add-repo" >/dev/null 2>&1
 p="$(payload)"
@@ -208,7 +209,7 @@ p="$(payload)"
 
 # 15d. workflow active -> buttons attach as normal
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
   bash "$NOTIFY" "A broadcast body long enough to clear the probe filter here now" >/dev/null 2>&1
 p="$(payload)"
 { [ -n "$p" ] && jq -e '.reply_markup.inline_keyboard[-1][0].callback_data=="run:token-movers"' "$p" >/dev/null 2>&1; } \
@@ -216,7 +217,7 @@ p="$(payload)"
 
 # 15e. disabled workflow + TELEGRAM_FORCE_BUTTONS=1 override -> buttons come back
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=disabled_manually TELEGRAM_FORCE_BUTTONS=1 SKILL_NAME=token-movers \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=disabled_manually TELEGRAM_FORCE_BUTTONS=1 SKILL_NAME=token-movers \
   bash "$NOTIFY" "A broadcast body long enough to clear the probe filter here now" >/dev/null 2>&1
 p="$(payload)"
 { [ -n "$p" ] && jq -e '.reply_markup.inline_keyboard[-1][0].callback_data=="run:token-movers"' "$p" >/dev/null 2>&1; } \
@@ -248,7 +249,7 @@ if ( : > "$UNWRITABLE/.wtest" ) 2>/dev/null; then
   rm -f "$UNWRITABLE/.wtest"; chmod 755 "$UNWRITABLE"; rm -rf "$UNWRITABLE"
   pass "unwritable queue -> exit 0 (skipped: dir writable, likely root)"
 else
-  AEON_PENDING_DIR="$UNWRITABLE/nope" bash "$NOTIFY_ABS" --severity critical \
+  DIELCLOUD_PENDING_DIR="$UNWRITABLE/nope" bash "$NOTIFY_ABS" --severity critical \
     "Another real notification long enough to clear the probe and severity floors" \
     >/dev/null 2>"${UNWRITABLE}.err"
   ec=$?; chmod 755 "$UNWRITABLE"; rm -rf "$UNWRITABLE"
@@ -262,7 +263,7 @@ fi
 
 # 18. Telegram render: notify-deliver.sh emits an HTML payload with parse_mode + text.
 reset
-TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 AEON_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
+TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 DIELCLOUD_MESSAGES_WF_STATE=active SKILL_NAME=token-movers \
   bash "$NOTIFY" --title "Scan Report" --severity warn "Found 3 movers worth a look today" >/dev/null 2>&1
 p="$(payload)"
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 bash "$DELIVER" "$p" >/dev/null 2>&1
@@ -284,7 +285,7 @@ BZ="$WORK/buzz-payload.txt"
 
 # 20. R6 multi-channel: Telegram + email BOTH fire from one deliver call, independently.
 reset
-SKILL_NAME=vuln-scanner AEON_MESSAGES_WF_STATE=disabled_manually \
+SKILL_NAME=vuln-scanner DIELCLOUD_MESSAGES_WF_STATE=disabled_manually \
   bash "$NOTIFY" --title "Multi" --severity critical "R6 body long enough to clear floors" >/dev/null 2>&1
 p="$(payload)"
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=1 RESEND_API_KEY=re_x NOTIFY_EMAIL_TO=a@b.com NOTIFY_DRY_RUN=1 \
@@ -304,7 +305,7 @@ n=$(jq -s 'length' "$WORK/tg-payload.jsonl" 2>/dev/null)
 
 # 21b. Telegram HTTP/API failure stays failed even when curl itself exits zero.
 reset
-SKILL_NAME=vuln-scanner AEON_MESSAGES_WF_STATE=disabled_manually \
+SKILL_NAME=vuln-scanner DIELCLOUD_MESSAGES_WF_STATE=disabled_manually \
   bash "$NOTIFY" "Telegram failure body long enough to clear the probe filter" >/dev/null 2>&1
 p="$(payload)"
 FAKE_BIN=$(mktemp -d)
@@ -314,7 +315,7 @@ printf '%s\n%s\n' '{"ok":false,"error_code":400,"description":"Bad Request: chat
 SH
 chmod +x "$FAKE_BIN/curl"
 tg_rc=0
-AEON_AUDIT_LOG="$WORK/audit.jsonl" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 \
+DIELCLOUD_AUDIT_LOG="$WORK/audit.jsonl" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 \
   PATH="$FAKE_BIN:$PATH" bash "$DELIVER" "$p" >/dev/null 2>"$WORK/tg-error.log" || tg_rc=$?
 { grep -q 'telegram failed http=400 reason=Bad Request: chat not found' "$WORK/tg-error.log" \
   && jq -e '.target|contains("telegram=failed")' "$WORK/audit.jsonl" >/dev/null 2>&1 \
@@ -325,7 +326,7 @@ rm -rf "$FAKE_BIN"
 
 # 21c. Resend failure exposes its HTTP/API reason and cannot count as delivery.
 reset
-SKILL_NAME=vuln-scanner AEON_MESSAGES_WF_STATE=disabled_manually \
+SKILL_NAME=vuln-scanner DIELCLOUD_MESSAGES_WF_STATE=disabled_manually \
   bash "$NOTIFY" "Email failure body long enough to clear the probe filter" >/dev/null 2>&1
 p="$(payload)"
 FAKE_BIN=$(mktemp -d)
@@ -335,7 +336,7 @@ printf '%s\n%s\n' '{"name":"validation_error","message":"The example.com domain 
 SH
 chmod +x "$FAKE_BIN/curl"
 email_rc=0
-AEON_AUDIT_LOG="$WORK/audit.jsonl" RESEND_API_KEY=x NOTIFY_EMAIL_TO=a@b.com \
+DIELCLOUD_AUDIT_LOG="$WORK/audit.jsonl" RESEND_API_KEY=x NOTIFY_EMAIL_TO=a@b.com \
   PATH="$FAKE_BIN:$PATH" bash "$DELIVER" "$p" >/dev/null 2>"$WORK/email-error.log" || email_rc=$?
 { grep -q 'email failed http=403 reason=The example.com domain is not verified' "$WORK/email-error.log" \
   && jq -e '.target|contains("email=failed")' "$WORK/audit.jsonl" >/dev/null 2>&1 \
@@ -352,7 +353,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=digest \
   bash "$NOTIFY" "First digest body long enough to clear the probe filter aaa" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 { [ -f "$WORK/tg-payload.jsonl" ] \
   && jq -e 'has("reply_to_message_id")|not' "$WORK/tg-payload.jsonl" >/dev/null 2>&1 \
@@ -365,7 +366,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=digest \
   bash "$NOTIFY" "Second digest body long enough to clear the probe filter bbb" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 { jq -e '.reply_to_message_id==1 and .allow_sending_without_reply==true' "$WORK/tg-payload.jsonl" >/dev/null 2>&1 \
   && jq -e '.message_id==2' "$TDIR/digest.json" >/dev/null 2>&1; } \
@@ -377,7 +378,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=heartbeat \
   bash "$NOTIFY" "Heartbeat body long enough to clear the probe filter ccc" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 { jq -e 'has("reply_to_message_id")|not' "$WORK/tg-payload.jsonl" >/dev/null 2>&1 \
   && jq -e '.message_id==3' "$TDIR/heartbeat.json" >/dev/null 2>&1; } \
@@ -389,7 +390,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=digest \
   bash "$NOTIFY" "Killswitch digest body long enough to clear the probe filter ddd" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 TELEGRAM_REPLY_TO_PREVIOUS=0 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 TELEGRAM_REPLY_TO_PREVIOUS=0 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 jq -e 'has("reply_to_message_id")|not' "$WORK/tg-payload.jsonl" >/dev/null 2>&1 \
   && pass "deliver: TELEGRAM_REPLY_TO_PREVIOUS=0 skips reply_to" \
@@ -402,7 +403,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=digest \
   bash "$NOTIFY" "Chat mismatch body long enough to clear the probe filter eee" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR2" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR2" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 jq -e 'has("reply_to_message_id")|not' "$WORK/tg-payload.jsonl" >/dev/null 2>&1 \
   && pass "deliver: chat_id mismatch skips reply_to" \
@@ -416,7 +417,7 @@ reset
 TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 SKILL_NAME=digest \
   bash "$NOTIFY" --title "Long" "$LONG" >/dev/null 2>&1
 p="$(payload)"
-AEON_TG_THREADS_DIR="$TDIR3" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
+DIELCLOUD_TG_THREADS_DIR="$TDIR3" TELEGRAM_BOT_TOKEN=x TELEGRAM_CHAT_ID=123 NOTIFY_DRY_RUN=1 \
   bash "$DELIVER" "$p" >/dev/null 2>&1
 n=$(jq -s 'length' "$WORK/tg-payload.jsonl" 2>/dev/null)
 r1=$(jq -s '.[0].reply_to_message_id' "$WORK/tg-payload.jsonl" 2>/dev/null)

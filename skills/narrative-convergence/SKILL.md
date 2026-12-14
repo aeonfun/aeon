@@ -31,7 +31,7 @@ The signal-category map is **operator-editable** and lives in `memory/topics/sig
 # Signal Categories
 
 ## Housekeeping (excluded - no external signals)
-heartbeat, memory-flush, aeon-doctor, aeon-update, auto-merge,
+heartbeat, memory-flush, diel-cloud-doctor, diel-cloud-update, auto-merge,
 skill-health, skill-repair, self-improve, operator-scorecard,
 shiplog, fleet-control, fork-fleet, narrative-convergence
 

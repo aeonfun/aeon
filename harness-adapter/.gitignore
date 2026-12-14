@@ -3,7 +3,8 @@
 *.tmp
 node_modules/
 
-# vendored aeon (pinned; fetched on demand by test/lib/aeon-vendor.sh)
+# vendored Diel Cloud (pinned; fetched on demand by test/lib/diel-cloud-vendor.sh)
+test/diel-cloud/
 test/aeon/
 
 # local secrets for the container / act runs — NEVER commit

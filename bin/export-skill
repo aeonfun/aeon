@@ -25,7 +25,7 @@ usage() {
   cat <<'EOF'
 Usage: bin/export-skill <skill-name> [options]
 
-Package a single Aeon skill for standalone distribution.
+Package a single Diel Cloud skill for standalone distribution.
 
 Arguments:
   <skill-name>        Name of the skill to export (directory name under skills/)
@@ -110,11 +110,11 @@ ${SKILL_DESC}
 
 ## Install
 
-If you have an Aeon-compatible agent, install this skill with:
+If you have a Diel Cloud-compatible agent, install this skill with:
 
 \`\`\`bash
 # From a GitHub repo
-bin/add-skill aeonfun/aeon ${SKILL_NAME}
+bin/add-skill aeonfun/diel-cloud ${SKILL_NAME}
 
 # Or copy the SKILL.md into your skills directory
 cp SKILL.md /path/to/your/agent/skills/${SKILL_NAME}/SKILL.md
@@ -130,7 +130,7 @@ Read skills/${SKILL_NAME}/SKILL.md and execute its steps.
 
 ## Source
 
-Exported from [aeonfun/aeon](https://github.com/aeonfun/aeon) — an autonomous agent on GitHub Actions powered by Claude Code.
+Exported from [aeonfun/diel-cloud](https://github.com/aeonfun/diel-cloud) — an autonomous agent on GitHub Actions powered by Claude Code.
 READMEEOF
 
 echo "Exported '$SKILL_NAME' to $OUTPUT_DIR/"

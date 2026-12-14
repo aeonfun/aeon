@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Sanity-check the Aeon MCP server end-to-end.
+Sanity-check the Diel Cloud MCP server end-to-end.
 
 What it does:
   1. Spawns `node apps/mcp-server/dist/index.js` as a stdio MCP server.
-  2. Sends `tools/list` and prints every aeon-* tool that is registered.
-  3. Calls one tool (default: `aeon-heartbeat`, fast and needs no secrets)
+  2. Sends `tools/list` and prints every diel-cloud-* tool that is registered.
+  3. Calls one tool (default: `diel-cloud-heartbeat`, fast and needs no secrets)
      so you can confirm the full request/response cycle works.
 
 Why a separate Python script: the MCP SDK ships the JSON-RPC framing,
@@ -13,11 +13,11 @@ but a hand-rolled client is the smallest possible reproduction. If this
 script works, your Claude Desktop / Claude Code wiring will too.
 
 Setup:
-    cd /path/to/aeon
+    cd /path/to/diel-cloud
     bin/add-mcp --build-only          # produce apps/mcp-server/dist/index.js
     pip install mcp                 # official anthropic MCP client
     python docs/examples/mcp/test_connection.py       # lists + calls default tool
-    python docs/examples/mcp/test_connection.py aeon-token-movers AEON
+    python docs/examples/mcp/test_connection.py diel-cloud-token-movers AEON
 """
 from __future__ import annotations
 
@@ -31,13 +31,13 @@ from mcp.client.stdio import stdio_client
 
 
 def repo_root() -> Path:
-    """Find the Aeon repo root by walking up from this file."""
+    """Find the Diel Cloud repo root by walking up from this file."""
     here = Path(__file__).resolve()
     for candidate in (here, *here.parents):
         if (candidate / "skills.json").exists() and (candidate / "apps/mcp-server").is_dir():
             return candidate
     raise SystemExit(
-        "Could not locate Aeon repo root (no skills.json + apps/mcp-server/ above this file)."
+        "Could not locate Diel Cloud repo root (no skills.json + apps/mcp-server/ above this file)."
     )
 
 
@@ -82,6 +82,6 @@ async def main(tool_name: str, var_value: str) -> int:
 
 
 if __name__ == "__main__":
-    tool = sys.argv[1] if len(sys.argv) > 1 else "aeon-heartbeat"
+    tool = sys.argv[1] if len(sys.argv) > 1 else "diel-cloud-heartbeat"
     var = sys.argv[2] if len(sys.argv) > 2 else ""
     sys.exit(asyncio.run(main(tool, var)))

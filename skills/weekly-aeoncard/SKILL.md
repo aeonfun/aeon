@@ -1,8 +1,8 @@
 ---
-name: weekly-aeoncard
+name: weekly-card
 description: Build a weekly token-consumption recap image from memory/token-usage.csv - this week + all-time totals, top skills, rendered as a shareable SVG card.
 metadata:
-  title: Weekly Aeon Card
+  title: Weekly Card
   mode: write
   category: productivity
   var: ""
@@ -17,7 +17,7 @@ metadata:
 > - **`dry-run`** → render the image + report + dashboard spec but send no notification (artifacts still write). Combine with a window, e.g. `dry-run 30`.
 > - **integer `N`** → override the weekly window to the last `N` days (default 7, cap 90). Example: `14`, `30`.
 
-Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.csv`) into a one-glance recap: how many tokens it burned **this week**, how many **since it started**, which skills dominate — rendered as a self-contained SVG card an operator can screenshot and share. Every number is measured from the ledger; nothing is fetched, sampled, or estimated. The heavy lifting is in `skills/weekly-aeoncard/render_card.py` (pure Python stdlib, deterministic) so you orchestrate, not hand-compute.
+Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.csv`) into a one-glance recap: how many tokens it burned **this week**, how many **since it started**, which skills dominate — rendered as a self-contained SVG card an operator can screenshot and share. Every number is measured from the ledger; nothing is fetched, sampled, or estimated. The heavy lifting is in `skills/weekly-card/render_card.py` (pure Python stdlib, deterministic) so you orchestrate, not hand-compute.
 
 ## Steps
 
@@ -31,16 +31,16 @@ Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.cs
    ```bash
    wc -l memory/token-usage.csv
    ```
-   If the file is absent, empty, or has fewer than 2 lines, send this, log `WEEKLY_AEONCARD_NO_DATA` and stop:
+   If the file is absent, empty, or has fewer than 2 lines, send this, log `WEEKLY_CARD_NO_DATA` and stop:
    ```bash
-   ./notify "weekly-aeoncard skipped: memory/token-usage.csv absent or empty (no runs recorded yet)"
+   ./notify "weekly-card skipped: memory/token-usage.csv absent or empty (no runs recorded yet)"
    ```
 
 3. **Derive the instance name + image link.** From the git origin, so the card self-labels and the notification deep-links the committed SVG:
    ```bash
    git remote get-url origin
    ```
-   It prints the remote URL. Work out `REPO` = the `owner/name` after `github.com/` or `github.com:` (no trailing `.git` or `/`), and `INSTANCE` = the part of `REPO` after the `/` (`aeon` when that is empty or the call failed). Then `SVG` = `output/images/weekly-aeoncard-${today}.svg` and `IMG_LINK` = `https://github.com/<REPO>/blob/main/output/images/weekly-aeoncard-${today}.svg`.
+   It prints the remote URL. Work out `REPO` = the `owner/name` after `github.com/` or `github.com:` (no trailing `.git` or `/`), and `INSTANCE` = the part of `REPO` after the `/` (`diel-cloud` when that is empty or the call failed). Then `SVG` = `output/images/weekly-card-${today}.svg` and `IMG_LINK` = `https://github.com/<REPO>/blob/main/output/images/weekly-card-${today}.svg`.
 
 4. **Render the card + artifacts.** One call writes the SVG (canonical image), a best-effort PNG, the markdown report, the dashboard spec, and appends the run log. It prints a one-line JSON summary on stdout - read it off the output. First create the folders as their own call:
    ```bash
@@ -48,18 +48,18 @@ Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.cs
    ```
    The PNG (a raster copy committed next to the SVG) needs a rasterizer. The workflow stages `rsvg-convert` (librsvg2-bin) for this skill before the run - the agent allowlist blocks in-run pip/apt. render_card.py uses cairosvg if importable, else rsvg-convert, else SVG-only. Then one render call, with `<WINDOW_DAYS>`, `<INSTANCE>` and `<REPO>` written in literally:
    ```bash
-   python3 skills/weekly-aeoncard/render_card.py \
+   python3 skills/weekly-card/render_card.py \
      --csv memory/token-usage.csv --today "${today}" --window-days "<WINDOW_DAYS>" \
-     --instance "<INSTANCE>" --img-link "https://github.com/<REPO>/blob/main/output/images/weekly-aeoncard-${today}.svg" \
-     --out "output/images/weekly-aeoncard-${today}.svg" \
-     --png "output/images/weekly-aeoncard-${today}.png" \
-     --report "output/articles/weekly-aeoncard-${today}.md" \
-     --dashboard "apps/dashboard/outputs/weekly-aeoncard.json" \
+     --instance "<INSTANCE>" --img-link "https://github.com/<REPO>/blob/main/output/images/weekly-card-${today}.svg" \
+     --out "output/images/weekly-card-${today}.svg" \
+     --png "output/images/weekly-card-${today}.png" \
+     --report "output/articles/weekly-card-${today}.md" \
+     --dashboard "apps/dashboard/outputs/weekly-card.json" \
      --log "memory/logs/${today}.md"
    ```
    If the call exits non-zero (RC = its exit code), send this with the code written in and stop:
    ```bash
-   ./notify "weekly-aeoncard: render failed (rc=<RC>) - ledger unreadable"
+   ./notify "weekly-card: render failed (rc=<RC>) - ledger unreadable"
    ```
    All writes land under `output/` and `apps/dashboard/outputs/` - paths the run commits. The PNG is a raster copy committed next to the SVG (needs `cairosvg` or `rsvg-convert`); if neither is available the SVG stands alone as the canonical image. Either way the notify is a text recap + link.
 
@@ -68,9 +68,9 @@ Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.cs
    - `TOP` = the first 3 entries of `.top_week` (each is `[skill, tokens]`), each written as `<skill> <tokens / 1e6 rounded down>M`, joined with `, ` (for example `heartbeat 12M, token-movers 8M`).
    - `PNG` = `.png`, empty when no rasterizer was available.
 
-6. **Log.** The render step already appended a `### weekly-aeoncard` block to `memory/logs/${today}.md` (window, weekly + all-time totals, top skills, image path, `WEEKLY_AEONCARD_OK`). Do not duplicate it.
+6. **Log.** The render step already appended a `### weekly-card` block to `memory/logs/${today}.md` (window, weekly + all-time totals, top skills, image path, `WEEKLY_CARD_OK`). Do not duplicate it.
 
-7. **Notify.** If `MODE` is `dry-run`, skip this step (log `WEEKLY_AEONCARD_DRY_RUN` and stop - the image, report, and dashboard spec are already written). Otherwise send the recap + the committed card link via `./notify -f`. `./notify` is text-only: it has no `--photo`/`--video` flag (an unknown flag exits 2 and sends nothing), so never attach the image. Write the body (any length; the card itself ships as the IMG_LINK in the body) with the Write tool to `/tmp/weekly-aeoncard-notify.md`, values from step 5 written in:
+7. **Notify.** If `MODE` is `dry-run`, skip this step (log `WEEKLY_CARD_DRY_RUN` and stop - the image, report, and dashboard spec are already written). Otherwise send the recap + the committed card link via `./notify -f`. `./notify` is text-only: it has no `--photo`/`--video` flag (an unknown flag exits 2 and sends nothing), so never attach the image. Write the body (any length; the card itself ships as the IMG_LINK in the body) with the Write tool to `/tmp/weekly-card-notify.md`, values from step 5 written in:
    ```
    This week (<WINDOW_DAYS>d): <WK> tokens · <WKR> runs
    All-time: <LF> tokens · <LFR> runs (since <SINCE>)
@@ -79,16 +79,16 @@ Today is ${today}. Turn this instance's own token ledger (`memory/token-usage.cs
    ```
    Then send it in one call, with the instance written in literally:
    ```bash
-   ./notify --title "Weekly Aeon Card - <INSTANCE>" -f /tmp/weekly-aeoncard-notify.md
+   ./notify --title "Weekly Card - <INSTANCE>" -f /tmp/weekly-card-notify.md
    ```
 
 ## Network note
 
-The skill issues no `gh api` and puts no secrets on the command line. Stats are read from `memory/token-usage.csv`; the card is rendered by `skills/weekly-aeoncard/render_card.py` using only the Python standard library (deterministic - `${today}` is passed in, never read from the clock). To also emit a raster PNG it uses `cairosvg` (best-effort `pip install`) or an `rsvg-convert` fallback - both optional; without them the run still succeeds with the SVG as the image. The image link is built from `git remote get-url origin` (a local read). Delivery goes through `./notify`, a text-only queue-writer (the post-run notify step owns the channel tokens and does the send).
+The skill issues no `gh api` and puts no secrets on the command line. Stats are read from `memory/token-usage.csv`; the card is rendered by `skills/weekly-card/render_card.py` using only the Python standard library (deterministic - `${today}` is passed in, never read from the clock). To also emit a raster PNG it uses `cairosvg` (best-effort `pip install`) or an `rsvg-convert` fallback - both optional; without them the run still succeeds with the SVG as the image. The image link is built from `git remote get-url origin` (a local read). Delivery goes through `./notify`, a text-only queue-writer (the post-run notify step owns the channel tokens and does the send).
 
 ## Constraints
 
 - **Synthesis-only.** Every number is measured from the ledger. If the ledger is missing a skill's runs, that skill simply doesn't appear — never invent rows.
 - **Write skill.** It renders and commits artifacts, so it is `mode: write` (the read-only tier withholds `Bash(python3:*)` — an interpreter is a write vector — so a Python-rendered card cannot run read-only; a Node renderer could, but this skill is honestly a write). All file writes still happen inside `render_card.py` (Python `open()`) for deterministic, single-shot output.
-- **Idempotent.** Same-day reruns overwrite `output/images/weekly-aeoncard-${today}.svg`, the report, and the dashboard spec; the log block appends (one per run) so reruns show drift.
+- **Idempotent.** Same-day reruns overwrite `output/images/weekly-card-${today}.svg`, the report, and the dashboard spec; the log block appends (one per run) so reruns show drift.
 - **The SVG is the deliverable.** The PNG is a convenience for chat/social; its absence is never an error.

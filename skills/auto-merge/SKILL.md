@@ -142,7 +142,7 @@ To close the loop on PRs the agent itself opens (from `feature`, `external-featu
 
 ```markdown
 ## Trusted Authors
-- aeon-bot
+- diel-cloud-bot
 - claude-code[bot]
 ```
 

@@ -276,7 +276,7 @@ def _read_logs(root):
 
 def _api_base():
     # Tests point this at a local fake server; nothing else may receive the key.
-    b = os.environ.get("AEON_TWITTERAPI_BASE", "")
+    b = os.environ.get("DIELCLOUD_TWITTERAPI_BASE") or os.environ.get("AEON_TWITTERAPI_BASE") or ""
     if b.startswith(("http://127.0.0.1:", "http://localhost:")):
         return b.rstrip("/")
     return API_BASE
@@ -285,7 +285,7 @@ def _api_base():
 def fetch_last_tweets(handle, key, base=None, timeout=HTTP_TIMEOUT):
     """Parsed /user/last_tweets answer, or None on any error or non-200."""
     url = "%s/user/last_tweets?%s" % (base or _api_base(), urllib.parse.urlencode({"userName": handle}))
-    req = urllib.request.Request(url, headers={"X-API-Key": key, "User-Agent": "aeon-fetch-tweets-idle"})
+    req = urllib.request.Request(url, headers={"X-API-Key": key, "User-Agent": "diel-cloud-fetch-tweets-idle"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (fixed https host)
             if r.status != 200:
@@ -324,7 +324,7 @@ def gate(root, today, var, key, fetch=fetch_last_tweets):
 
 
 def main(argv):
-    root = os.environ.get("AEON_REPO_ROOT", ".")
+    root = os.environ.get("DIELCLOUD_REPO_ROOT") or os.environ.get("AEON_REPO_ROOT") or "."
     today = datetime.datetime.now(datetime.timezone.utc).date()
     if "--root" in argv:
         i = argv.index("--root")

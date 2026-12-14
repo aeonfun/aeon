@@ -6,7 +6,7 @@ import validateConfig from '../../../scripts/validate-config.js'
 const { validateSchedule } = validateConfig
 
 // normalizeSchedule collapses whitespace to single spaces, so the value saved to
-// aeon.yml is the one that was validated: the scheduler reads it back with a
+// diel-cloud.yml is the one that was validated: the scheduler reads it back with a
 // regex, and a stray newline or tab would leave a valid-looking cron that
 // never fires.
 export function normalizeSchedule(schedule: string): string {

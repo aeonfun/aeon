@@ -1,0 +1,46 @@
+name: ci-operator-skill-sync
+
+# The `diel-cloud` operator skill ships twice: .claude/skills/diel-cloud (in-repo)
+# and plugin/skills/diel-cloud (the Claude Code plugin). They are hand-synced and have
+# drifted before (#1098), so this fails any PR that changes one copy without the
+# other. The only allowed difference is the plugin copy's
+# "${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/diel-cloud/..." script paths, which
+# scripts/check-operator-skill-sync.sh normalizes before diffing.
+#
+# Run locally: `bash scripts/check-operator-skill-sync.sh`.
+
+on:
+  pull_request:
+    paths:
+      - '.claude/skills/diel-cloud/**'
+      - 'plugin/skills/diel-cloud/**'
+      - 'scripts/check-operator-skill-sync.sh'
+      - '.github/workflows/ci-operator-skill-sync.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.claude/skills/diel-cloud/**'
+      - 'plugin/skills/diel-cloud/**'
+      - 'scripts/check-operator-skill-sync.sh'
+      - '.github/workflows/ci-operator-skill-sync.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel a superseded in-progress run when a newer commit is pushed to the same PR
+# (reclaims runner-minutes on stacked PR pushes). Never cancels push/main/tag runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    timeout-minutes: 2
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
+    # repos, starts faster, a bigger runner does not help).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: .claude/skills/diel-cloud and plugin/skills/diel-cloud are in sync
+        run: bash scripts/check-operator-skill-sync.sh

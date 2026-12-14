@@ -1,19 +1,19 @@
 // The parts of the website's content/d-site.ts that the glass shell reads (nav, menu, footer,
-// logo labels), adapted for Aeon Connect: every site link is absolute (https://www.aeon.fun/...),
+// logo labels), adapted for the hosted Diel Cloud dashboard: every site link is absolute (https://www.aeon.fun/...),
 // since this app is served from its own deployment or under www.aeon.fun/connect.
 
-const REPO = 'https://github.com/aeonfun/aeon'
+const REPO = 'https://github.com/aeonfun/diel-cloud'
 const SITE = 'https://www.aeon.fun'
 const CONNECT = `${SITE}/connect`
 
 export const site = {
-  name: 'Aeon',
+  name: 'Diel Cloud',
   tagline: 'Multiply yourself.',
   repo: REPO,
   url: SITE,
 
   cta: {
-    primary: { label: 'Run Aeon', href: CONNECT },
+    primary: { label: 'Run Diel Cloud', href: CONNECT },
   },
 
   social: {
@@ -38,7 +38,7 @@ export const site = {
   sections: {
     finalCta: {
       headline: ['One agent', 'was never enough.'],
-      cta: { label: 'Run Aeon', href: CONNECT },
+      cta: { label: 'Run Diel Cloud', href: CONNECT },
     },
     footer: {
       // The footer's line under the tagline; null = the close's headline. Empty, as on the live
@@ -48,7 +48,7 @@ export const site = {
         {
           title: 'Explore',
           links: [
-            { label: 'Run Aeon', href: CONNECT },
+            { label: 'Run Diel Cloud', href: CONNECT },
             { label: 'Docs', href: `${SITE}/docs` },
             { label: '$AEON', href: `${SITE}/transparency` },
             { label: 'Security', href: `${SITE}/security` },
@@ -83,7 +83,7 @@ export const site = {
 
   ui: {
     skipToContent: 'Skip to content',
-    home: 'Aeon - home',
+    home: 'Diel Cloud - home',
     beam: 'Send light out from the logo',
     openMenu: 'Open menu',
     closeMenu: 'Close menu',

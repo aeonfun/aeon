@@ -3,7 +3,7 @@
 #
 # Only Claude Code expands @imports; every other harness loads instruction files
 # verbatim. So for non-claude harnesses we pre-expand imports into a merged file
-# (the generalization of aeon's gen-agents-md.js "carry the delta" trick).
+# (the generalization of Diel Cloud's gen-agents-md.js "carry the delta" trick).
 #
 # Supported: whole-line imports (`@STRATEGY.md` on its own line), relative /
 # absolute / ~ paths, extension-less (`@README` -> README.md), up to 4 hops.

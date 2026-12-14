@@ -14,7 +14,7 @@ metadata:
     - sends_notifications
 ---
 
-> **${var}** — the video brief: what the video should be about. Examples: `"explain what Uniswap v4 hooks are"`, `"recap this week's aeon ships"`, `"a 20s teaser for the $aeon token"`. Optional trailing flags:
+> **${var}** — the video brief: what the video should be about. Examples: `"explain what Uniswap v4 hooks are"`, `"recap this week's Diel Cloud ships"`, `"a 20s teaser for the $aeon token"`. Optional trailing flags:
 > - `--orientation landscape|portrait|square` (default `landscape` 1920×1080; `portrait` 1080×1920 for Shorts/Reels; `square` 1080×1080)
 > - `--theme dark|light` (default `dark`)
 > - `--accent #hex` (brand/highlight color, default `#7c5cff`)

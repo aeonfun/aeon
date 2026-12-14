@@ -15,7 +15,7 @@ source pass, and the PocketIC proof arm - without needing an external GitHub rep
 Dispatch `canister-audit` with `var=fixture:<name>`:
 
 ```
-gh workflow run aeon.yml --ref main -f skill=canister-audit -f var=fixture:token_vault
+gh workflow run diel-cloud.yml --ref main -f skill=canister-audit -f var=fixture:token_vault
 ```
 
 `fixture:*` mode (see `SKILL.md` §C1/§C2) copies the fixture into gitignored

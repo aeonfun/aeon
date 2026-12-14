@@ -86,7 +86,7 @@ jobs:
       # and fails on any worktree mutation or HEAD/target_commit mismatch. Run it
       # against a self-contained copy with its own git repo (the "poc as its own
       # crate" shape from SKILL.md §C6.5), so the gate's checks are deterministic and
-      # never touch the aeon checkout.
+      # never touch the diel-cloud checkout.
       - name: Prove the reproduction THROUGH the shared PoC gate
         working-directory: .
         run: |
@@ -96,7 +96,7 @@ jobs:
           cp -R skills/canister-audit/fixtures/token_vault/. "$target"/
           git -C "$target" init -q
           git -C "$target" add -A
-          git -C "$target" -c user.email=ci@aeon.local -c user.name=ci commit -qm fixture
+          git -C "$target" -c user.email=ci@diel-cloud.local -c user.name=ci commit -qm fixture
           head="$(git -C "$target" rev-parse HEAD)"
           mkdir -p /tmp/vuln-scan/poc
           jq --arg c "$head" '.target_commit=$c' "$target/repro/finding.json" > /tmp/vuln-scan/poc/finding.json

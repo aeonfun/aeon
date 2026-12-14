@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Aeon Telegram router — the single source of truth for turning an inbound
+# Diel Cloud Telegram router — the single source of truth for turning an inbound
 # Telegram update into an action, WITHOUT an LLM in the loop.
 #
 # Used by two callers that both pre-classify the update and then delegate here:
@@ -12,11 +12,12 @@
 #   callback "<callback_data>"                inline-button tap (action:skill:arg1:arg2)
 #   reply    "<reply_to_text>" "<user text>"  reply to a force_reply prompt
 #
-# Side effects: dispatches skills via `gh workflow run aeon.yml` (or a dev-loop
-# chain via `chain-runner.yml` for a [dev-loop::ship] reply), appends to
-# memory/{snoozes,mutes}.log or memory/saved.md, edits a skill's schedule in
-# aeon.yml on a `schedule` callback (the CALLER commits all of these), and sends
-# canned replies via the Telegram Bot API. Never mutates the repo history.
+# Side effects: dispatches skills via `gh workflow run diel-cloud.yml` (legacy
+# aeon.yml on a fork that has not taken the workflow rename yet), or a dev-loop
+# chain via `chain-runner.yml` for a [dev-loop::ship] reply; appends to
+# memory/{snoozes,mutes}.log or memory/saved.md; edits a skill's schedule in
+# the config (diel-cloud.yml, or legacy aeon.yml) on a `schedule` callback (the
+# CALLER commits all of these); and sends canned replies via the Telegram Bot API. Never mutates the repo history.
 #
 # Security: every inbound is already owner-gated (TELEGRAM_CHAT_ID) by the caller.
 # Defence in depth lives here too — a skill name must match ^[a-z0-9-]+$ AND resolve
@@ -41,6 +42,9 @@ CALLBACK_ACTIONS="run snooze mute save dismiss schedule details"
 . "$(dirname "${BASH_SOURCE[0]}")/lib/names.sh"
 CONFIG_FILE="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)"
 CONFIG_FILE="${CONFIG_FILE#./}"
+# The skill runner workflow: diel-cloud.yml, else the legacy aeon.yml on a fork
+# that has only that one (after the rename aeon.yml is a dispatch-only shim).
+if [ -f .github/workflows/diel-cloud.yml ]; then RUN_WORKFLOW=diel-cloud.yml; else RUN_WORKFLOW=aeon.yml; fi
 
 log() { echo "route: $*" >&2; }
 
@@ -77,13 +81,13 @@ dispatch_skill() {
   fi
   log "dispatching skill=$skill var='${var}'"
   if [ -n "$var" ]; then
-    gh workflow run aeon.yml -f skill="$skill" -f var="$var" >/dev/null 2>&1
+    gh workflow run "$RUN_WORKFLOW" -f skill="$skill" -f var="$var" >/dev/null 2>&1
   else
-    gh workflow run aeon.yml -f skill="$skill" >/dev/null 2>&1
+    gh workflow run "$RUN_WORKFLOW" -f skill="$skill" >/dev/null 2>&1
   fi
 }
 
-# A [dev-loop::ship] reply routes into chain-runner.yml instead of aeon.yml - a
+# A [dev-loop::ship] reply routes into chain-runner.yml instead of the skill runner - a
 # different workflow with its own chain/target inputs nothing else populates
 # from a Telegram reply. Accepts an owned owner/repo, a GitHub issue URL, or an
 # already-prefixed external:owner/repo[#N] - anything else is rejected before
@@ -110,9 +114,9 @@ dispatch_dev_loop() {
 }
 
 # Schedule a skill from a "Schedule weekly" button tap: enable it and set a weekly
-# cron in aeon.yml (the CALLER commits aeon.yml). $1 skill, $2 cadence (weekly|daily).
+# cron in the config (the CALLER commits it). $1 skill, $2 cadence (weekly|daily).
 # Edits only the one inline `name: { ... }` line, preserving every other field and
-# trailing comment; the write is atomic (temp + os.replace) so a symlinked aeon.yml
+# trailing comment; the write is atomic (temp + os.replace) so a symlinked config
 # in the test sandbox is swapped for a private copy rather than written through.
 schedule_skill() {
   local skill="${1//_/-}" cadence="${2:-weekly}" cron
@@ -126,11 +130,11 @@ schedule_skill() {
     weekly|*) cron="0 9 * * 1"; cadence="weekly" ;;
   esac
   # The config entry may use the other spelling of a renamed skill.
-  AEON_SKILL="$skill" AEON_CRON="$cron" AEON_CONFIG_FILE="$CONFIG_FILE" \
-    AEON_SKILL_ALT="$(dielcloud_skill_alias "$skill" .) $(dielcloud_legacy_skill_name "$skill" .)" python3 - <<'PY'
+  ROUTE_SKILL="$skill" ROUTE_CRON="$cron" ROUTE_CONFIG_FILE="$CONFIG_FILE" \
+    ROUTE_SKILL_ALT="$(dielcloud_skill_alias "$skill" .) $(dielcloud_legacy_skill_name "$skill" .)" python3 - <<'PY'
 import os, re, sys
-skill = os.environ['AEON_SKILL']; cron = os.environ['AEON_CRON']; path = os.environ['AEON_CONFIG_FILE']
-names = [skill] + [n for n in os.environ.get('AEON_SKILL_ALT', '').split() if n != skill]
+skill = os.environ['ROUTE_SKILL']; cron = os.environ['ROUTE_CRON']; path = os.environ['ROUTE_CONFIG_FILE']
+names = [skill] + [n for n in os.environ.get('ROUTE_SKILL_ALT', '').split() if n != skill]
 try:
     text = open(path).read()
 except OSError:
@@ -178,9 +182,9 @@ PY
 
 # Best-effort list of enabled skills for /settings. yaml if available, grep fallback.
 enabled_skills() {
-  AEON_CONFIG_FILE="$CONFIG_FILE" python3 - <<'PY' 2>/dev/null && return 0
+  ROUTE_CONFIG_FILE="$CONFIG_FILE" python3 - <<'PY' 2>/dev/null && return 0
 import os, yaml
-d = yaml.safe_load(open(os.environ['AEON_CONFIG_FILE'])) or {}
+d = yaml.safe_load(open(os.environ['ROUTE_CONFIG_FILE'])) or {}
 for n, m in (d.get('skills') or {}).items():
     if isinstance(m, dict) and m.get('enabled'):
         print(n)
@@ -213,7 +217,7 @@ route_command() {
           send_tg "Unknown deep link: ${payload}"
         fi
       else
-        send_tg "Aeon is running. Type / to see available skills, or /help for how to use it."
+        send_tg "Diel Cloud is running. Type / to see available skills, or /help for how to use it."
       fi
       ;;
     help)

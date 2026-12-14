@@ -1,9 +1,9 @@
 name: ci-tests
 
 # Runs the committed script test suites on every PR that touches scripts/, bin/,
-# harness-adapter/ (run-harness + lib/sandbox.sh included), skills/, aeon.yml, the
+# harness-adapter/ (run-harness + lib/sandbox.sh included), skills/, the config, the
 # dashboard model lists (apps/dashboard/lib/constants.ts), or the
-# aeon/chain-runner workflows the tests assert against.
+# runner/chain-runner workflows the tests assert against.
 # These are the local tests authored alongside the hardening "easy wins" ported from
 # aeon-dev (notify formatting, capability modes, config validation) — same gate shape
 # as the other ci-*.yml. Keeps the extracted ./notify and the helper scripts honest.
@@ -13,7 +13,9 @@ on:
     paths:
       - 'scripts/**'
       - 'bin/**'
+      - 'diel-cloud.yml'
       - 'aeon.yml'
+      - '.github/workflows/diel-cloud.yml'
       - '.github/workflows/aeon.yml'
       - '.github/workflows/messages.yml'
       - '.github/workflows/scheduler.yml'
@@ -30,7 +32,9 @@ on:
     paths:
       - 'scripts/**'
       - 'bin/**'
+      - 'diel-cloud.yml'
       - 'aeon.yml'
+      - '.github/workflows/diel-cloud.yml'
       - '.github/workflows/aeon.yml'
       - '.github/workflows/messages.yml'
       - '.github/workflows/scheduler.yml'
@@ -60,15 +64,15 @@ jobs:
     # runner (queue 7s vs 2s), live bwrap checks pass; Blacksmith 4 vCPU was no
     # faster (50s).
     # Bench: runs 38823788873 + 38825096928. The label comes from the
-    # AEON_RUNNER repo variable like every other job; unset = ubuntu-24.04.
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    # DIELCLOUD_RUNNER repo variable (legacy AEON_RUNNER) like every other job; unset = ubuntu-24.04.
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install deps
         run: pip install pyyaml==6.0.2
       # The run-harness sandbox-gate test has a LIVE half that only runs where bwrap
-      # can create a user namespace. Same setup as aeon.yml's "Install bubblewrap
+      # can create a user namespace. Same setup as diel-cloud.yml's "Install bubblewrap
       # (read-only sandbox)" step: install it, lift Ubuntu 24.04's AppArmor userns
       # restriction, then fail HERE if bwrap still cannot run, so the live checks
       # never silently skip on CI (the test step also requires them, below).

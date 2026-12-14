@@ -43,7 +43,7 @@ export function HQOverview({
 }: HQOverviewProps) {
   // The title carries the connected repo's name, not a generic brand.
   const name = repo?.split('/').pop()
-  const repoName = name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Aeon'
+  const repoName = name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Diel Cloud'
 
   const cats = packGroups(skills)
     .map(c => ({ ...c, skills: skills.filter(s => (s.pack || 'lab') === c.key) }))

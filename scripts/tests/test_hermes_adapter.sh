@@ -73,7 +73,7 @@ HERMES_STUB_MODE=ok PATH="$TMP/bin:$PATH" RH_LIB="$ROOT/harness-adapter/lib" \
   exit 1
 }
 
-# OpenRouter mode stages aeon's app attribution as model.default_headers in the
+# OpenRouter mode stages the app attribution as model.default_headers in the
 # scratch HOME (hermes would otherwise send its own); a Nous login stages none.
 cat > "$TMP/bin/hermes" <<'SH'
 #!/usr/bin/env bash
@@ -84,16 +84,19 @@ mkdir -p "$TMP/or"
 OPENROUTER_API_KEY=sk-or-test OPENROUTER_SESSION_ID='' AEON_SKILL=digest GITHUB_RUN_ID=42 \
   PATH="$TMP/bin:$PATH" RH_LIB="$ROOT/harness-adapter/lib" \
   RH_TMPDIR="$TMP/or" RH_PROMPT_FILE="$TMP/prompt" bash "$ROOT/harness-adapter/adapters/hermes.sh" >/dev/null
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+openrouter_defaults "$ROOT"  # OR_TITLE, OR_SESSION from the attribution lib
 want=$(printf '%s\n' 'model:' '  default_headers:' '    "HTTP-Referer": "https://www.aeon.fun"' \
-  '    "X-OpenRouter-Title": "Aeon"' '    "X-Title": "Aeon"' '    "X-OpenRouter-Categories": "personal-agent,cloud-agent"' \
-  '    "x-session-id": "aeon:digest:42"')
+  "    \"X-OpenRouter-Title\": \"$OR_TITLE\"" "    \"X-Title\": \"$OR_TITLE\"" '    "X-OpenRouter-Categories": "personal-agent,cloud-agent"' \
+  "    \"x-session-id\": \"$OR_SESSION:digest:42\"")
 [ "$(cat "$TMP/or/seen-config" 2>/dev/null)" = "$want" ] || {
   echo "hermes OpenRouter attribution config wrong: $(cat "$TMP/or/seen-config" 2>/dev/null)" >&2
   exit 1
 }
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
-  python3 -c 'import sys, yaml; h = yaml.safe_load(open(sys.argv[1]))["model"]["default_headers"]; sys.exit(h["X-OpenRouter-Title"] != "Aeon")' \
-    "$TMP/or/seen-config" || { echo 'hermes attribution config is not valid YAML' >&2; exit 1; }
+  python3 -c 'import sys, yaml; h = yaml.safe_load(open(sys.argv[1]))["model"]["default_headers"]; sys.exit(h["X-OpenRouter-Title"] != sys.argv[2])' \
+    "$TMP/or/seen-config" "$OR_TITLE" || { echo 'hermes attribution config is not valid YAML' >&2; exit 1; }
 fi
 mkdir -p "$TMP/nous"
 OPENROUTER_API_KEY=sk-or-test HERMES_AUTH="$(tar czf - -C "$TMP" prompt | base64)" PATH="$TMP/bin:$PATH" \

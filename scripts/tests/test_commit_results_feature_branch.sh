@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regression test for "Commit results" in aeon.yml and messages.yml when the
+# Regression test for "Commit results" in the runner workflow (diel-cloud.yml)
+# and messages.yml when the
 # agent left the run on a feature branch (self-improve, skill-repair,
 # create-skill, feature, a message that opened a PR, ...).
 # `git add -A` on the PR branch used to commit the post-run state (memory/logs,
@@ -18,12 +19,12 @@ pass() { echo "ok   - $1"; }
 bad() { echo "FAIL - $1"; fail=1; }
 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
-# messages.yml reads the label from the step env; aeon.yml's is substituted below.
+# messages.yml reads the label from the step env; the runner's is substituted below.
 export _COMMIT_SOURCE=feature
 unset STATE_BACKEND
 
 # Print the run: body of the "Commit results" step in workflow $1, dedented,
-# with the aeon.yml label expression replaced by a literal.
+# with the runner workflow's label expression replaced by a literal.
 extract_step() {
   {
     echo 'sleep() { :; }'
@@ -135,18 +136,18 @@ HOOK
   D="$TMP/$wf/popconflict"; setup "$D"
   (
     cd "$D/run" || exit 1
-    # aeon-update commits its new baseline on the PR branch; it may reach main
+    # diel-cloud-update commits its new baseline on the PR branch; it may reach main
     # only when the PR merges.
     mkdir -p memory/topics
-    printf '{"baseline_sha":"new"}\n' > memory/topics/aeon-update-state.json
-    git add memory/logs/2026-01-01.md memory/topics/aeon-update-state.json
+    printf '{"baseline_sha":"new"}\n' > memory/topics/diel-cloud-update-state.json
+    git add memory/logs/2026-01-01.md memory/topics/diel-cloud-update-state.json
     git commit -qm "skill committed its log and state on the branch"
     printf 'post-commit line\n' >> memory/logs/2026-01-01.md
   )
   out=$(cd "$D/run" && bash -e "$STEP" 2>&1); rc=$?
   LOG=$(git -C "$D/remote.git" show main:memory/logs/2026-01-01.md)
-  ! git -C "$D/remote.git" cat-file -e main:memory/topics/aeon-update-state.json 2>/dev/null \
-    && git -C "$D/remote.git" show feat/demo:memory/topics/aeon-update-state.json 2>/dev/null | grep -q '"new"' \
+  ! git -C "$D/remote.git" cat-file -e main:memory/topics/diel-cloud-update-state.json 2>/dev/null \
+    && git -C "$D/remote.git" show feat/demo:memory/topics/diel-cloud-update-state.json 2>/dev/null | grep -q '"new"' \
     && pass "$wf: a state file committed only on the branch stays off main after a pop conflict" \
     || bad "$wf: branch-only state file leaked onto main through the pop-conflict fallback"
   [ "$rc" -eq 0 ] && grep -q 'opened a PR' <<<"$LOG" && grep -q 'post-commit line' <<<"$LOG" && ! grep -qE '^(<<<<<<<|>>>>>>>)' <<<"$LOG" \
@@ -284,7 +285,9 @@ HOOK
   done
 }
 
-run_suite aeon.yml
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+run_suite "$(runner_workflow_name "$ROOT")"
 run_suite messages.yml
 
 echo "---"

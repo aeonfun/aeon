@@ -1,6 +1,6 @@
 import { getFileContent, saveFile } from '../../dashboard/lib/github.ts'
 import type { CommitResult } from '../../dashboard/lib/github.ts'
-import { emit, c, isDryRun } from './output.ts'
+import { emit, c, isDryRun, configFile } from './output.ts'
 
 export interface ConfigChange {
   changed: boolean
@@ -10,16 +10,18 @@ export interface ConfigChange {
   after: string
 }
 
-// Read aeon.yml, apply a config mutator (from the shared lib), and — unless
+// Read the operator config (diel-cloud.yml, or aeon.yml while it exists), apply
+// a config mutator (from the shared lib), and — unless
 // --dry-run — save + commit + push it, exactly the way the dashboard's edits do.
 // The mutators (updateSkillInConfig etc.) are the shared logic; this is only the
 // read/save glue.
 export async function applyConfig(mutate: (raw: string) => string, message: string): Promise<ConfigChange> {
-  const { content } = await getFileContent('aeon.yml')
+  const file = configFile()
+  const { content } = await getFileContent(file)
   const after = mutate(content)
   const changed = after !== content
   if (!changed || isDryRun()) return { changed, dryRun: isDryRun(), before: content, after }
-  const sync = await saveFile('aeon.yml', after, { updateMsg: message, createMsg: message })
+  const sync = await saveFile(file, after, { updateMsg: message, createMsg: message })
   return { changed, dryRun: false, sync, before: content, after }
 }
 
@@ -49,7 +51,7 @@ export function reportConfig(res: ConfigChange, label: string) {
   )
 }
 
-// Compact preview of which aeon.yml lines changed. Localized yaml edits touch a
+// Compact preview of which config lines changed. Localized yaml edits touch a
 // line or two, so a naive add/remove set is enough — no full LCS needed.
 export function printDiff(before: string, after: string) {
   const b = before.split('\n'),

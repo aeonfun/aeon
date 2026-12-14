@@ -4,7 +4,7 @@
 # New test? Add one line here, in the lane with the least work (any lane is
 # fine; rebalance later). The coverage check in ci-tests fails if a
 # scripts/tests/test_* file is in no lane. Rebalance from a run's timings:
-#   gh run view <run id> --log -R aeonfun/aeon | python3 .github/scripts/ci-tests-lanes.py
+#   gh run view <run id> --log -R aeonfun/diel-cloud | python3 .github/scripts/ci-tests-lanes.py
 # Suites run side by side in one job, so each must use its own temp dirs
 # (mktemp), never fixed paths or ports shared with another suite.
 
@@ -39,7 +39,7 @@
 1 | harness capability manifest tests | bash scripts/tests/test_generate_harnesses_json.sh
 8 | harness resolution tests | bash scripts/tests/test_resolve_harness.sh
 # harnesses.json credentials/default_model + gateways.json mirror code in
-# resolve-harness.sh, llm-gateway.sh, install-harness.sh, aeon.yml and the
+# resolve-harness.sh, llm-gateway.sh, install-harness.sh, the runner workflow and the
 # dashboard registries; this fails the moment any of them drifts.
 4 | credential manifest consistency tests | bash scripts/tests/test_credential_manifest.sh
 10 | workflow harness choice tests | bash scripts/tests/test_workflow_harness_choices.sh
@@ -48,12 +48,12 @@
 8 | dashboard model lists vs workflow model choices + harness defaults | bash scripts/tests/test_dashboard_model_choices.sh
 2 | harness install/config tests | bash scripts/tests/test_install_harness.sh
 # Live halves need bwrap (installed by the job before the lanes start);
-# AEON_REQUIRE_LIVE_BWRAP=1 makes them fail instead of silently skipping.
-6 | run-harness sandbox-gate tests | AEON_REQUIRE_LIVE_BWRAP=1 bash scripts/tests/test_run_harness_sandbox_gate.sh
-# aeon.yml snapshots the harness config before the skill runs and restores it
+# DIELCLOUD_REQUIRE_LIVE_BWRAP=1 makes them fail instead of silently skipping.
+6 | run-harness sandbox-gate tests | DIELCLOUD_REQUIRE_LIVE_BWRAP=1 bash scripts/tests/test_run_harness_sandbox_gate.sh
+# The runner workflow snapshots the harness config before the skill runs and restores it
 # before the scorer re-runs the harness unsandboxed (live half: snapshot
 # read-only in the sandbox, leftover process reaped).
-7 | harness config isolation tests | AEON_REQUIRE_LIVE_BWRAP=1 bash scripts/tests/test_harness_config_isolation.sh
+7 | harness config isolation tests | DIELCLOUD_REQUIRE_LIVE_BWRAP=1 bash scripts/tests/test_harness_config_isolation.sh
 7 | pi adapter usage tests | bash scripts/tests/test_pi_adapter.sh
 # Hermetic (stub curl / sourced in subshells, no network); docs/mcp-oauth.md
 # and docs/langfuse.md cite the next two as their coverage.
@@ -72,9 +72,9 @@
 2 | memory-flush prep tests | python3 scripts/tests/test_memory_prep.py
 3 | fetch-tweets idle gate tests (fake twitterapi, no network) | python3 scripts/tests/test_fetch_tweets_idle.py
 7 | validate-config unit tests | node --test scripts/validate-config.test.js
-9 | validate-config aeon.yml structural check | node scripts/validate-config.js
+9 | validate-config diel-cloud.yml structural check | node scripts/validate-config.js
 8 | cron-due scheduler decision tests | bash scripts/tests/test_cron_due.sh
-6 | scheduler aeon.yml parser tests | bash scripts/tests/test_parse_aeon_config.sh
+6 | scheduler diel-cloud.yml parser tests | bash scripts/tests/test_parse_diel_cloud_config.sh
 1 | scheduler tick end-to-end tests | bash scripts/tests/test_scheduler_tick.sh
 5 | notify step undelivered-payload warning test | bash scripts/tests/test_notify_step_undelivered.sh
 10 | circuit-breaker scheduler decision tests | bash scripts/tests/test_breaker.sh
@@ -83,7 +83,7 @@
 2 | chain-runner dispatch correlation tests | bash scripts/tests/test_chain_runner.sh
 5 | chain-runner invalid-dispatch cron-state tests | bash scripts/tests/test_chain_runner_invalid_dispatch.sh
 4 | chain-runner no-action status tests | bash scripts/tests/test_chain_runner_no_action.sh
-9 | cron-state commit retry tests (aeon.yml + chain-runner.yml) | bash scripts/tests/test_cron_state_commit.sh
+9 | cron-state commit retry tests (diel-cloud.yml + chain-runner.yml) | bash scripts/tests/test_cron_state_commit.sh
 9 | git-push-retry conflict policy tests | bash scripts/tests/test_git_push_retry.sh
 2 | Commit results feature-branch state split tests | bash scripts/tests/test_commit_results_feature_branch.sh
 4 | git-config-guard tests (planted .git/config does not run) | bash scripts/tests/test_git_config_guard.sh
@@ -110,7 +110,9 @@
 3 | vuln-scanner Riva candidate validation tests | bash scripts/tests/test_riva_candidates.sh
 6 | vuln-scanner Riva kernel contract tests | bash scripts/tests/test_riva_kernel_contract.sh
 3 | anatomy skill integration tests | bash scripts/tests/test_anatomy_integration.sh
-1 | aeon-update plan/apply tests | python3 scripts/tests/test_aeon_update.py
+1 | diel-cloud-update plan/apply tests | python3 scripts/tests/test_diel_cloud_update.py
+2 | legacy aeon.yml dispatch shim tests | bash scripts/tests/test_workflow_shim.sh
+3 | runner legacy-guard (issues event) tests | bash scripts/tests/test_issues_guard.sh
 3 | name resolver tests (Diel Cloud bridge, python) | python3 scripts/tests/test_names.py
 6 | name resolver tests (Diel Cloud bridge, shell) | bash scripts/tests/test_names.sh
 2 | skill alias map tests (old key runs new skill when present) | bash scripts/tests/test_skill_aliases.sh

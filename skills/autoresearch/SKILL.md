@@ -59,7 +59,7 @@ Create 4 distinct improved versions of the SKILL.md, each with a different thesi
 
 Each variation must:
 - Preserve the original frontmatter format (name, description, var, tags)
-- Follow Aeon skill conventions (read memory, log to memory/logs/${today}.md, notify via `./notify`)
+- Follow Diel Cloud skill conventions (read memory, log to memory/logs/${today}.md, notify via `./notify`)
 - Be a complete, ready-to-run SKILL.md — no placeholders
 - Include a one-line comment at the top of the body: `<!-- autoresearch: variation X — thesis description -->`
 
@@ -73,7 +73,7 @@ Score each variation on a 1-5 scale across these criteria:
 | **Data quality** | Are sources reliable, diverse, and likely to return useful data? |
 | **Output value** | Is the output actionable and worth reading? Low noise? |
 | **Robustness** | Does it handle failures, empty data, and edge cases? |
-| **Conventions** | Does it follow Aeon patterns? (memory, logging, notify, var usage) |
+| **Conventions** | Does it follow Diel Cloud patterns? (memory, logging, notify, var usage) |
 | **Improvement** | How much better is this than the original? |
 
 Write out your scoring with brief justification for each score. Calculate a weighted total:
@@ -139,4 +139,4 @@ There is no network sandbox — `curl` works, with **WebFetch** as the fallback 
 - Never downgrade a working skill. If all variations score lower than or equal to the original on "Improvement", skip the update and notify: "No improvement found for ${var} — all variations scored at baseline."
 - Preserve the skill's core purpose — evolution, not replacement.
 - Do not change the skill's tags or var semantics without strong justification.
-- Do not add env vars that aren't already available in the workflow (check aeon.yml secrets).
+- Do not add env vars that aren't already available in the workflow (check diel-cloud.yml secrets).

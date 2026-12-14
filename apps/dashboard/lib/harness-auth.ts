@@ -4,7 +4,7 @@
 //
 //   - codex / kimi have real OAuth device flows (codex → ChatGPT, kimi → Moonshot).
 //     We drive the login locally, then tar+base64 the credential file into a repo
-//     secret and restore it in CI — the exact pattern aeon already uses for grok's
+//     secret and restore it in CI — the exact pattern Diel Cloud already uses for grok's
 //     X-account session (GROK_CREDENTIALS). See lib/harness-auth-server.ts.
 //   - pi / vibe take a native provider API key (pi reads standard provider env
 //     vars; vibe a Mistral key).
@@ -13,12 +13,12 @@
 // components AND from the CLI/route server code. The provider a harness runs on
 // is decided by which of `authSecrets` is set — native first, OpenRouter last —
 // and the workflow's "Resolve harness" / "Install harness CLI" steps branch on
-// exactly that order (.github/workflows/aeon.yml).
+// exactly that order (.github/workflows/diel-cloud.yml).
 
 export interface HarnessOAuth {
   // The CLI binary and login args. Both codex (`codex login` → local callback
   // server + browser) and kimi (`kimi login` → device URL + browser) open their
-  // own browser and complete on approval, so the same args work for the aeon CLI
+  // own browser and complete on approval, so the same args work for the diel-cloud CLI
   // (TTY, inherit stdio) and the dashboard route (spawn, wait for exit 0). The
   // route must NOT open the URL as well, or the operator lands on two tabs.
   cli: string
@@ -137,7 +137,7 @@ const HARNESS_AUTH_SPECS = {
 } satisfies Record<string, HarnessAuthSpec>
 
 // Every caller indexes this with a harness name that came off the wire, out of
-// aeon.yml, or off an argv flag — so the value type carries the miss. Under the
+// diel-cloud.yml, or off an argv flag — so the value type carries the miss. Under the
 // old `Record<string, HarnessAuthSpec>` the `if (!spec)` guards at all six call
 // sites were dead code the compiler believed could never fire.
 export const HARNESS_AUTH: Record<string, HarnessAuthSpec | undefined> = HARNESS_AUTH_SPECS

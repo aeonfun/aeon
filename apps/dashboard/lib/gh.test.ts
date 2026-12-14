@@ -1,7 +1,11 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { workflowPermissionsUpdate } from "./gh";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { runnerWorkflow, workflowPermissionsUpdate } from "./gh";
 
 describe("ensureActionsCanOpenPRs settings change", () => {
   it("only turns on PR creation and echoes the default token permission back unchanged", () => {
@@ -44,5 +48,18 @@ describe("ensureActionsCanOpenPRs settings change", () => {
       }),
       null,
     );
+  });
+});
+
+describe("runnerWorkflow", () => {
+  it("is diel-cloud.yml, or aeon.yml only when that is the one there", () => {
+    const root = mkdtempSync(join(tmpdir(), "diel-cloud-wf-"));
+    const wf = join(root, ".github", "workflows");
+    assert.equal(runnerWorkflow(root), "diel-cloud.yml");
+    mkdirSync(wf, { recursive: true });
+    writeFileSync(join(wf, "aeon.yml"), "on: workflow_dispatch\n");
+    assert.equal(runnerWorkflow(root), "aeon.yml");
+    writeFileSync(join(wf, "diel-cloud.yml"), "on: workflow_dispatch\n");
+    assert.equal(runnerWorkflow(root), "diel-cloud.yml");
   });
 });

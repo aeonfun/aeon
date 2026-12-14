@@ -87,7 +87,7 @@ Parse the selector in your head, not in a shell script. `REPO` = `${var}`, one o
 
 Capture `WORKDIR` first so every write lands in the real repo, not the throwaway target. Every mode works inside gitignored `.scan/`, so the build artifacts (`out/`, `cache/`, `crytic-export/`, fuzz `corpus/`) never touch the tracked tree. Each command below is its own Bash call.
 
-1. **WORKDIR** - the aeon repo root, where memory/ and state live:
+1. **WORKDIR** - the Diel Cloud repo root, where memory/ and state live:
    ```bash
    git rev-parse --show-toplevel
    ```
@@ -595,7 +595,7 @@ If this skill runs on a private repo, confirmed-finding detail belongs in this r
 ```markdown
 # sc-audit report: <target>
 
-- Auditor: aeon sc-audit (autonomous agentic review + Slither + fuzz)
+- Auditor: Diel Cloud sc-audit (autonomous agentic review + Slither + fuzz)
 - Date: <today>   ·   Mode: repo | onchain | fixture
 - Target: <owner/repo @ <commit>>  |  <chain>:0x<addr> (<contract name>)
 - On-chain context: proxy -> impl <impl addr>; native balance <X> (funds at risk)   [MODE=onchain only]

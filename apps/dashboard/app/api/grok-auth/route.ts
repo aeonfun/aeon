@@ -109,7 +109,7 @@ export async function POST(request: Request) {
 
     // GROK_CREDENTIALS is grok-CLI-only, so connecting the X account is an
     // unambiguous "use the grok harness" signal: switch harness to grok and push
-    // aeon.yml — mirroring how setting a provider key auto-syncs the gateway.
+    // diel-cloud.yml — mirroring how setting a provider key auto-syncs the gateway.
     // (The API-key path above deliberately doesn't, since XAI_API_KEY is also a
     // gateway/tweet-skill secret.)
     const sync = await syncHarness('grok')

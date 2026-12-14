@@ -65,7 +65,7 @@ runs:
         openssl req -x509 -new -nodes \
           -key "$RUNNER_TEMP/iron/certs/ca.key" \
           -sha256 -days 1 \
-          -subj "/CN=aeon egress audit CA" \
+          -subj "/CN=diel-cloud egress audit CA" \
           -addext "basicConstraints=critical,CA:TRUE" \
           -addext "keyUsage=critical,keyCertSign" \
           -out "$RUNNER_TEMP/iron/certs/ca.crt" 2>/dev/null

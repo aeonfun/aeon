@@ -19,6 +19,7 @@ const env = {
 
 let calls = [];
 let skillOutput = "Full report: BTC up 4%.";
+let runsWorkflow = "diel-cloud.yml";
 let tgReply = () => ({ ok: true, result: {} });
 const runs = [
   {
@@ -56,9 +57,10 @@ globalThis.fetch = async (url, opts = {}) => {
     if (u.pathname.includes("/contents/output/.chains/")) {
       return skillOutput === null ? new Response("nope", { status: 404 }) : new Response(skillOutput, { status: 200 });
     }
-    if (u.pathname.endsWith("/actions/workflows/aeon.yml/runs")) {
+    if (u.pathname.endsWith(`/actions/workflows/${runsWorkflow}/runs`)) {
       return new Response(JSON.stringify({ workflow_runs: runs }), { status: 200 });
     }
+    if (u.pathname.includes("/actions/workflows/")) return new Response("Not Found", { status: 404 });
   }
   throw new Error(`unexpected fetch ${url}`);
 };
@@ -189,6 +191,19 @@ assert.deepEqual(
 );
 assert.match(tgCalls("sendMessage")[0].body.text, /private chat/);
 console.log("ok   - /panel in the group sends the widget to the owner DM");
+
+// 8b. a fork that has not synced the rename yet: runs come from the old aeon.yml
+runsWorkflow = "aeon.yml";
+calls = [];
+await post({ message: { text: "/panel", chat: { id: -100500, type: "supergroup" }, from: { id: 111 } } });
+w = tgCalls("sendWidget");
+assert.equal(JSON.parse(w[0].body.chat_data).r.length, 2, "panel falls back to aeon.yml runs");
+assert.ok(
+  calls.some(c => c.host === "gh" && c.path.endsWith("/workflows/diel-cloud.yml/runs")),
+  "diel-cloud.yml is asked first",
+);
+runsWorkflow = "diel-cloud.yml";
+console.log("ok   - /panel falls back to aeon.yml runs on a fork before the rename");
 
 // 9. /panel from a non-owner does nothing
 calls = [];

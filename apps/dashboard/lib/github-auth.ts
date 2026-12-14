@@ -84,7 +84,7 @@ export function assertGhGlobalScopes(token: string, scopes: string[] | null): vo
 
 // Copy the operator's already-authenticated `gh` session into GH_GLOBAL so
 // Actions runs with that token. Shared by POST /api/github-auth,
-// `aeon auth --github` and `aeon init`. No extra browser flow: the dashboard
+// `diel-cloud auth --github` and `diel-cloud init`. No extra browser flow: the dashboard
 // already required `gh auth login` to start. GitHub revokes a gho_ token after
 // a year unused or once more than 10 exist for the same app and scopes, so the
 // docs recommend a dedicated classic PAT for long-lived instances. Refuses a

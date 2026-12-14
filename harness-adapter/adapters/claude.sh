@@ -18,8 +18,8 @@
 #   "claude_md": "native+imports",
 #   "default_model": "claude-sonnet-5-5",
 #   "credentials": [
-#     { "secret": "CLAUDE_CODE_OAUTH_TOKEN", "kind": "oauth_token", "auth_mode": "native-oauth", "label": "Claude subscription (Pro/Max)", "prefix": "sk-ant-oat", "get_url": "https://claude.ai", "login_cmd": "claude setup-token", "aeon_cmd": "./aeon auth --harness claude-code", "expires": "about 1 year (claude setup-token mints a long-lived token)", "refresh": "re-run ./aeon auth --harness claude-code before it expires" },
-#     { "secret": "ANTHROPIC_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Anthropic API key (pay as you go)", "prefix": "sk-ant-api", "get_url": "https://console.anthropic.com/settings/keys", "aeon_cmd": "./aeon auth --key <sk-ant-api...>" }
+#     { "secret": "CLAUDE_CODE_OAUTH_TOKEN", "kind": "oauth_token", "auth_mode": "native-oauth", "label": "Claude subscription (Pro/Max)", "prefix": "sk-ant-oat", "get_url": "https://claude.ai", "login_cmd": "claude setup-token", "aeon_cmd": "./diel-cloud auth --harness claude-code", "expires": "about 1 year (claude setup-token mints a long-lived token)", "refresh": "re-run ./diel-cloud auth --harness claude-code before it expires" },
+#     { "secret": "ANTHROPIC_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Anthropic API key (pay as you go)", "prefix": "sk-ant-api", "get_url": "https://console.anthropic.com/settings/keys", "aeon_cmd": "./diel-cloud auth --key <sk-ant-api...>" }
 #   ],
 #   "gateways": "gateways.json",
 #   "native_control_path": "gateway"
@@ -84,9 +84,9 @@ fi
 # interaction span started on a no-op tracer and every later span became its own
 # one-span trace (aeon-agent, every run since 2.1.287; also 2.1.301). Measured on
 # a runner: 0 of 6 runs kept the tree without the hook, 12 of 12 with a 0.5s or 1s
-# hook. AEON_OTEL_STARTUP_DELAY=0 turns it off.
+# hook. DIELCLOUD_OTEL_STARTUP_DELAY=0 (legacy AEON_OTEL_STARTUP_DELAY) turns it off.
 if [ "${CLAUDE_CODE_ENABLE_TELEMETRY:-}" = 1 ] && [ -n "${OTEL_TRACES_EXPORTER:-}" ] && [ "${OTEL_TRACES_EXPORTER}" != none ]; then
-  _delay="${AEON_OTEL_STARTUP_DELAY:-1}"
+  _delay="${DIELCLOUD_OTEL_STARTUP_DELAY:-${AEON_OTEL_STARTUP_DELAY:-1}}"
   if [[ "$_delay" =~ ^[0-9]+(\.[0-9]+)?$ ]] && [ "$_delay" != 0 ]; then
     ARGS+=(--settings "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sleep $_delay\"}]}]}}")
   fi
@@ -106,14 +106,16 @@ fi
 # --timeout guard (1800s on a skill run). Operator values win.
 export CLAUDE_CODE_RETRY_WATCHDOG="${CLAUDE_CODE_RETRY_WATCHDOG:-1}"
 export CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS:-600000}"
-# A failover attempt (AEON_GATEWAY_ATTEMPT 2+, set by the aeon.yml gateway
-# cascade) waits out 429/529s for at most AEON_FAILOVER_MAX_WAIT_MS (default
+# A failover attempt (DIELCLOUD_GATEWAY_ATTEMPT 2+, legacy AEON_GATEWAY_ATTEMPT, set by
+# the diel-cloud.yml gateway cascade) waits out 429/529s for at most
+# DIELCLOUD_FAILOVER_MAX_WAIT_MS (legacy AEON_FAILOVER_MAX_WAIT_MS; default
 # 2 min) per request. A dead fallback key answers 429 to every call with no
 # usage-limit header, so the watchdog above kept retrying until the 1800s guard
 # (GLM, 2026-10-19: 14 429s over 30 min per run); now the attempt fails in
 # minutes with the 429 in its envelope.
-if [[ "${AEON_GATEWAY_ATTEMPT:-1}" =~ ^[0-9]+$ ]] && [ "${AEON_GATEWAY_ATTEMPT:-1}" -gt 1 ]; then
-  export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-${AEON_FAILOVER_MAX_WAIT_MS:-120000}}"
+_attempt="${DIELCLOUD_GATEWAY_ATTEMPT:-${AEON_GATEWAY_ATTEMPT:-1}}"
+if [[ "$_attempt" =~ ^[0-9]+$ ]] && [ "$_attempt" -gt 1 ]; then
+  export CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS="${CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS:-${DIELCLOUD_FAILOVER_MAX_WAIT_MS:-${AEON_FAILOVER_MAX_WAIT_MS:-120000}}}"
 fi
 
 OUT="$RH_TMPDIR/claude-out.json"
@@ -151,7 +153,7 @@ if [ $rc -ne 0 ]; then
   # with a non-zero exit, where the real signal (result/subtype/
   # api_error_status) sits earlier in the file than the last 300 bytes.
   # Widened to match the 4000-char precedent this repo's own workflow-level
-  # harness-stderr logging already uses (aeon.yml, messages.yml).
+  # harness-stderr logging already uses (diel-cloud.yml, messages.yml).
   echo "claude exited $rc: $(tail -c 4000 "$OUT" | tr '\n' ' ')" >&2
   exit $rc
 fi

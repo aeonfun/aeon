@@ -1,15 +1,20 @@
 {
-  "name": "aeon",
-  "description": "Aeon's Claude Code plugins - install the operator console for setting up and running an Aeon agent instance.",
+  "name": "diel-cloud",
+  "description": "Diel Cloud's Claude Code plugins - install the operator console for setting up and running a Diel Cloud agent instance.",
   "owner": {
     "name": "Aeon Inc",
     "url": "https://github.com/aeonfun"
   },
   "plugins": [
     {
-      "name": "aeon-agent",
+      "name": "diel-cloud",
       "source": "./plugin",
       "description": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company."
+    },
+    {
+      "name": "aeon-agent",
+      "source": "./plugin",
+      "description": "Legacy name of the diel-cloud plugin, kept until 2027-03-14 so existing installs still update. New installs: /plugin install diel-cloud@diel-cloud."
     }
   ]
 }

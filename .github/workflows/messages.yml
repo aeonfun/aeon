@@ -1,4 +1,4 @@
-name: Aeon · Messages
+name: Diel Cloud · Messages
 run-name: "${{ inputs.message && format('msg ({0})', inputs.source || 'user') || (github.event_name == 'repository_dispatch' && github.event.action != 'cron-tick' && format('msg ({0})', github.event.action)) || 'poll' }}"
 
 on:
@@ -36,13 +36,13 @@ env:
 
 # Poll runs serialize (prevent duplicate polls). Message runs get unique groups (parallel execution).
 concurrency:
-  group: ${{ (github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.message != '')) && format('aeon-msg-{0}', github.run_id) || 'aeon-poll' }}
+  group: ${{ (github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.message != '')) && format('diel-cloud-msg-{0}', github.run_id) || 'diel-cloud-poll' }}
   cancel-in-progress: false
 
 jobs:
   poll:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.message == '') || (github.event_name == 'repository_dispatch' && github.event.action == 'cron-tick')
-    # Pure polling: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # Pure polling: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos), so a cron tick never bills Blacksmith minutes.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -273,9 +273,11 @@ jobs:
             echo "No new messages"
           fi
 
-          # Persist any snooze/mute/save writes + a "Schedule weekly" aeon.yml edit
-          # made by inline callback routing.
-          git add memory/snoozes.log memory/mutes.log memory/saved.md aeon.yml 2>/dev/null || true
+          # Persist any snooze/mute/save writes + a "Schedule weekly" config edit
+          # made by inline callback routing. The config is the name resolver's
+          # pick (scripts/lib/names.sh: a legacy aeon.yml while it exists).
+          CFG=$(. scripts/lib/names.sh && DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          git add memory/snoozes.log memory/mutes.log memory/saved.md "${CFG#./}" 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(telegram): record snooze/mute/save/schedule from button taps"
             for k in 1 2 3; do
@@ -291,7 +293,7 @@ jobs:
     # mirroring what the poller does inline. See scripts/telegram-route.sh.
     if: >-
       github.event_name == 'repository_dispatch' && contains(fromJSON('["telegram-command","telegram-callback","telegram-reply"]'), github.event.action)
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Checkout repo
@@ -342,7 +344,8 @@ jobs:
 
       - name: Commit memory changes
         run: |
-          git add memory/snoozes.log memory/mutes.log memory/saved.md aeon.yml 2>/dev/null || true
+          CFG=$(. scripts/lib/names.sh && DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          git add memory/snoozes.log memory/mutes.log memory/saved.md "${CFG#./}" 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(telegram): record snooze/mute/save/schedule from button tap"
             for k in 1 2 3; do
@@ -358,7 +361,7 @@ jobs:
     if: >-
       (github.event_name == 'repository_dispatch' && contains(fromJSON('["telegram-message","discord-message","slack-message"]'), github.event.action))
       || (github.event_name == 'workflow_dispatch' && inputs.message != '')
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
 
     steps:
@@ -404,15 +407,15 @@ jobs:
 
       - name: Setup Node.js
         if: steps.msg.outputs.source != ''
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
 
       - name: Cache Claude Code (npm)
         if: steps.msg.outputs.source != ''
-        # Shares the pinned-version cache with aeon.yml so the global install runs
+        # Shares the pinned-version cache with diel-cloud.yml so the global install runs
         # offline. Keep the version in the key in sync with the pin below. No
-        # restore-keys (see aeon.yml: a stale packument breaks a bumped pin).
+        # restore-keys (see diel-cloud.yml: a stale packument breaks a bumped pin).
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.npm
@@ -420,12 +423,12 @@ jobs:
 
       - name: Install Claude Code
         if: steps.msg.outputs.source != ''
-        # Pinned for supply-chain safety — keep in sync with aeon.yml's pin
+        # Pinned for supply-chain safety — keep in sync with diel-cloud.yml's pin
         # (and the cache key version above).
         run: npm install -g @anthropic-ai/claude-code@2.1.301 --prefer-offline
 
       # Inbound messaging isn't a per-skill run, so no skill name is passed and
-      # the repo-global `harness:`/`model:` keys decide — the same script aeon.yml
+      # the repo-global `harness:`/`model:` keys decide — the same script diel-cloud.yml
       # uses, so a repo answers messages on the harness it runs skills on.
       - name: Resolve harness
         id: harness
@@ -456,7 +459,7 @@ jobs:
       # Stage the resolved harness's CLI + provider auth. This step is why
       # messages.yml now supports all seven: it previously had none, so a repo on
       # codex/pi/vibe/kimi/fx had its messages answered on claude with a warning.
-      # The `env:` block is duplicated from aeon.yml by necessity (`secrets.*`
+      # The `env:` block is duplicated from diel-cloud.yml by necessity (`secrets.*`
       # resolves per workflow); the recipes it feeds are shared.
       - name: Install harness CLI
         if: steps.msg.outputs.source != '' && steps.harness.outputs.HARNESS != '' && steps.harness.outputs.HARNESS != 'claude'
@@ -521,7 +524,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
           # Mainnet opt-in lock for deploy-uni-hook (repo variable, not a secret -
-          # a secret value of "1" masks every "1" in the log). See aeon.yml.
+          # a secret value of "1" masks every "1" in the log). See diel-cloud.yml.
           HOOK_MAINNET_OK: ${{ vars.HOOK_MAINNET_OK }}
           BANKR_LLM_KEY: ${{ secrets.BANKR_LLM_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -608,7 +611,9 @@ jobs:
           _MSG_MESSAGE: ${{ steps.msg.outputs.message }}
         run: |
           TODAY=$(date -u +%Y-%m-%d)
-          CONFIG_MODEL=$(grep -E '^model:' aeon.yml | sed 's/^model: *//' | tr -d ' ')
+          # Config through the name resolver (a legacy aeon.yml while it exists).
+          CONFIG_FILE=$(. scripts/lib/names.sh && DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          CONFIG_MODEL=$(grep -E '^model:' "$CONFIG_FILE" | sed 's/^model: *//' | tr -d ' ')
           MODEL="${CONFIG_MODEL:-claude-sonnet-5-5}"
 
           # HARNESS / AUTH_MODE / MODEL_ARG come from the "Resolve harness" step
@@ -622,17 +627,17 @@ jobs:
           fi
           echo "Using harness: $HARNESS  |  auth: $AUTH_MODE  |  model: ${MODEL_ARG:-$MODEL}"
 
-          # AI Gateway routing — same path as aeon.yml's Run step, and gated the
+          # AI Gateway routing — same path as diel-cloud.yml's Run step, and gated the
           # same way: it is Anthropic-specific (llm-gateway.sh rewrites
           # ANTHROPIC_BASE_URL/model env), so ONLY claude sources it. This used to
           # read `!= grok`, which was correct while claude and grok were the only
           # two possible harnesses; with codex/pi/vibe/kimi reachable it would
           # point their env at an Anthropic gateway they never call.
           if [ "$HARNESS" = "claude" ]; then
-            GATEWAY=$(grep -A1 '^gateway:' aeon.yml | grep 'provider:' | sed 's/.*provider:[[:space:]]*//' | sed "s/[\"' ]//g" || true)
+            GATEWAY=$(grep -A1 '^gateway:' "$CONFIG_FILE" | grep 'provider:' | sed 's/.*provider:[[:space:]]*//' | sed "s/[\"' ]//g" || true)
             GATEWAY="${GATEWAY:-auto}"
             source "${GITHUB_WORKSPACE}/scripts/llm-gateway.sh"
-            AEON_OTEL_COMPONENT=message source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh"
+            DIELCLOUD_OTEL_COMPONENT=message source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh"
           fi
 
           cat > ./notify << 'NOTIFY_SCRIPT'
@@ -741,7 +746,7 @@ jobs:
 
           Always send your response back via ./notify so the user sees it."
           # Unified execution: EVERY harness runs through harness-adapter's
-          # run-harness, the same way aeon.yml runs a skill — one
+          # run-harness, the same way diel-cloud.yml runs a skill — one
           # {result, usage{...}} envelope, so the token/notify handling below is
           # unchanged. This is the point of the change: fixes that live in the
           # adapter now apply here too. Previously this path called
@@ -760,7 +765,7 @@ jobs:
           # claude adapter adds --strict-mcp-config itself, as this step used to.
           if [ "${#MCP_FLAGS[@]}" -gt 0 ]; then RH_ARGS+=(--mcp-config .mcp.json); fi
           if [ -n "${MCP_DENY:-}" ]; then RH_ARGS+=(--disallowed-tools "$MCP_DENY"); fi
-          # Which --model to forward, mirroring aeon.yml's Run step. aeon's own ids
+          # Which --model to forward, mirroring diel-cloud.yml's Run step. Its own ids
           # are claude-*/grok-*, which mean nothing to an OpenRouter-backed CLI:
           # forwarding one there leaves the harness on its default while every
           # record names a model that never ran. MODEL_ARG (from resolve-harness.sh)
@@ -777,13 +782,13 @@ jobs:
           # harness-adapter/lib/otel-span.sh emits a gen_ai span. No-op unless
           # telemetry is configured; `|| true` so it never fails the reply.
           if [ "$HARNESS" != "claude" ]; then
-            AEON_OTEL_COMPONENT=harness source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh" >&2 || true
+            DIELCLOUD_OTEL_COMPONENT=harness source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh" >&2 || true
           fi
           HARNESS_ERR=$(mktemp)
           if ! CLAUDE_OUTPUT=$(echo "$PROMPT" | bash "$RH" "$HARNESS" \
             "${RH_MODEL_ARGS[@]}" "${RH_ARGS[@]}" 2>"$HARNESS_ERR"); then
             # Full diagnostic to the step log unconditionally (matches
-            # aeon.yml's Run step) before the short summary — a
+            # diel-cloud.yml's Run step) before the short summary — a
             # tail-c-400-only view previously dropped the actual error
             # whenever the harness's JSON result envelope put the
             # diagnostic fields (is_error/api_error_status/result) before
@@ -821,7 +826,7 @@ jobs:
       - name: Lock git config
         if: always() && steps.msg.outputs.source != ''
         env:
-          AEON_GIT_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+          DIELCLOUD_GIT_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
         run: git show "$GITHUB_SHA:scripts/git-config-guard.sh" | bash
 
       # Sidecar gateway logs die with the VM — surface them in the job log on

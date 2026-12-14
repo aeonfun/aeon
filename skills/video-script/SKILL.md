@@ -17,7 +17,7 @@ metadata:
 > - **empty** → pick the most script-worthy update from the last 7 days of `memory/logs/` (a shipped feature, a release, a milestone with receipts). If nothing qualifies, log `VIDEO_SCRIPT_NO_SOURCE`, send no notification, and exit clean.
 > - **`--minutes N`** anywhere → runtime target (default 4; ~150 spoken words per minute).
 >
-> Examples: `"repo:aeonfun/aeon --minutes 6"`, `"https://example.com/launch"`, `"our new payments integration --minutes 3"`.
+> Examples: `"repo:aeonfun/diel-cloud --minutes 6"`, `"https://example.com/launch"`, `"our new payments integration --minutes 3"`.
 
 Today is ${today}. Write a recording-ready video script. No placeholders — every number, address, and date in it must be verified this run.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Source from the Aeon runner after SKILL_NAME and SKILL_VAR are exported.
+# Source from the Diel Cloud runner after SKILL_NAME and SKILL_VAR are exported.
 # Resolves the capability tier before MCP or skill-secret setup. This file is
 # sourced, so it must not change the caller's shell options.
 

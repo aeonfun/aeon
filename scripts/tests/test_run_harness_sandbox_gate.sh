@@ -83,11 +83,11 @@ RT="$SBX/work/_temp"
 mkdir -p "$SBX/bin" "$SBX/home" "$SBX/work/_temp/_runner_file_commands" \
   "$SBX/work/_actions" "$SBX/work/repo/repo/memory" "$SBX/work/repo/repo/output" \
   "$SBX/home/.foundry/bin" "$SBX/home/.local/bin" "$SBX/home/.local/share/pipx" \
-  "$SBX/toolcache/node/bin" "$SBX/work/_temp/snap" "$SBX/work/_temp/aeon-pending" "$TMP"
+  "$SBX/toolcache/node/bin" "$SBX/work/_temp/snap" "$SBX/work/_temp/diel-cloud-pending" "$TMP"
 printf '#!/bin/sh\nexit 0\n' > "$SBX/bin/bwrap"; chmod +x "$SBX/bin/bwrap"
 FC="$SBX/work/_temp/_runner_file_commands"
 SNAP="$SBX/work/_temp/snap"
-PEND="$SBX/work/_temp/aeon-pending"
+PEND="$SBX/work/_temp/diel-cloud-pending"
 prefix=$(
   cd "$SBX/work/repo/repo" || exit 1
   # shellcheck disable=SC2329  # invoked indirectly by sandbox_prefix
@@ -98,7 +98,7 @@ prefix=$(
     GITHUB_ENV="$FC/set_env_x" GITHUB_PATH="$FC/add_path_x" GITHUB_OUTPUT="$FC/set_output_x" \
     GITHUB_STEP_SUMMARY="$FC/step_summary_x" GITHUB_STATE="$FC/save_state_x" \
     RUNNER_WORKSPACE="$SBX/work/repo" RUNNER_TOOL_CACHE="$SBX/toolcache" RUNNER_TEMP="$RT" \
-    AEON_HARNESS_CONFIG_SNAPSHOT="$SNAP" AEON_PENDING_DIR="$PEND" TMPDIR="$TMP" sandbox_prefix "$TMP"
+    DIELCLOUD_HARNESS_CONFIG_SNAPSHOT="$SNAP" DIELCLOUD_PENDING_DIR="$PEND" TMPDIR="$TMP" sandbox_prefix "$TMP"
 )
 WS=$(cd "$SBX/work/repo/repo" && pwd -P)
 TOK=()
@@ -135,7 +135,7 @@ has_pair --bind "$WS/output" && pass "sandbox_prefix: output/ stays rw" || bad "
 # Scratch stays writable: this run's tmpdir, /tmp, and the pending/notify queue.
 has_pair --bind "$TMP" && pass "sandbox_prefix: run tmpdir rw" || bad "sandbox_prefix: run tmpdir not rw-bound"
 has_pair --bind /tmp && pass "sandbox_prefix: /tmp rw" || bad "sandbox_prefix: /tmp not rw-bound"
-has_pair --bind "$PEND" && pass "sandbox_prefix: AEON_PENDING_DIR rw" || bad "sandbox_prefix: pending/notify queue not rw-bound"
+has_pair --bind "$PEND" && pass "sandbox_prefix: DIELCLOUD_PENDING_DIR rw" || bad "sandbox_prefix: pending/notify queue not rw-bound"
 has_pair --bind "$RT" && pass "sandbox_prefix: \$RUNNER_TEMP scratch rw" || bad "sandbox_prefix: \$RUNNER_TEMP not rw-bound"
 # Harness state dirs under $HOME are rw (created first; bwrap needs them to exist).
 for rel in .claude .codex .grok .kimi-code .vibe .pi .cache .npm; do
@@ -170,7 +170,7 @@ done
 
 # Live check where a working bwrap exists (Linux with unprivileged userns; ci-tests
 # installs bwrap and lifts Ubuntu's AppArmor userns restriction, then sets
-# AEON_REQUIRE_LIVE_BWRAP=1 so a broken setup fails here instead of skipping).
+# DIELCLOUD_REQUIRE_LIVE_BWRAP=1 so a broken setup fails here instead of skipping).
 # Inside the real sandbox the workspace, the runner file-command dir, ~/.gitconfig
 # and ~/.local/bin must reject writes, memory/ + output/ must take them, and
 # GITHUB_ENV must be gone.
@@ -245,6 +245,7 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
     fi
   }
   # One comprehensive synthetic prefix so every synthetic target is protected.
+  # (Uses the legacy AEON_HARNESS_CONFIG_SNAPSHOT name on purpose: sandbox.sh still reads it.)
   mkdir -p "$SBX/snap/dir"
   SB_PRE=()
   while IFS= read -r tok; do SB_PRE+=("$tok"); done < <(
@@ -268,8 +269,8 @@ if [ "$(uname -s)" = Linux ] && command -v bwrap >/dev/null 2>&1 \
   [ "$escape_any" = 1 ] \
     && echo "live bwrap: SANDBOX ESCAPE CONFIRMED (parent-directory rename moves the ro mount aside)" \
     || echo "live bwrap: no parent-rename escape (host fs is read-only by default)"
-elif [ "${AEON_REQUIRE_LIVE_BWRAP:-}" = 1 ]; then
-  bad "live bwrap checks required (AEON_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
+elif [ "${DIELCLOUD_REQUIRE_LIVE_BWRAP:-${AEON_REQUIRE_LIVE_BWRAP:-}}" = 1 ]; then
+  bad "live bwrap checks required (DIELCLOUD_REQUIRE_LIVE_BWRAP=1) but bwrap is missing or cannot create a user namespace"
 else
   echo "skip - live bwrap checks (no working bwrap on this machine)"
 fi

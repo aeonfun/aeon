@@ -1,5 +1,5 @@
-import { getFileContent, getDirectory } from './github'
-import { parseConfig } from './config'
+import { getFileContent, getDirectory, configFile } from './github'
+import { parseConfig, skillConfig } from './config'
 import type { Pack, PackSkill, CommunityPack, PacksResponse } from './types'
 
 interface PacksManifest {
@@ -19,15 +19,15 @@ interface CommunityManifest {
 }
 
 // The first-party pack catalog (packs.json) joined with live enabled state from
-// aeon.yml, plus the community registry (skill-packs.json) joined with on-disk
+// the operator config, plus the community registry (skill-packs.json) joined with on-disk
 // installed state. Both manifests are optional; a missing file yields an empty
-// list. aeon.yml is NOT optional — an unreadable config throws so the caller
+// list. The config is NOT optional — an unreadable config throws so the caller
 // surfaces the failure instead of rendering every skill as disabled.
-// Shared by GET /api/packs and `aeon packs ls`.
+// Shared by GET /api/packs and `diel-cloud packs ls`.
 export async function getPacks(): Promise<PacksResponse> {
-  const config = parseConfig((await getFileContent('aeon.yml')).content)
-  // `?.` still needed: a pack skill may simply not be listed in aeon.yml.
-  const enabledOf = (slug: string) => config.skills[slug]?.enabled ?? false
+  const config = parseConfig((await getFileContent(await configFile())).content)
+  // `?.` still needed: a pack skill may simply not be listed in the config.
+  const enabledOf = (slug: string) => skillConfig(config, slug)?.enabled ?? false
 
   let firstParty: Pack[] = []
   try {

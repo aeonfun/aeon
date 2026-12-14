@@ -1,6 +1,6 @@
 ---
 name: spawn-instance
-description: Clone this Aeon agent into a new GitHub repo - fork, configure skills, validate, and register in the fleet
+description: Clone this Diel Cloud agent into a new GitHub repo - fork, configure skills, validate, and register in the fleet
 metadata:
   title: Spawn Instance
   category: core
@@ -12,7 +12,7 @@ metadata:
 
 > **${var}** — Name and purpose of the new instance. Format `name: purpose`, e.g. `crypto-tracker: monitor DeFi protocols and token movements`. If empty, notify the owner and **stop** with exit `SPAWN_INVALID_VAR`.
 
-Today is ${today}. Create a new Aeon instance by forking this repo, configuring it for a specific purpose, validating the configuration, and registering it in the fleet.
+Today is ${today}. Create a new Diel Cloud instance by forking this repo, configuring it for a specific purpose, validating the configuration, and registering it in the fleet.
 
 Read `memory/MEMORY.md` at the start for context.
 
@@ -45,7 +45,7 @@ Every run ends with one of these status codes, written to the log and (where rel
 - If `${var}` is empty, log `SPAWN_INVALID_VAR: empty var` to `memory/logs/${today}.md`, notify: `spawn-instance: empty var — re-run with "name: purpose"`, and **stop**.
 - Split on the first `:` — left is `NAME_RAW`, right is `PURPOSE` (trim whitespace). If either is empty, exit `SPAWN_INVALID_VAR`.
 - Derive `NAME`: lowercase `NAME_RAW`, replace non-alphanumeric runs with `-`, strip leading/trailing `-`, truncate to 40 chars. If empty after sanitization, exit `SPAWN_INVALID_VAR`.
-- Set `REPO_NAME="aeon-${NAME}"`.
+- Set `REPO_NAME="diel-cloud-${NAME}"`.
 
 ### 2. Pre-flight checks
 
@@ -83,12 +83,12 @@ Read `memory/instances.json`. If it doesn't exist, create it with `{"instances":
   "instances": [
     {
       "name": "crypto-tracker",
-      "repo": "OWNER/aeon-crypto-tracker",
+      "repo": "OWNER/diel-cloud-crypto-tracker",
       "purpose": "monitor DeFi protocols and token movements",
       "created": "2026-04-20",
       "status": "pending_secrets",
       "skills_enabled": ["token-movers", "defi-overview", "heartbeat"],
-      "parent": "OWNER/aeon"
+      "parent": "OWNER/diel-cloud"
     }
   ]
 }
@@ -166,11 +166,11 @@ git -C /tmp/spawn-instance-work/repo config user.name "aeonframework"
 git -C /tmp/spawn-instance-work/repo config user.email "aeonframework@proton.me"
 ```
 
-Every path in 6a-6e (`aeon.yml`, `SETUP.md`, `CLAUDE.md`, `memory/...`, `skills/...`) is inside the clone, `/tmp/spawn-instance-work/repo`. Read and change those files with Read/Edit/Write on their absolute paths.
+Every path in 6a-6e (`diel-cloud.yml`, `SETUP.md`, `CLAUDE.md`, `memory/...`, `skills/...`) is inside the clone, `/tmp/spawn-instance-work/repo`. Read and change those files with Read/Edit/Write on their absolute paths.
 
-#### 6a. Write a customized `aeon.yml`
+#### 6a. Write a customized `diel-cloud.yml`
 
-- Read the parent `aeon.yml` as a base (preserves comments, ordering, and the full skill list).
+- Read the parent config as a base (`diel-cloud.yml`, or legacy `aeon.yml` while the parent still has it; write the child's as `diel-cloud.yml` and remove a copied `aeon.yml` so only one config exists) (preserves comments, ordering, and the full skill list).
 - Set `enabled: true` only on skills in `SKILLS_ENABLED`. All others must have `enabled: false`.
 - Do not drop any skills — keep the full inventory so the child can enable more later.
 - **Validate the result**: every skill name with `enabled: true` must correspond to an existing `skills/${skill}/SKILL.md` in the fork's tree. If any enabled skill is missing, abort before pushing (this is a sanity check — step 4 already validated, but the child's repo tree must match).
@@ -182,9 +182,9 @@ Parse each enabled skill's `skills/${skill}/SKILL.md` for references to uppercas
 Emit a SETUP.md with three sections:
 
 ```markdown
-# Aeon Instance Setup
+# Diel Cloud Instance Setup
 
-This is a managed Aeon instance spawned from `${PARENT_UPSTREAM}`.
+This is a managed Diel Cloud instance spawned from `${PARENT_UPSTREAM}`.
 
 ## Purpose
 ${PURPOSE}
@@ -241,7 +241,7 @@ The child starts with a clean slate:
    *Last consolidated: never*
 
    ## About This Repo
-   - Aeon instance of <PARENT_UPSTREAM>. Purpose: <PURPOSE>.
+   - Diel Cloud instance of <PARENT_UPSTREAM>. Purpose: <PURPOSE>.
 
    ## Next Priorities
    - Configure secrets per SETUP.md
@@ -342,7 +342,7 @@ Append to `memory/logs/${today}.md`:
 
 On success (`SPAWN_OK` or `SPAWN_FORK_EXISTS_RECOVERED`):
 ```
-*New Aeon Instance*
+*New Diel Cloud Instance*
 
 Repo: ${OWNER}/${REPO_NAME}
 Purpose: ${PURPOSE}
@@ -379,6 +379,6 @@ This skill runs entirely through `gh` CLI, which handles auth internally, so no 
 - **No hardcoded skill list.** Always enumerate `skills/*/SKILL.md` at runtime to avoid referencing renamed or removed skills.
 - **Idempotent.** Re-running with the same `${var}` must never produce duplicate registry entries, duplicate CLAUDE.md lines, or a second fork.
 - **Never delete a fork.** If anything fails partway through, leave the fork in place and emit recovery guidance — the operator is the only party authorized to delete it.
-- **Never push to the parent without committing `memory/instances.json` via the normal Aeon workflow.** The parent commit happens through the same path as any other skill output.
+- **Never push to the parent without committing `memory/instances.json` via the normal Diel Cloud workflow.** The parent commit happens through the same path as any other skill output.
 
 Write complete, working code. No TODOs or placeholders.

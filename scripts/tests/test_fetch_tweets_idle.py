@@ -230,17 +230,17 @@ class TestGate(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_base_override_only_local(self):
-        old = os.environ.get("AEON_TWITTERAPI_BASE")
+        old = os.environ.get("DIELCLOUD_TWITTERAPI_BASE")
         try:
-            os.environ["AEON_TWITTERAPI_BASE"] = "https://evil.example/twitter"
+            os.environ["DIELCLOUD_TWITTERAPI_BASE"] = "https://evil.example/twitter"
             self.assertEqual(ft._api_base(), ft.API_BASE)
-            os.environ["AEON_TWITTERAPI_BASE"] = "http://127.0.0.1:9/twitter/"
+            os.environ["DIELCLOUD_TWITTERAPI_BASE"] = "http://127.0.0.1:9/twitter/"
             self.assertEqual(ft._api_base(), "http://127.0.0.1:9/twitter")
         finally:
             if old is None:
-                os.environ.pop("AEON_TWITTERAPI_BASE", None)
+                os.environ.pop("DIELCLOUD_TWITTERAPI_BASE", None)
             else:
-                os.environ["AEON_TWITTERAPI_BASE"] = old
+                os.environ["DIELCLOUD_TWITTERAPI_BASE"] = old
 
 
 class FakeApi(http.server.BaseHTTPRequestHandler):
@@ -287,7 +287,7 @@ class TestCli(unittest.TestCase):
 
     def run_cli(self, var, key=FAKE_KEY):
         env = dict(os.environ, SKILL_VAR=var, TWITTER_API_KEY=key, NO_PROXY="127.0.0.1,localhost",
-                   AEON_TWITTERAPI_BASE="http://127.0.0.1:%d/twitter" % self.port)
+                   DIELCLOUD_TWITTERAPI_BASE="http://127.0.0.1:%d/twitter" % self.port)
         return subprocess.run([sys.executable, os.path.join(SCRIPTS, "fetch_tweets_idle.py"),
                                "--root", self.tmp.name, "--today", TODAY.isoformat()],
                               env=env, capture_output=True, text=True, timeout=60)

@@ -1,7 +1,12 @@
 // Output helpers shared by every command. A single `--json` switch flips all
 // human rendering to machine-parseable JSON so the CLI drops into scripts.
 
-import { ghAvailable, ghArgsRepo } from '../../dashboard/lib/gh.ts'
+import { ghAvailable, ghArgsRepo, REPO_ROOT } from '../../dashboard/lib/gh.ts'
+import { configFileName } from '../../dashboard/lib/names.ts'
+
+// The operator config this repo reads, repo-relative: aeon.yml while it exists
+// (legacy wins), else diel-cloud.yml. Same rule as scripts/lib/names.sh.
+export const configFile = (): string => configFileName(REPO_ROOT)
 
 let jsonMode = false
 export function setJsonMode(on: boolean) {
@@ -76,8 +81,9 @@ export function requireGh(): void {
 
 // The upstream template, never an operator's instance. A secret or push aimed
 // here means `gh repo set-default` was never run on a fresh clone, so the write
-// would land on (or 403 against) aeonfun/aeon instead of the operator's repo.
-export const UPSTREAM_REPOS = new Set(['aeonfun/aeon', 'aaronjmars/aeon'])
+// would land on (or 403 against) aeonfun/diel-cloud instead of the operator's repo.
+// The old names stay listed: GitHub redirects them to the same upstream.
+export const UPSTREAM_REPOS = new Set(['aeonfun/diel-cloud', 'aeonfun/aeon', 'aaronjmars/aeon'])
 export const isUpstreamRepo = (slug: string) => UPSTREAM_REPOS.has(slug.toLowerCase())
 
 // Guard for commands that write secrets: refuse when gh resolves to upstream.
@@ -86,7 +92,7 @@ export function requireInstanceRepo(): void {
   const repo = args[1] ?? ''
   if (repo && isUpstreamRepo(repo)) {
     fail(
-      `gh points at ${repo}, the Aeon template - not your instance. Run \`./aeon init\` (or \`gh repo set-default <you>/<your-repo>\`) first.`,
+      `gh points at ${repo}, the Diel Cloud template - not your instance. Run \`./diel-cloud init\` (or \`gh repo set-default <you>/<your-repo>\`) first.`,
     )
   }
 }

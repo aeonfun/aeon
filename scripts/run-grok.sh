@@ -37,7 +37,7 @@
 #   GROK_CLI_VERSION      npm pin override (default below)
 #
 # The run-shaping knobs (GROK_MAX_TURNS / GROK_EFFORT / GROK_BEST_OF_N /
-# GROK_CHECK / GROK_COMPAT_RULES) moved with the run path: aeon.yml maps a
+# GROK_CHECK / GROK_COMPAT_RULES) moved with the run path: diel-cloud.yml maps a
 # skill's frontmatter to them and harness-adapter/adapters/grok.sh reads them.
 # Structured output is `run-harness --json-schema`, uniform across all seven
 # harnesses; a grok-only env var here would recreate the divergence the adapter
@@ -51,7 +51,7 @@
 set -uo pipefail   # NOT -e: every step below handles its own failure explicitly.
 
 # --- pin (single source of truth for the grok CLI version) ------------------
-# Keep this current the same way aeon.yml/messages.yml pin the claude CLI.
+# Keep this current the same way diel-cloud.yml/messages.yml pin the claude CLI.
 GROK_CLI_VERSION="${GROK_CLI_VERSION:-1.0.46}"
 
 log() { echo "$@" >&2; }

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""render_card.py - build the Weekly Aeon Card image from memory/token-usage.csv.
+"""render_card.py - build the Weekly Card image from memory/token-usage.csv.
 
 Pure-stdlib, deterministic (today is passed in, never read from the clock), no
 network. Emits a self-contained SVG (the canonical image - renders on GitHub and
 any browser) and, best-effort, a PNG for chat/social sharing.
 
 Usage:
-  python3 skills/weekly-aeoncard/render_card.py \
-    --csv memory/token-usage.csv --out output/images/weekly-aeoncard-2026-08-05.svg \
-    --instance aeon --today 2026-08-05 --window-days 7 [--png <path>] [--json <path>]
+  python3 skills/weekly-card/render_card.py \
+    --csv memory/token-usage.csv --out output/images/weekly-card-2026-08-05.svg \
+    --instance diel-cloud --today 2026-08-05 --window-days 7 [--png <path>] [--json <path>]
 
 Exit 0 prints a one-line JSON summary to stdout (the skill parses it for notify).
 Exit 3 = no usable rows (empty/absent ledger).
@@ -76,7 +76,7 @@ THEME = "night"
 
 
 def mark_svg(x, y, size, color):
-    """The Aeon logo (mark.svg next to this file), inlined so the card stays self-contained."""
+    """The brand mark (mark.svg next to this file), inlined so the card stays self-contained."""
     try:
         with open(Path(__file__).with_name("mark.svg")) as fh:
             m = fh.read()
@@ -123,7 +123,7 @@ def svg(instance, today, wd, life, week, week_skills, life_skills, models, span,
 <rect width="{W}" height="{H}" fill="url(#glow)"/>
 <rect x="0" y="0" width="{W}" height="4" fill="url(#bar)"/>
 {mark}
-<text x="{brand_x}" y="78" font-size="30" font-weight="700" fill="{fg}">Aeon</text>
+<text x="{brand_x}" y="78" font-size="30" font-weight="700" fill="{fg}">Diel Cloud</text>
 <text x="{W-64}" y="70" text-anchor="end" font-size="22" fill="{acc2}" font-weight="600">{esc(instance)}</text>
 <text x="{W-64}" y="98" text-anchor="end" font-size="17" fill="{muted}" font-family="monospace">week of {esc(today)}</text>
 <text x="64" y="150" font-size="40" font-weight="800" fill="{fg}">Weekly Consumption</text>
@@ -153,19 +153,19 @@ def report_md(instance, today, wd, life, week, week_sk, life_sk, models, span, c
         return "\n".join(out)
     return f"""---
 type: Article
-title: Weekly Aeon Card - {instance} - {today}
+title: Weekly Card - {instance} - {today}
 description: Token-consumption recap for {instance} - {human(week['total'])} tokens over the last {wd}d, {human(life['total'])} all-time.
 tags: [monitoring, meta, tokens]
 timestamp: {today}
 ---
 
-# Weekly Aeon Card - {instance} - {today}
+# Weekly Card - {instance} - {today}
 
 **This week ({wd}d):** {human(week['total'])} tokens across {week['runs']} runs
 **All-time:** {human(life['total'])} tokens across {life['runs']} runs (since {span})
 **Cache-read:** {cache_pct:.0f}% of all tokens · **Models:** {', '.join(models)}
 
-![Weekly Aeon Card]({img_link})
+![Weekly Card]({img_link})
 
 ## Top skills this week
 {tbl(week_sk)}
@@ -186,7 +186,7 @@ def dashboard_json(instance, today, wd, life, week, cache_pct, img_link):
             p["variant"] = variant
         return {"type": "Text", "props": p}
     els = {
-        "card": {"type": "Card", "props": {"title": f"Weekly Aeon Card - {instance}"}, "children": ["stack"]},
+        "card": {"type": "Card", "props": {"title": f"Weekly Card - {instance}"}, "children": ["stack"]},
         "stack": {"type": "Stack", "props": {"direction": "vertical", "gap": "md"}, "children": ["wk", "life", "cache", "img"]},
         "wk": {**txt(f"This week ({wd}d): {human(week['total'])} tokens · {week['runs']} runs")},
         "life": {**txt(f"All-time: {human(life['total'])} tokens · {life['runs']} runs")},
@@ -200,7 +200,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--instance", default="aeon")
+    ap.add_argument("--instance", default="diel-cloud")
     ap.add_argument("--today", required=True)
     ap.add_argument("--window-days", type=int, default=7)
     ap.add_argument("--png", default="")
@@ -250,13 +250,13 @@ def main():
     if a.log:
         with open(a.log, "a") as fh:
             fh.write(
-                f"\n### weekly-aeoncard\n"
+                f"\n### weekly-card\n"
                 f"- Window: last {a.window_days}d ({start.isoformat()} -> {a.today})\n"
                 f"- This week: {human(week['total'])} tokens / {week['runs']} runs\n"
                 f"- All-time: {human(life['total'])} tokens / {life['runs']} runs (since {span})\n"
                 f"- Top this week: {', '.join(f'{n} {human(v[0])}' for n, v in week_sk[:3]) or 'none'}\n"
                 f"- Image: {a.out}\n"
-                f"- Status: WEEKLY_AEONCARD_OK\n")
+                f"- Status: WEEKLY_CARD_OK\n")
 
     png_ok = False
     if a.png:

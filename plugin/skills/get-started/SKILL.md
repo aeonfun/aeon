@@ -1,21 +1,21 @@
 ---
 name: get-started
-description: First-run setup for the Aeon plugin. Checks the connection to the user's Aeon agent, shows what it can do, and runs one skill so the user sees it work. Use right after the plugin is installed, or when the user asks how to get started with Aeon.
+description: First-run setup for the Diel Cloud plugin. Checks the connection to the user's Diel Cloud agent, shows what it can do, and runs one skill so the user sees it work. Use right after the plugin is installed, or when the user asks how to get started with Diel Cloud.
 ---
 
-# Get started with Aeon
+# Get started with Diel Cloud
 
-Aeon is an agent that runs skills on a schedule with GitHub Actions in the user's own GitHub repo. This plugin connects to their Aeon agent through Aeon Connect (`https://www.aeon.fun/connect/mcp`).
+Diel Cloud is an agent that runs skills on a schedule with GitHub Actions in the user's own GitHub repo. This plugin connects to their Diel Cloud agent through the Diel Cloud hosted MCP server (`https://www.aeon.fun/connect/mcp`).
 
 ## 1. Check the connection
 
 Call `list_skills`.
 
 - **It works:** go to step 2.
-- **It asks to sign in, or fails with an auth error:** tell the user to connect Aeon (sign in with GitHub, then pick their agent on the "Connect an app" screen), then try again.
+- **It asks to sign in, or fails with an auth error:** tell the user to connect Diel Cloud (sign in with GitHub, then pick their agent on the "Connect an app" screen), then try again.
 - **They have no agent yet:** send them to https://www.aeon.fun/connect to create one (about two minutes: sign in with GitHub, create the repo, connect a model). Then connect the plugin again.
 
-The connection works on one agent repo at a time. If the user allowed switching when they connected, `list_instances` shows their other Aeon repos and `switch_instance` moves to one. Only bring this up if they have more than one agent or ask about another repo.
+The connection works on one agent repo at a time. If the user allowed switching when they connected, `list_instances` shows their other Diel Cloud repos and `switch_instance` moves to one. Only bring this up if they have more than one agent or ask about another repo.
 
 ## 2. Show what the agent does and what it still needs
 
@@ -50,10 +50,10 @@ Tell the user what they can ask from now on, for example:
 - "What has my agent written down about this week?"
 - "Add 'grow the newsletter' to my strategy"
 - "What skill packs can I add?"
-- "Open my Aeon dashboard"
+- "Open my Diel Cloud dashboard"
 
 ## Rules
 
 - `update_skill`, `update_strategy`, `update_soul`, `install_pack` (it opens a pull request), `switch_instance`, `update_instance_settings` and the settings switches change the user's setup. Say what will change and get a yes before calling them.
-- Never ask for API keys, tokens or secrets. `setup_status` shows key names only; keys are added in Aeon Connect, not in chat.
-- If an Aeon tool fails or answers wrong, `send_feedback` reports it to the Aeon team (pass `run_id` for a failed run). Tell the user what you sent; never include secrets.
+- Never ask for API keys, tokens or secrets. `setup_status` shows key names only; keys are added in the Diel Cloud dashboard, not in chat.
+- If a Diel Cloud tool fails or answers wrong, `send_feedback` reports it to the Diel Cloud team (pass `run_id` for a failed run). Tell the user what you sent; never include secrets.

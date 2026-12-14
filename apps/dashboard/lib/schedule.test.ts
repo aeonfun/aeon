@@ -40,7 +40,7 @@ describe("scheduleError", () => {
 });
 
 describe("normalizeSchedule", () => {
-  it("saves one canonical line, so no stray whitespace reaches aeon.yml", () => {
+  it("saves one canonical line, so no stray whitespace reaches diel-cloud.yml", () => {
     assert.equal(normalizeSchedule("0  9 * * *"), "0 9 * * *");
     assert.equal(normalizeSchedule(" 0 9 * * 1\n"), "0 9 * * 1");
     assert.equal(normalizeSchedule("0\t9 * * *"), "0 9 * * *");

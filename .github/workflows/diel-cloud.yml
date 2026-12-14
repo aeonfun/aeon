@@ -1,0 +1,2636 @@
+name: Diel Cloud · Skill Runner
+run-name: "skill: ${{ inputs.skill || 'feature' }}${{ inputs.var && format(' ({0})', inputs.var) || '' }}${{ inputs.dispatch_id && format(' [dispatch: {0}]', inputs.dispatch_id) || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: 'Skill name (must match a directory under skills/)'
+        required: true
+        type: string
+      model:
+        description: 'Model'
+        required: false
+        type: choice
+        default: '(config default)'
+        # Keep in sync with every dashboard model list (MODELS/GROK_MODELS/
+        # CODEX_MODELS/VIBE_MODELS/PI_MODELS/KIMI_MODELS/CURSOR_MODELS/HERMES_MODELS
+        # /DROID_MODELS in apps/dashboard/lib/constants.ts): the dashboard dispatches
+        # `-f model=<id>` and this is a `choice` input, so any id it offers that's
+        # missing here is rejected with HTTP 422 at dispatch time.
+        # scripts/tests/test_dashboard_model_choices.sh enforces it.
+        # Each harness runs its own native family: codex uses openai/* ids; grok
+        # grok-4.7 (default) + grok-4.6; kimi moonshotai/kimi-k2.7-code (default) +
+        # kimi-k3; vibe mistralai/mistral-medium-3-5 (default) + deepseek/
+        # deepseek-v4.1-flash; pi deepseek/deepseek-v4.1-flash (default) +
+        # deepseek-v4-pro; cursor its own ids (`auto` default); hermes `default`
+        # (its configured provider) or an OpenRouter-style override
+        # (anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol); droid `default`
+        # (its own configured model, claude-opus-5-5). Ids no longer offered by
+        # any picker (e.g. `gpt-5.1`, grok-4.5, kimi-k2.6, kimi-k2.5,
+        # deepseek-v4-flash, claude-sonnet-4.6, gpt-5.4, gemini-2.5-pro) stay here
+        # so existing configs still dispatch. "Resolve harness" forwards them
+        # verbatim as the harness model (`default` means no override).
+        options:
+          - '(config default)'
+          - claude-sonnet-5-5
+          - claude-opus-5-5
+          - claude-haiku-5-5
+          - claude-sonnet-5
+          - claude-opus-4-8
+          - claude-haiku-4-5-20251001
+          - grok-4.7
+          - grok-4.6
+          - grok-4.5
+          - openai/gpt-6-luna
+          - openai/gpt-6-sol
+          - openai/gpt-6.1-sol
+          - openai/gpt-5-mini
+          - openai/gpt-5.1-codex-mini
+          - openai/gpt-5.3-codex
+          - openai/gpt-5.6-luna
+          - openai/gpt-5.6-terra
+          - mistralai/mistral-medium-3-5
+          - deepseek/deepseek-v4-flash
+          - deepseek/deepseek-v4-pro
+          - deepseek/deepseek-v4.1-flash
+          - moonshotai/kimi-k2.6
+          - moonshotai/kimi-k3
+          - moonshotai/kimi-k2.7-code
+          - moonshotai/kimi-k2.5
+          - auto
+          - gpt-5.1
+          - default
+          - anthropic/claude-sonnet-5.5
+          - anthropic/claude-sonnet-4.6
+          - openai/gpt-5.4
+          - google/gemini-2.5-pro
+      harness:
+        description: 'Agent harness'
+        required: false
+        type: choice
+        default: '(config default)'
+        options:
+          - '(config default)'
+          - claude
+          - grok
+          - codex
+          - pi
+          - vibe
+          - kimi
+          - fx
+          - cursor
+          - hermes
+          - droid
+      var:
+        description: 'Variable (e.g. AI, bitcoin, owner/repo)'
+        required: false
+        type: string
+      chain_context_file:
+        description: 'Path to file with prior chain step outputs (set by chain runner)'
+        required: false
+        type: string
+      dispatch_id:
+        description: 'Correlation ID for chain dispatches'
+        required: false
+        type: string
+      trigger:
+        description: 'What started the run: cron (Scheduler) or chain (chain-runner); empty = manual'
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      skill:
+        description: 'Skill to run'
+        required: true
+        type: string
+      model:
+        description: 'Model override'
+        required: false
+        type: string
+      harness:
+        description: 'Agent harness override (claude | grok | codex | pi | vibe | kimi | fx | cursor | hermes | droid)'
+        required: false
+        type: string
+      var:
+        description: 'Variable'
+        required: false
+        type: string
+      chain_context_file:
+        description: 'Chain context file path'
+        required: false
+        type: string
+      dispatch_id:
+        description: 'Correlation ID for chain dispatches'
+        required: false
+        type: string
+      trigger:
+        description: 'What started the run: cron (Scheduler) or chain (chain-runner); empty = manual'
+        required: false
+        type: string
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  id-token: write        # mint the OIDC token that signs skill-run attestations
+  attestations: write    # write the attestation to the repo's attestation store
+  pull-requests: write
+  issues: write   # write (was read) for Issues-as-state append (§3) + votable health Issues (§7); harmless when STATE_BACKEND / HEALTH_ISSUES unset
+  actions: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NODE_OPTIONS: '--no-deprecation'
+  # Fleet Watcher opt-in secrets — hoisted to workflow-level so that
+  # `if: env.FLEET_ENDPOINT != ''` in the preflight/postflight steps can
+  # actually see them. (Step-level env is NOT available in step `if:` clauses.)
+  FLEET_ENDPOINT: ${{ secrets.FLEET_ENDPOINT }}
+  FLEET_TOKEN:    ${{ secrets.FLEET_TOKEN }}
+  # Langfuse trigger label (scripts/langfuse-otel.sh): the Scheduler passes
+  # trigger=cron and chain-runner trigger=chain, so a cron run, a chain step and
+  # a manual Run now no longer all read workflow_dispatch.
+  DIELCLOUD_DISPATCH_TRIGGER: ${{ inputs.trigger }}
+
+concurrency:
+  # Keyed by skill name alone, `var` was ignored entirely: dispatching the
+  # same skill at two different explicit targets (e.g. vuln-scanner against
+  # two different owner/repo values, or digest against two different topics)
+  # collided into the same group. With cancel-in-progress:false, GitHub only
+  # keeps ONE run queued behind the currently-active one at a time -- so a
+  # burst of dispatches to the same skill with different targets silently
+  # cancelled every run except the first and whichever landed last. The ones
+  # in between never executed at all, with no error surfaced anywhere.
+  # Live-observed: 10 vuln-scanner dispatches, 8 silently cancelled, only 2
+  # ever ran. Appending inputs.var to the group key when it's set fixes that
+  # without changing behavior for the common case (var empty/unset):
+  # same-skill scheduled/manual runs with no target still serialize exactly
+  # as before, preserving the original guard against a genuine duplicate run.
+  #
+  # Known remaining gap, not fixed by this change: a skill invoked
+  # repeatedly with an EMPTY var that auto-selects a different target
+  # internally on each run (e.g. vuln-scanner's "auto-select a trending
+  # repo" mode) still collides, since the workflow trigger layer has no
+  # visibility into what the skill will pick once it's running -- that
+  # would need a client-side distinguishing value (e.g. a per-dispatch
+  # nonce), a separate, narrower change.
+  group: diel-cloud-${{ inputs.skill || github.event.action || github.run_id }}${{ inputs.var && format('-{0}', inputs.var) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name != 'issues' || github.event.label.name == 'ai-build'
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 50
+
+    steps:
+      - name: Early checkout
+        if: github.event_name == 'issues'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          token: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+
+      - name: Determine skill
+        id: skill
+        env:
+          INPUT_SKILL: ${{ inputs.skill }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
+            if [ -n "$INPUT_SKILL" ] && ! printf '%s' "$INPUT_SKILL" | grep -qE '^[a-zA-Z0-9_-]+$'; then
+              echo "::error::Invalid skill name: must match ^[a-zA-Z0-9_-]+$"
+              exit 1
+            fi
+            echo "name=$INPUT_SKILL" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "issues" ]; then
+            echo "name=feature" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Rename bridge: .github/workflows/aeon.yml is normally the dispatch-only
+      # shim (marker line below; no issues trigger). A fork that edited its old
+      # runner keeps that file as a full runner until the migrate PR, so:
+      # (a) on an issues event, if aeon.yml exists and is not the shim, the old
+      #     runner handles the label and this one stands down (no double run);
+      # (b) if that non-shim aeon.yml was disabled by hand, the operator paused
+      #     the runner, so this one stays paused too.
+      # Reads the file at the run's commit through the API (no checkout needed
+      # yet); any API error fails open. Tests: scripts/tests/test_issues_guard.sh.
+      - name: Legacy runner guard
+        id: legacy
+        if: steps.skill.outputs.name != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          MARKER='# diel-cloud: legacy dispatch shim'
+          OLD=.github/workflows/aeon.yml
+          if ! BODY=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$OLD?ref=$GITHUB_SHA" 2>/dev/null); then
+            exit 0   # no aeon.yml (404) or the API is down: nothing to defer to
+          fi
+          if grep -qxF "$MARKER" <<< "$BODY"; then
+            exit 0   # the shim: it only forwards dispatches here
+          fi
+          if [ "$EVENT_NAME" = "issues" ]; then
+            echo "::notice::$OLD is an edited full runner (not the shim); it handles this label, so diel-cloud.yml skips it"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          STATE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/aeon.yml" --jq .state 2>/dev/null || true)
+          if [ "$STATE" = "disabled_manually" ]; then
+            echo "::notice::$OLD (the old runner) is disabled by hand; diel-cloud.yml stays paused too. Enable it again, or merge the migrate PR, to run skills here"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check if there's work
+        id: work
+        run: |
+          if [ "${{ steps.legacy.outputs.skip }}" = "true" ]; then
+            echo "Legacy runner guard: nothing to do"
+          elif [ -n "${{ steps.skill.outputs.name }}" ]; then
+            echo "mode=skill" >> "$GITHUB_OUTPUT"
+            echo "label=${{ steps.skill.outputs.name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing to do"
+          fi
+
+      - name: Checkout repo
+        if: steps.work.outputs.mode != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          token: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+
+      - name: Configure git identity
+        if: steps.work.outputs.mode != ''
+        run: |
+          git config user.name "aeonframework"
+          git config user.email "aeonframework@proton.me"
+
+      # Diel Cloud rename bridge (scripts/lib/names.sh, scripts/lib/skill-aliases.json):
+      # the dispatched name stays the run's key (cron state, labels, concurrency), but
+      # an old key runs the renamed skills/<dir> once it exists (else the old dir), and
+      # config lookups use whichever spelling the config file has. The config file is
+      # the resolver's pick (the legacy name while it exists). Identity for any other
+      # skill. Tests: scripts/tests/test_workflow_skill_alias.sh.
+      - name: Resolve skill alias
+        id: skilldir
+        if: steps.work.outputs.mode != ''
+        env:
+          SKILL_KEY: ${{ steps.skill.outputs.name }}
+        run: |
+          set -euo pipefail
+          . scripts/lib/names.sh
+          CONFIG=$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          CONFIG="${CONFIG#./}"
+          if dielcloud_both_configs .; then
+            echo "::warning::both $DIELCLOUD_CONFIG_LEGACY and $DIELCLOUD_CONFIG_NEW exist; $CONFIG is the one in use"
+          fi
+          DIR=$(dielcloud_skill_name "$SKILL_KEY" .)
+          LEGACY=$(dielcloud_legacy_skill_name "$SKILL_KEY" .)
+          NEW=$(dielcloud_skill_alias "$SKILL_KEY" .)
+          # Only a plain skill name may come out (the alias map is repo content).
+          for v in "$DIR" "$LEGACY" "$NEW"; do
+            if ! grep -qE '^[a-zA-Z0-9_-]+$' <<< "$v"; then
+              echo "::warning::skill alias map gave an invalid name ($v); running $SKILL_KEY as is"
+              DIR="$SKILL_KEY"; LEGACY="$SKILL_KEY"; NEW="$SKILL_KEY"
+            fi
+          done
+          CONFIG_KEY="$SKILL_KEY"
+          if [ -f "$CONFIG" ] && [ -z "$(bash scripts/skill_entry.sh "$SKILL_KEY" "$CONFIG" 2>/dev/null || true)" ]; then
+            for other in "$LEGACY" "$NEW"; do
+              if [ "$other" != "$SKILL_KEY" ] && [ -n "$(bash scripts/skill_entry.sh "$other" "$CONFIG" 2>/dev/null || true)" ]; then
+                CONFIG_KEY="$other"
+                break
+              fi
+            done
+          fi
+          if [ "$DIR" != "$SKILL_KEY" ] || [ "$CONFIG_KEY" != "$SKILL_KEY" ]; then
+            echo "::notice::skill $SKILL_KEY runs skills/$DIR (config entry: $CONFIG_KEY)"
+          fi
+          {
+            echo "dir=$DIR"
+            echo "config_key=$CONFIG_KEY"
+            echo "legacy=$LEGACY"
+            echo "config=$CONFIG"
+          } >> "$GITHUB_OUTPUT"
+
+      # memory-flush with nothing new to fold in: skip the model call. `idle` exits 0
+      # only when no daily log changed since the last flush (fingerprints recorded by
+      # `stamp`) and that flush is under 7 days old; any doubt or error runs it as usual.
+      # The skipped run is recorded as a success so the slot is not retried.
+      # fetch-tweets in account mode gets the same skip when no tracked handle has a
+      # tweet the skill would report (none inside its window, or all already in its
+      # logs): scripts/fetch_tweets_idle.py asks twitterapi.io and fails open too.
+      - name: Idle gate (memory-flush, fetch-tweets)
+        id: idle
+        if: steps.work.outputs.mode != '' && (steps.skill.outputs.name == 'memory-flush' || steps.skill.outputs.name == 'fetch-tweets')
+        env:
+          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          SKILL_VAR: ${{ inputs.var }}
+          TWITTER_API_KEY: ${{ steps.skill.outputs.name == 'fetch-tweets' && secrets.TWITTER_API_KEY || '' }}
+        run: |
+          if [ "$SKILL_NAME" = "memory-flush" ]; then
+            if python3 scripts/memory_prep.py idle; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::memory-flush skipped: no new log entries since the last flush"
+            fi
+          elif python3 scripts/fetch_tweets_idle.py; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::fetch-tweets skipped: no new tweet from any tracked account"
+          fi
+
+      # Egress hardening P1: default-deny outbound to link-local + cloud metadata.
+      # No skill has a legitimate reason to reach 169.254.0.0/16. Kills the SSRF /
+      # DNS-rebinding-to-metadata class before any skill runs. REJECT (not DROP) so a
+      # stray probe fails fast. Runs job-wide, covers the Run step.
+      - name: Block link-local and metadata egress
+        if: steps.work.outputs.mode != ''
+        run: |
+          sudo iptables  -A OUTPUT -d 169.254.0.0/16 -j REJECT --reject-with icmp-port-unreachable
+          sudo ip6tables -A OUTPUT -d fd00:ec2::/64  -j REJECT || true
+          sudo ip6tables -A OUTPUT -d fd20:ce::/64   -j REJECT || true
+          if curl -s --max-time 3 -o /dev/null http://169.254.169.254/; then
+            echo "::error::cloud metadata endpoint still reachable - egress block failed"
+            exit 1
+          fi
+          echo "link-local / metadata egress blocked"
+          code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' https://api.github.com/zen || echo 000)
+          echo "public egress check (api.github.com/zen): ${code}"
+
+      - name: Setup Node.js
+        if: steps.work.outputs.mode != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Cache Claude Code (npm)
+        if: steps.work.outputs.mode != ''
+        # ~/.npm is npm's content-addressable download cache — reusing it lets the
+        # pinned install run fully offline. Version is baked into the key (immutable,
+        # ~100% hit after the first run of a version, shared with messages.yml). Keep
+        # the version in the key in sync with the pin below. No restore-keys: an older
+        # cache carries a stale packument, and --prefer-offline trusts it, so a bumped
+        # pin fails with ETARGET forever (the failed install never saves a new key).
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.npm
+          key: claude-code-${{ runner.os }}-2.1.301
+
+      - name: Install Claude Code
+        if: steps.work.outputs.mode != ''
+        # Pinned for supply-chain safety — a freshly-published (or compromised)
+        # version is never pulled automatically. Bump deliberately after reviewing
+        # the release notes: https://github.com/anthropics/claude-code/releases
+        # (--prefer-offline uses the cached tarball above; keep the pin and the
+        # cache key version in sync.)
+        run: npm install -g @anthropic-ai/claude-code@2.1.301 --prefer-offline
+
+      # ──────────────────────────────────────────────────────────────────────
+      # Harness swap: resolve the harness HERE, not in "Run"
+      #
+      # Upstream resolves it inline in the Run step, which is fine when the only
+      # two values are claude (installed above) and grok (run-grok.sh installs
+      # itself). The four added harnesses need a CLI installed first, and an
+      # install step cannot read a value that does not exist yet.
+      #
+      # Gating the install on `inputs.harness` instead would silently break every
+      # CRON run: a cron carries no dispatch input, so a repo that sets
+      # `harness: codex` in diel-cloud.yml would install nothing and fail inside Run.
+      # Resolution therefore moves up here and "Run" consumes this output.
+      #
+      # The resolution logic itself is upstream's, moved verbatim — same 3-tier
+      # precedence, same greps — so behaviour for claude/grok is unchanged.
+      # ──────────────────────────────────────────────────────────────────────
+      - name: Resolve harness
+        id: harness
+        if: steps.work.outputs.mode != ''
+        env:
+          INPUT_HARNESS: ${{ inputs.harness }}
+          INPUT_MODEL: ${{ inputs.model }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
+          HARNESS_MODEL: ${{ vars.HARNESS_MODEL }}
+          # Native-auth secrets — used ONLY to detect which provider each harness
+          # should run on (native login/key > OpenRouter). Never echoed.
+          CODEX_AUTH: ${{ secrets.CODEX_AUTH }}
+          KIMI_AUTH: ${{ secrets.KIMI_AUTH }}
+          HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          FACTORY_API_KEY: ${{ secrets.FACTORY_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_OAUTH_TOKEN: ${{ secrets.ANTHROPIC_OAUTH_TOKEN }}
+          # claude's auth label: the Claude subscription token is the gateway's
+          # first pick, so the resolve line names it instead of "openrouter".
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # grok's native auth (X-account OAuth capture > xAI key), so its AUTH_MODE
+          # is detected like the other harnesses instead of defaulting to openrouter.
+          GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
+          # The resolution itself lives in scripts/resolve-harness.sh so that every
+          # surface that launches an agent decides identically. It used to be ~100
+          # lines inline here, which is exactly why messages.yml could only ever
+          # support claude/grok: it had no way to compute AUTH_MODE or MODEL_ARG.
+          # It prints KEY=VALUE lines (HARNESS / AUTH_MODE / HARNESS_MODEL /
+          # MODEL_ARG) and its human-readable summary to stderr.
+          bash scripts/resolve-harness.sh "$SKILL_NAME" >> "$GITHUB_OUTPUT"
+
+      # Install/stage the harness CLI for every harness except claude (which is
+      # installed above and needs no per-provider auth). grok is included now:
+      # the run itself goes through `run-harness grok`, so grok's CLI + auth must
+      # be staged here just like the other adapter harnesses. It reuses
+      # `run-grok.sh setup` — the single source of truth for grok's pin and the
+      # GROK_CREDENTIALS/XAI_API_KEY restore — so nothing is duplicated.
+      # bubblewrap is what harness-adapter/lib/sandbox.sh uses to make read-only
+      # mean "the workspace physically cannot be written" on Linux. This used to
+      # live inside "Install harness CLI", which skips claude entirely and skipped
+      # grok by name — so those two had no sandbox available even when asked for
+      # one, and run-harness would have degraded to "read-only is advisory" with
+      # only a stderr notice. Now every harness gets it, so --mode read-only means
+      # the same thing on all seven.
+      - name: Install bubblewrap (read-only sandbox)
+        if: steps.work.outputs.mode != ''
+        # Bound this step: apt can block on the runner's dpkg lock or a slow mirror
+        # (a ~50-min hang 2026-08-19, a 5-min `apt-get update` hang 2026-10-07).
+        # The action installs from a cached .deb (no apt at all on a hit), falls
+        # back to the bounded apt path on a miss, and lifts Ubuntu 24.04's AppArmor
+        # userns restriction. Not strict: a blocked bwrap only warns here, and
+        # run-harness fails CLOSED on read-only skills on its own.
+        timeout-minutes: 5
+        uses: ./.github/actions/install-bubblewrap
+        with:
+          strict: 'false'
+
+      - name: Install harness CLI
+        if: steps.harness.outputs.HARNESS != '' && steps.harness.outputs.HARNESS != 'claude'
+        env:
+          H: ${{ steps.harness.outputs.HARNESS }}
+          HM: ${{ steps.harness.outputs.HARNESS_MODEL }}
+          AUTH_MODE: ${{ steps.harness.outputs.AUTH_MODE }}
+          # Names the skill in the OpenRouter x-session-id header the staged
+          # configs carry (diel-cloud:<skill>:<run id>, lib/openrouter-attribution.sh).
+          SKILL_NAME: ${{ steps.skill.outputs.name }}
+          # grok auth (staged via run-grok.sh setup): captured X-account OAuth or key.
+          GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          # secrets-write PAT so run-grok.sh setup can PERSIST a rotated grok refresh
+          # token back to GROK_CREDENTIALS - the durable-OAuth-past-6h fix (run-grok.sh §2b).
+          GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+          GH_GLOBAL: ${{ secrets.GH_GLOBAL }}
+          # Optional: seconds-before-expiry that triggers the grok OAuth refresh
+          # (run-grok.sh §2b, default 1800). Set a large value as a repo variable to
+          # force a refresh + persist every run (handy to verify durability in CI).
+          GROK_OAUTH_SKEW: ${{ vars.GROK_OAUTH_SKEW }}
+          # Provider credentials. Whichever is set decided AUTH_MODE in "Resolve
+          # harness"; here we either RESTORE it (the ChatGPT/Moonshot OAuth
+          # captures, which a local `diel-cloud auth --harness …` stored) or write it
+          # into the harness's config (provider keys). Everything lands in the
+          # runner's ephemeral $HOME and is never echoed.
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CODEX_AUTH: ${{ secrets.CODEX_AUTH }}
+          KIMI_AUTH: ${{ secrets.KIMI_AUTH }}
+          HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          FACTORY_API_KEY: ${{ secrets.FACTORY_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          # Tier-2 harness tracing gates the otel-cli install below on these.
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          # The install recipes live in scripts/install-harness.sh so messages.yml
+          # can stage the same six. Each workflow keeps its own `env:` block above,
+          # because `secrets.*` only resolves inside a workflow — but the logic,
+          # which is the part that drifted last time, is shared.
+          bash scripts/install-harness.sh "$H"
+          # Stage otel-cli for Tier-2 harness spans (no-op unless telemetry is on).
+          bash scripts/install-otel-cli.sh
+
+      # Stage the Buzz CLI so ./notify can deliver to the Buzz channel. The script
+      # self-gates: it is an instant no-op unless BUZZ_PRIVATE_KEY is set, so every
+      # non-Buzz operator pays nothing. Set BUZZ_CLI_URL (repo var) to a prebuilt
+      # binary to skip the from-source cargo build.
+      - name: Stage Buzz CLI
+        env:
+          BUZZ_PRIVATE_KEY: ${{ secrets.BUZZ_PRIVATE_KEY }}
+          BUZZ_CLI_URL: ${{ vars.BUZZ_CLI_URL }}
+          BUZZ_CLI_REF: ${{ vars.BUZZ_CLI_REF }}
+        run: |
+          set -euo pipefail
+          bash scripts/install-buzz-cli.sh
+
+      - name: Validate skill secrets
+        if: steps.work.outputs.mode != ''
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
+          REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          SKILL_FILE="skills/${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}/SKILL.md"
+          [ ! -f "$SKILL_FILE" ] && exit 0
+
+          # Extract secret references (VAR_API_KEY, VAR_TOKEN, etc.)
+          SECRETS=$(grep -oE '\$\{?[A-Z][A-Z0-9_]{2,}\}?' "$SKILL_FILE" 2>/dev/null | \
+            sed 's/[${}]//g' | \
+            grep -E '_(API_KEY|KEY|TOKEN|SECRET|WEBHOOK_URL)$' | \
+            grep -vE '^(GITHUB_TOKEN|GH_TOKEN|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|BANKR_LLM_KEY|OPENROUTER_API_KEY|USEPOD_TOKEN|VENICE_API_KEY|SURPLUS_API_KEY|HIVEMINDOS_CREDIT_TOKEN|TELEGRAM_|DISCORD_|SLACK_)' | \
+            sort -u) || true
+
+          [ -z "$SECRETS" ] && exit 0
+
+          MISSING=() OPTIONAL=()
+          while IFS= read -r secret; do
+            [ -z "$secret" ] && continue
+            if [ -z "${!secret:-}" ]; then
+              if grep -qiE "(if.*${secret}.*is (not )?set|${secret}.*(optional|falls? back)|without)" "$SKILL_FILE" 2>/dev/null; then
+                OPTIONAL+=("$secret")
+              else
+                MISSING+=("$secret")
+              fi
+            fi
+          done <<< "$SECRETS"
+
+          [ ${#OPTIONAL[@]} -gt 0 ] && echo "::debug::Optional secrets not set: ${OPTIONAL[*]} (skill will use fallbacks)"
+          [ ${#MISSING[@]} -gt 0 ] && echo "::warning::Secrets not set: ${MISSING[*]} — skill may fail or produce incomplete results"
+          exit 0
+
+      # ──────────────────────────────────────────────────────────────────────
+      # Fleet Watcher preflight (opt-in, fail-closed)
+      #
+      # If FLEET_ENDPOINT + FLEET_TOKEN repo secrets are set, ask the user's
+      # self-hosted Fleet Watcher control plane to ALLOW or BLOCK this skill
+      # before it runs. BLOCK = workflow exits non-zero, Claude never starts,
+      # no side-effects. ALLOW = audit ref is captured and passed to postflight.
+      #
+      # If the secrets are not set, this step no-ops — backward compatible
+      # with every existing Diel Cloud fork.
+      # ──────────────────────────────────────────────────────────────────────
+      - name: Fleet Watcher preflight
+        id: fleet_preflight
+        if: steps.work.outputs.mode != '' && env.FLEET_ENDPOINT != '' && env.FLEET_TOKEN != ''
+        env:
+          SKILL:     ${{ steps.skill.outputs.name }}
+          SKILL_VAR: ${{ inputs.var }}
+        run: |
+          set -euo pipefail
+          OP_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pre"
+          BODY=$(jq -n \
+            --arg skill  "$SKILL" \
+            --arg target "${SKILL_VAR:-}" \
+            --arg source "github-actions:${GITHUB_REPOSITORY}" \
+            --arg op     "$OP_ID" \
+            '{skill:$skill, target:$target, source:$source, clientOpId:$op, context:{runId:env.GITHUB_RUN_ID, attempt:env.GITHUB_RUN_ATTEMPT}}')
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST "${FLEET_ENDPOINT}/api/aeon/preflight" \
+            -H "Authorization: Bearer ${FLEET_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY")
+          HTTP=$(echo "$RESP" | tail -1)
+          BODY=$(echo "$RESP" | sed '$d')
+          if [ "$HTTP" != "200" ]; then
+            echo "::error::Fleet Watcher unreachable or returned $HTTP — failing closed."
+            echo "$BODY"
+            exit 1
+          fi
+          ALLOW=$(echo "$BODY" | jq -r '.allow')
+          REASON=$(echo "$BODY" | jq -r '.reason')
+          AUDIT_REF=$(echo "$BODY" | jq -r '.auditRef // ""')
+          REF=$(echo "$BODY" | jq -r '.ref // ""')
+          echo "audit_ref=$AUDIT_REF" >> "$GITHUB_OUTPUT"
+          echo "action_ref=$REF"     >> "$GITHUB_OUTPUT"
+          if [ "$ALLOW" != "true" ]; then
+            echo "::error::Fleet Watcher BLOCKED skill '$SKILL' — $REASON  (audit: $AUDIT_REF)"
+            exit 1
+          fi
+          echo "::notice::Fleet Watcher ALLOWED skill '$SKILL' (audit: $AUDIT_REF, ref: $REF)"
+
+      # Materialize cron state (Issues backend, opt-in) — hardening §3 reader cutover.
+      # With STATE_BACKEND=issues, runs APPEND immutable events to a pinned Issue
+      # (conflict-free, no commit/rebase). But readers (heartbeat, skill-health
+      # …) still read memory/cron-state.json — so before the skill runs,
+      # fold the Issue's events back into that file: readers work UNCHANGED and see a
+      # fresh projection, not stale committed state. Commit results drops the projection
+      # afterward so it isn't committed. No-op when STATE_BACKEND is unset.
+      - name: Materialize cron state (Issues backend)
+        if: steps.work.outputs.mode != '' && vars.STATE_BACKEND == 'issues'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if GH_REPO="$GITHUB_REPOSITORY" bash scripts/state_store.sh materialize "aeon:cron-state" memory/cron-state.json; then
+            echo "cron-state projected from the Issues backend; readers see fresh state"
+          else
+            echo "::warning::could not materialize cron-state from the Issue; readers use the committed file"
+          fi
+
+      - name: Install Foundry (vuln-scanner PoC gate)
+        # High/Critical smart-contract findings must survive a deterministic test
+        # against a pinned live-chain fork before the skill may claim that severity.
+        # Install before stage-vuln-scanner so that script can wrap forge and leave
+        # machine-readable, redacted execution evidence.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'vuln-scanner'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: stable
+
+      - name: Stage vuln-scanner tools
+        # Purpose-built binary staging for vuln-scanner's scan arm — NOT a network
+        # workaround (there is no network sandbox). Installs semgrep/trufflehog/
+        # osv-scanner/slither and appends /tmp/bin to the PATH file so the scanner
+        # bare-names resolve in the later claude -p step and its per-call fresh shells
+        # (an in-run `export PATH` doesn't survive between Claude's Bash calls). Also
+        # installs a nightly Rust toolchain + cargo-fuzz for step A3.5 (dynamic
+        # testing) — unconditionally, like slither, since the scan target isn't known
+        # until Arm A runs; the skill's own command -v guard makes it a no-op when
+        # the picked repo doesn't ship its own fuzz/fuzz_targets.
+        # Execution is separately gated by the write-tier grant in scripts/skill_mode.sh.
+        # Best-effort: the script self-guards to vuln-scanner and never fails the run.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'vuln-scanner'
+        run: bash scripts/stage-vuln-scanner.sh "${{ steps.skill.outputs.name }}"
+
+      - name: Install Foundry (sc-audit)
+        # sc-audit's fuzz arm (SKILL.md S6.5) needs forge; provision it via the
+        # official action (cached, pinned, retried) so the stage script's
+        # `command -v forge` guard skips its own rate-limit-prone curl install -
+        # same lesson as the deploy-uni-hook step below.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'sc-audit'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: stable
+
+      - name: Stage sc-audit tools
+        # Provisions the smart-contract toolchain (slither/solc-select/crytic-compile
+        # + echidna/medusa) and appends /tmp/bin to $GITHUB_PATH so the bare names
+        # resolve in the later claude -p step and its per-call fresh shells (an in-run
+        # `export PATH` doesn't survive between Claude's Bash calls). Without this the
+        # audit's Slither and fuzz arms degrade to skipped and sc-audit falls back to
+        # the agentic source pass only. GH_TOKEN authenticates the echidna/medusa
+        # release-asset lookups (the unauthenticated 60/hr shared-runner limit 403s
+        # them). In-run tool use is separately gated by the write-tier grant in
+        # scripts/skill_mode.sh. Self-guards to sc-audit; best-effort, never fails.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'sc-audit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/stage-sc-audit.sh "${{ steps.skill.outputs.name }}"
+
+      - name: Cache canister-audit tools
+        # cargo-audit + the pinned PocketIC server binary live under ~/.diel-cloud-canister/bin;
+        # stage-canister-audit.sh restores from here on a hit and seeds it on a miss, so a
+        # warm run skips the cargo build and the release download. The cached binaries are
+        # arch-specific (the PocketIC gz and cargo-audit), so the key carries OS *and* arch
+        # plus the PocketIC pin; bump the -vN salt or the version to force-bust. Empty path
+        # for every other skill = cheap no-op.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'canister-audit'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.diel-cloud-canister/bin
+          key: canister-audit-${{ runner.os }}-${{ runner.arch }}-v1-pocketic16.1.0
+
+      - name: Stage canister-audit tools
+        # Provisions the IC/Rust toolchain (wasm32-unknown-unknown target, cargo-audit, the
+        # pinned PocketIC server) and appends /tmp/bin to $GITHUB_PATH + POCKET_IC_BIN to
+        # $GITHUB_ENV so the bare names and the env var resolve in the later claude -p step
+        # and its per-call fresh shells (an in-run export doesn't survive Claude's per-call
+        # shells). Without this the dependency-CVE pass and the PocketIC PoC arm degrade to
+        # skipped and canister-audit falls back to the agentic source pass. In-run tool use
+        # is separately gated by the write-tier grant in scripts/skill_mode.sh. The PocketIC
+        # release asset is a public download (plain curl, no auth). Self-guards to the
+        # skill; best-effort, never fails the run.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'canister-audit'
+        run: bash scripts/stage-canister-audit.sh "${{ steps.skill.outputs.name }}"
+
+      - name: Install Foundry (deploy-uni-hook)
+        # The official action installs a cached, pinned Foundry from GitHub
+        # releases with retries. The old path (curl https://foundry.paradigm.xyz |
+        # bash, inside stage-deploy-uni-hook.sh) got rate-limited on the shared
+        # runner IPs and swallowed the failure, so a deploy run went GREEN with no
+        # toolchain and silently did nothing. With forge already on PATH here, the
+        # stage script's `command -v forge` guard skips its curl fallback entirely.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'deploy-uni-hook'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: stable
+
+      - name: Stage deploy-uni-hook toolchain
+        # Installs Foundry + a pre-built Uniswap v4 project (v4 libs + templates) for
+        # the deploy-uni-hook skill, appends ~/.foundry/bin to the PATH file so
+        # forge/cast resolve in the later claude -p step (the sandbox denies in-run
+        # toolchain installs, and an in-run `export PATH` doesn't survive Claude's
+        # per-call shells), and copies the key-safe ./hook-deploy.sh + chains.tsv to
+        # the repo root. In-run tool use is separately gated by the write-tier grant
+        # in scripts/skill_mode.sh. Best-effort: self-guards to the skill, never fails.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'deploy-uni-hook'
+        run: bash scripts/stage-deploy-uni-hook.sh "${{ steps.skill.outputs.name }}"
+
+      - name: Cache Arc Studio CLI
+        # Own prefix, not ~/.npm. The Claude Code cache above already owns
+        # ~/.npm and does not save again after a hit, so this package would
+        # re-download every run. The key includes the CLI pin and the Node
+        # major from Setup Node.js. Bump both together. No restore-keys: an
+        # older install is the wrong binary.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'arc-studio'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/arc-studio-cli
+          key: arc-studio-cli-${{ runner.os }}-node22-1.1.3
+
+      - name: Install Arc Studio CLI (arc-studio)
+        # Same reason Foundry is staged above: the sandbox denies an in-run
+        # toolchain install, and a PATH export dies with that shell. A cache
+        # hit already has the prefix; a miss installs into it and the cache
+        # step saves the prefix at the end of the job. Fail if the binary
+        # does not run, so a later step cannot go green and do nothing.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'arc-studio'
+        run: |
+          PREFIX="$HOME/arc-studio-cli"
+          if [ ! -x "$PREFIX/bin/arc-studio" ] || ! "$PREFIX/bin/arc-studio" --version | grep -qx '1.1.3'; then
+            echo "arc-studio CLI cache miss, installing 1.1.3"
+            npm install -g --prefix "$PREFIX" @circle-fin/arc-studio-cli@1.1.3 --prefer-offline
+          else
+            echo "arc-studio CLI cache hit ($PREFIX)"
+          fi
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/arc-studio" --version
+
+      - name: Cache remotion toolchain
+        # The remotion skill renders MP4s with a bundled Remotion project. Its
+        # node_modules (incl. node_modules/.remotion, the ~90 MB chrome-headless-shell)
+        # is the slow part of staging. Cache it keyed on the lockfile so a warm run
+        # skips both `npm ci` and the browser download. The browser version is tied
+        # to the pinned remotion version in package-lock.json, so the lock hash is a
+        # sufficient key; bump the -vN salt to force-bust. Only restores/saves for
+        # the remotion skill (path is empty for every other skill = cheap no-op).
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'remotion'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: skills/remotion/project/node_modules
+          key: remotion-${{ runner.os }}-v1-${{ hashFiles('skills/remotion/project/package-lock.json') }}
+          restore-keys: |
+            remotion-${{ runner.os }}-v1-
+
+      - name: Stage remotion toolchain
+        # Installs the headless-chrome system libs (apt), the project's node deps
+        # (from the ~/.npm + node_modules caches), and ensures chrome-headless-shell
+        # is present — all BEFORE claude -p, because apt needs root and the sandbox
+        # can't install system libraries in-run. The agent then only writes a
+        # storyboard props.json and runs `npx remotion render`. Best-effort:
+        # self-guards to the skill, never fails the run.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name == 'remotion'
+        run: bash scripts/stage-remotion.sh "${{ steps.skill.outputs.name }}"
+
+      - name: Stage weekly-card rasterizer
+        # weekly-card (old key weekly-aeoncard; steps.skilldir.outputs.legacy is the
+        # old name for either key) renders an SVG card and needs a rasterizer to also emit a PNG
+        # copy (committed next to the SVG; the notify is text + link). apt needs root and
+        # the agent allowlist blocks in-run pip/apt, so install librsvg2-bin
+        # (rsvg-convert) here - render_card.py's fallback picks it up. Best-effort: never
+        # fails the run; without it the skill ships the SVG alone.
+        if: steps.work.outputs.mode != '' && steps.skilldir.outputs.legacy == 'weekly-aeoncard'
+        # Best-effort, but `|| true` only catches a non-zero exit, not a hang on the
+        # dpkg lock, so bound the lock wait too and an apt stall can't eat the job wall.
+        timeout-minutes: 5
+        run: sudo apt-get -o DPkg::Lock::Timeout=120 update -qq && sudo apt-get -o DPkg::Lock::Timeout=120 install -y -qq librsvg2-bin || true
+
+      # Single-source standing instructions. AGENTS.md is the full, self-contained
+      # mirror of CLAUDE.md (operating manual + @STRATEGY.md inlined) that the
+      # non-claude harnesses read — they load instruction files verbatim and don't
+      # expand Claude Code @imports. A run must load EXACTLY ONE of the two: claude
+      # reads CLAUDE.md natively, every other harness reads AGENTS.md. Some harnesses
+      # (grok) natively discover BOTH files in the checkout, and codex's native doc
+      # IS AGENTS.md — so hide the file this run must not use. The move goes to
+      # $RUNNER_TEMP (outside the tree, so git never sees it) and is undone by
+      # "Restore standing instructions" before any later step commits.
+      - name: Single-source standing instructions
+        id: singlesrc
+        if: steps.work.outputs.mode != ''
+        env:
+          HARNESS: ${{ steps.harness.outputs.HARNESS }}
+        run: |
+          [ -n "$HARNESS" ] || { echo "no harness resolved — leaving both files"; exit 0; }
+          if [ "$HARNESS" = "claude" ]; then HIDE="AGENTS.md"; KEPT="CLAUDE.md"; else HIDE="CLAUDE.md"; KEPT="AGENTS.md"; fi
+          # AGENTS.md is generated, and nothing regenerated it when the dashboard or
+          # strategy-builder rewrote STRATEGY.md (only ci-agents-md checks it, on PRs).
+          # Non-claude harnesses then ran on the OLD strategy. Refresh it when stale;
+          # a write-mode run commits the fresh copy, read-only runs revert it after.
+          if [ "$KEPT" = "AGENTS.md" ] && [ -f scripts/gen-agents-md.js ] \
+             && ! node scripts/gen-agents-md.js --check >/dev/null 2>&1; then
+            if node scripts/gen-agents-md.js >/dev/null 2>&1; then
+              echo "::notice::AGENTS.md was out of date with CLAUDE.md/STRATEGY.md; regenerated so $HARNESS loads the current strategy"
+            else
+              echo "::warning::AGENTS.md is out of date and regenerating it failed; $HARNESS runs on the committed copy"
+            fi
+          fi
+          if [ -f "$HIDE" ]; then
+            mv "$HIDE" "$RUNNER_TEMP/$HIDE.singlesrc"
+            echo "hidden=$HIDE" >> "$GITHUB_OUTPUT"
+            echo "::notice::single-source: $HARNESS reads $KEPT; hid $HIDE for this run"
+          fi
+
+      # Egress hardening P2 (audit). OPT-IN: set repo var EGRESS_AUDIT=1 to enable.
+      # Starts iron-proxy in WARN mode (nothing blocked; EGRESS_MODE=enforce opts into
+      # blocking off-list hosts) and routes this job's egress through it for a per-request
+      # audit log; fail-open, so a proxy that never comes up just skips the audit and the
+      # run proceeds. Env is exported via $GITHUB_ENV and reaches the claude process
+      # inside bwrap (no --clearenv in the sandbox prefix). This is egress control +
+      # audit, NOT credential isolation on a same-box runner; WebFetch/WebSearch bypass it
+      # (enforce also sets CLAUDE_CODE_DISABLE_WEB_FETCH=1; WebSearch still bypasses).
+      - name: Egress audit
+        if: steps.work.outputs.mode != '' && vars.EGRESS_AUDIT == '1'
+        uses: ./.github/actions/egress-audit
+        with:
+          skill: ${{ steps.skill.outputs.name }}
+          mode: ${{ vars.EGRESS_MODE || 'audit' }}
+
+      # Snapshot the harness config a skill run must not be able to change. A
+      # read-only skill runs sandboxed, but the harness's own $HOME state stays
+      # writable in the sandbox (sessions, token refresh), and that state includes
+      # config that makes a harness EXECUTE things: MCP servers, hooks, plugins,
+      # provider settings. "Restore harness config" puts this copy back before the
+      # scorer and the feed render run a harness again, outside the sandbox and
+      # holding the LLM keys. The archive's sha256 rides on this step's output,
+      # which nothing later can rewrite. Per-harness path list and the auth files
+      # kept live: scripts/harness-config-snapshot.sh. continue-on-error: a failed
+      # snapshot must not stop the skill; restore then fails closed and the
+      # post-run harness calls are skipped.
+      - name: Snapshot harness config
+        id: harness_config
+        if: steps.work.outputs.mode != ''
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          SNAP="$RUNNER_TEMP/diel-cloud-harness-config"
+          DIGEST=$(DIELCLOUD_HARNESS_CONFIG_SNAPSHOT="$SNAP" bash scripts/harness-config-snapshot.sh snapshot)
+          # Exported so lib/sandbox.sh also binds the snapshot read-only in the run.
+          echo "DIELCLOUD_HARNESS_CONFIG_SNAPSHOT=$SNAP" >> "$GITHUB_ENV"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      # The Run script must stay well below GitHub's 21,000-character expression
+      # ceiling after interpolation. Keep explanatory prose at YAML level rather
+      # than inside the run scalar; scripts/tests/test_workflow_harness_choices.sh
+      # enforces headroom for input expansion.
+      #
+      # Chain context is env-bound and restricted to output/.chains/ so an input
+      # cannot splice an arbitrary runner file into the prompt. Every harness then
+      # uses the adapter's normalized result/usage/session_id envelope.
+      - name: Run
+        id: run
+        if: steps.work.outputs.mode != '' && steps.idle.outputs.skip != 'true'
+        env:
+          # Secrets available to .mcp.json ${NAME} refs + per-skill `requires:`
+          # injection. Built from an explicit allowlist of named secrets rather
+          # than the whole secrets context: GitHub's public-repo malicious-
+          # workflow scanner HOLDS (action_required) any run that serializes the
+          # entire secret store via toJSON(secrets). This list must cover EVERY
+          # secret named in a skill's `requires:` frontmatter or a .mcp.json ${VAR}
+          # ref - the loops below jq-resolve from this blob, so a missing key is
+          # silently not injected. Connecting an MCP in the dashboard auto-splices
+          # the secret names its .mcp.json references into this blob (see
+          # apps/dashboard/lib/workflow-secrets.ts). To expose a NEW secret to a
+          # skill's `requires:`, add its name here by hand (and set it in the
+          # dashboard); scripts/tests/test_all_secrets_allowlist.sh fails CI on a
+          # `requires:` key missing from this list.
+          # Consumed by the MCP/requires loops below, then unset before Claude runs.
+          ALL_SECRETS: >-
+            {"ADMANAGE_API_KEY":${{ toJSON(secrets.ADMANAGE_API_KEY) }},"AI_GATEWAY_API_KEY":${{ toJSON(secrets.AI_GATEWAY_API_KEY) }},"ALCHEMY_API_KEY":${{ toJSON(secrets.ALCHEMY_API_KEY) }},"ANTHROPIC_API_KEY":${{ toJSON(secrets.ANTHROPIC_API_KEY) }},"ANTHROPIC_OAUTH_TOKEN":${{ toJSON(secrets.ANTHROPIC_OAUTH_TOKEN) }},"ARC_STUDIO_TOKEN":${{ toJSON(secrets.ARC_STUDIO_TOKEN) }},"AWS_COMPUTE_RESELL_CONFIG":${{ toJSON(secrets.AWS_COMPUTE_RESELL_CONFIG) }},"BANKR_API_KEY":${{ toJSON(secrets.BANKR_API_KEY) }},"BANKR_LLM_KEY":${{ toJSON(secrets.BANKR_LLM_KEY) }},"BASESCAN_API_KEY":${{ toJSON(secrets.BASESCAN_API_KEY) }},"BASE_RPC_URL":${{ toJSON(secrets.BASE_RPC_URL) }},"BEDROCK_API_KEY":${{ toJSON(secrets.BEDROCK_API_KEY) }},"BLOCKSCOUT_API_KEY":${{ toJSON(secrets.BLOCKSCOUT_API_KEY) }},"CLAUDE_CODE_OAUTH_TOKEN":${{ toJSON(secrets.CLAUDE_CODE_OAUTH_TOKEN) }},"CODEX_AUTH":${{ toJSON(secrets.CODEX_AUTH) }},"COINGECKO_API_KEY":${{ toJSON(secrets.COINGECKO_API_KEY) }},"COMPUTE_RESELL_CONFIG":${{ toJSON(secrets.COMPUTE_RESELL_CONFIG) }},"ETHERSCAN_API_KEY":${{ toJSON(secrets.ETHERSCAN_API_KEY) }},"FEEDBACK_TOKEN":${{ toJSON(secrets.FEEDBACK_TOKEN) }},"FLEET_ENDPOINT":${{ toJSON(secrets.FLEET_ENDPOINT) }},"FLEET_TOKEN":${{ toJSON(secrets.FLEET_TOKEN) }},"GH_GLOBAL":${{ toJSON(secrets.GH_GLOBAL) }},"GH_READ_PAT":${{ toJSON(secrets.GH_READ_PAT) }},"GH_SECRETS_PAT":${{ toJSON(secrets.GH_SECRETS_PAT) }},"GITHUB_TOKEN":${{ toJSON(secrets.GITHUB_TOKEN) }},"GROK_CREDENTIALS":${{ toJSON(secrets.GROK_CREDENTIALS) }},"HOOK_DEPLOYER_PRIVATE_KEY":${{ toJSON(secrets.HOOK_DEPLOYER_PRIVATE_KEY) }},"KIMI_AUTH":${{ toJSON(secrets.KIMI_AUTH) }},"LANGFUSE_PUBLIC_KEY":${{ toJSON(secrets.LANGFUSE_PUBLIC_KEY) }},"LANGFUSE_SECRET_KEY":${{ toJSON(secrets.LANGFUSE_SECRET_KEY) }},"MIROSHARK_AFFILIATE":${{ toJSON(secrets.MIROSHARK_AFFILIATE) }},"MISTRAL_API_KEY":${{ toJSON(secrets.MISTRAL_API_KEY) }},"MOONSHOT_API_KEY":${{ toJSON(secrets.MOONSHOT_API_KEY) }},"NEON_API_KEY":${{ toJSON(secrets.NEON_API_KEY) }},"OPENAI_API_KEY":${{ toJSON(secrets.OPENAI_API_KEY) }},"OPENROUTER_API_KEY":${{ toJSON(secrets.OPENROUTER_API_KEY) }},"PAGESPEED_API_KEY":${{ toJSON(secrets.PAGESPEED_API_KEY) }},"RAILWAY_TOKEN":${{ toJSON(secrets.RAILWAY_TOKEN) }},"REPLICATE_API_TOKEN":${{ toJSON(secrets.REPLICATE_API_TOKEN) }},"RESEND_API_KEY":${{ toJSON(secrets.RESEND_API_KEY) }},"RESEND_FROM":${{ toJSON(secrets.RESEND_FROM) }},"RESEND_REPLY_TO":${{ toJSON(secrets.RESEND_REPLY_TO) }},"SURPLUS_API_KEY":${{ toJSON(secrets.SURPLUS_API_KEY) }},"SURPLUS_SELLER_AWS_KEY":${{ toJSON(secrets.SURPLUS_SELLER_AWS_KEY) }},"SURPLUS_SELLER_KEY":${{ toJSON(secrets.SURPLUS_SELLER_KEY) }},"SURPLUS_SELLER_VERTEX_KEY":${{ toJSON(secrets.SURPLUS_SELLER_VERTEX_KEY) }},"TASKMARKET_API_KEY":${{ toJSON(secrets.TASKMARKET_API_KEY) }},"TASKMARKET_WORKER_ADDRESS":${{ toJSON(secrets.TASKMARKET_WORKER_ADDRESS) }},"TWITTER_API_KEY":${{ toJSON(secrets.TWITTER_API_KEY) }},"USEPOD_TOKEN":${{ toJSON(secrets.USEPOD_TOKEN) }},"VENICE_API_KEY":${{ toJSON(secrets.VENICE_API_KEY) }},"VERCEL_OIDC_TOKEN":${{ toJSON(secrets.VERCEL_OIDC_TOKEN) }},"VERCEL_TOKEN":${{ toJSON(secrets.VERCEL_TOKEN) }},"VERTEX_API_KEY":${{ toJSON(secrets.VERTEX_API_KEY) }},"VERTEX_COMPUTE_RESELL_CONFIG":${{ toJSON(secrets.VERTEX_COMPUTE_RESELL_CONFIG) }},"VERTEX_SERVICE_ACCOUNT_JSON":${{ toJSON(secrets.VERTEX_SERVICE_ACCOUNT_JSON) }},"XAI_API_KEY":${{ toJSON(secrets.XAI_API_KEY) }},"YDC_API_KEY":${{ toJSON(secrets.YDC_API_KEY) }}}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          BANKR_LLM_KEY: ${{ secrets.BANKR_LLM_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Native harness-provider keys — read at run time by the api-key auth
+          # paths (codex→OpenAI, pi→Anthropic/OpenAI, vibe→Mistral). The OAuth
+          # captures need nothing here: their creds are already on disk from install.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_OAUTH_TOKEN: ${{ secrets.ANTHROPIC_OAUTH_TOKEN }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
+          USEPOD_TOKEN: ${{ secrets.USEPOD_TOKEN }}
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          HIVEMINDOS_CREDIT_TOKEN: ${{ secrets.HIVEMINDOS_CREDIT_TOKEN }}
+          SURPLUS_API_KEY: ${{ secrets.SURPLUS_API_KEY }}
+          # Optional gateway model overrides + sidecar debug (defaults live in scripts/llm-gateway.sh)
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_MODEL_SONNET: ${{ vars.OPENROUTER_MODEL_SONNET }}
+          OPENROUTER_MODEL_HAIKU: ${{ vars.OPENROUTER_MODEL_HAIKU }}
+          USEPOD_MODEL: ${{ vars.USEPOD_MODEL }}
+          USEPOD_MODEL_SONNET: ${{ vars.USEPOD_MODEL_SONNET }}
+          USEPOD_MODEL_HAIKU: ${{ vars.USEPOD_MODEL_HAIKU }}
+          VENICE_MODEL: ${{ vars.VENICE_MODEL }}
+          VENICE_BASE_URL: ${{ vars.VENICE_BASE_URL }}
+          HIVEMINDOS_BASE_URL: ${{ vars.HIVEMINDOS_BASE_URL }}
+          HIVEMINDOS_MODEL: ${{ vars.HIVEMINDOS_MODEL }}
+          HIVEMINDOS_REASONING: ${{ vars.HIVEMINDOS_REASONING }}
+          HIVEMINDOS_MAX_TOKENS: ${{ vars.HIVEMINDOS_MAX_TOKENS }}
+          VENICE_CLEANCACHE: ${{ vars.VENICE_CLEANCACHE }}
+          SURPLUS_MODEL: ${{ vars.SURPLUS_MODEL }}
+          GLM_MODEL: ${{ vars.GLM_MODEL }}
+          GLM_MODEL_SONNET: ${{ vars.GLM_MODEL_SONNET }}
+          GLM_MODEL_OPUS: ${{ vars.GLM_MODEL_OPUS }}
+          GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
+          GROK_MODEL: ${{ vars.GROK_MODEL }}
+          GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          CCR_LOG: ${{ vars.CCR_LOG }}
+          # Optional Langfuse observability — set both keys to stream Claude Code's
+          # run to Langfuse as a trace (scripts/langfuse-otel.sh; no-op when unset).
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+          LANGFUSE_TRACING: ${{ vars.LANGFUSE_TRACING }}
+          LANGFUSE_LOG_CONTENT: ${{ vars.LANGFUSE_LOG_CONTENT }}
+          # Optional raw OTLP target for the non-claude harnesses (Tier-2 gen_ai
+          # spans, harness-adapter/lib/otel-span.sh). When Langfuse keys are set
+          # instead, langfuse-otel.sh derives the endpoint — leave these unset.
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          OTEL_SERVICE_NAME: ${{ vars.OTEL_SERVICE_NAME }}
+          GITHUB_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+          # #912 Phase 2: the notify channel tokens (TELEGRAM_*/DISCORD_WEBHOOK_URL/
+          # SLACK_WEBHOOK_URL/BUZZ_*/NOTIFY_EMAIL_TO) are NO LONGER bound in the skill
+          # run env. ./notify is a queue-writer; the post-run "Send pending
+          # notifications" step owns these and delivers via scripts/notify-deliver.sh,
+          # so a skill can ask for a message but cannot read the credential that sends
+          # it. GITHUB_TOKEN/GH_GLOBAL stay in-run (deferred, broad gh surface).
+          GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}
+          HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          # Send caps + audit CC for the IN-RUN email senders (send-email + vuln-scanner
+          # Arm C). RESEND_API_KEY / RESEND_FROM / RESEND_REPLY_TO are per-skill secrets
+          # injected via `requires:`; these are non-secret repo vars, bound here so the
+          # in-run send (and its fail-closed caps) can read them. Unset => sensible
+          # defaults in the skill (daily cap 1, cooldown 7d, not paused).
+          RESEND_CC: ${{ vars.RESEND_CC }}
+          DISCLOSURE_EMAIL_PAUSED: ${{ vars.DISCLOSURE_EMAIL_PAUSED }}
+          DISCLOSURE_EMAIL_MAX_PER_RUN: ${{ vars.DISCLOSURE_EMAIL_MAX_PER_RUN }}
+          DISCLOSURE_EMAIL_DAILY_CAP: ${{ vars.DISCLOSURE_EMAIL_DAILY_CAP }}
+          DISCLOSURE_EMAIL_MAX_ATTEMPTS: ${{ vars.DISCLOSURE_EMAIL_MAX_ATTEMPTS }}
+          DISCLOSURE_EMAIL_COOLDOWN_DAYS: ${{ vars.DISCLOSURE_EMAIL_COOLDOWN_DAYS }}
+          # Per-skill least privilege: skill-facing API keys are NO LONGER injected
+          # statically for every skill. Each skill now receives ONLY the keys it
+          # declares in its `requires:` frontmatter — resolved from ALL_SECRETS in the
+          # Run step below (see the "Injected declared secrets" loop). Removed from the
+          # shared env: XAI_API_KEY, COINGECKO_API_KEY, ALCHEMY_API_KEY, BANKR_API_KEY,
+          # VERCEL_TOKEN. Model-gateway / GITHUB_TOKEN / GROK / LANGFUSE stay (infra).
+          # BEAMR_* removed: no consumer in scripts/ or skills/ (dead ambient binding).
+          JSONRENDER_ENABLED: ${{ vars.JSONRENDER_ENABLED || 'true' }}
+          # Mainnet opt-in lock for deploy-uni-hook, read by hook-deploy.sh. A
+          # repo VARIABLE, not a secret: its value is the flag "1", and a secret
+          # value of "1" makes GitHub mask every "1" digit across the run log, so
+          # tx hashes, addresses, and explorer links print as ***. It gates
+          # nothing sensitive on its own (the burner key is the real secret), so a
+          # plaintext variable is correct.
+          HOOK_MAINNET_OK: ${{ vars.HOOK_MAINNET_OK }}
+          # Other non-secret repo VARIABLES that skills document and read from env
+          # (unset => the skill's own default). Not secrets, so not in ALL_SECRETS:
+          # deploy-uni-hook gas cap + float warning, compute-resell aws/vertex
+          # wiring, heartbeat brief email recipients, you-web-search tuning.
+          MAX_GAS_GWEI: ${{ vars.MAX_GAS_GWEI }}
+          HOOK_MAX_FLOAT_ETH: ${{ vars.HOOK_MAX_FLOAT_ETH }}
+          BEDROCK_BASE_URL: ${{ vars.BEDROCK_BASE_URL }}
+          VERTEX_PROJECT_ID: ${{ vars.VERTEX_PROJECT_ID }}
+          VERTEX_LOCATION: ${{ vars.VERTEX_LOCATION }}
+          BRIEF_RECIPIENTS: ${{ vars.BRIEF_RECIPIENTS }}
+          YOUCOM_FRESHNESS: ${{ vars.YOUCOM_FRESHNESS }}
+          YOUCOM_LIVECRAWL: ${{ vars.YOUCOM_LIVECRAWL }}
+          SKILL_VAR: ${{ inputs.var }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
+          SKILL_CONFIG_KEY: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
+          CONFIG_FILE: ${{ steps.skilldir.outputs.config || 'diel-cloud.yml' }}
+          INPUT_MODEL: ${{ inputs.model }}
+          RESOLVED_HARNESS: ${{ steps.harness.outputs.HARNESS }}
+          RH_MODEL_ARG: ${{ steps.harness.outputs.MODEL_ARG }}
+          RH_HARNESS_MODEL: ${{ steps.harness.outputs.HARNESS_MODEL }}
+          INPUT_CHAIN_CTX: ${{ inputs.chain_context_file }}
+          DIELCLOUD_DISPATCH_ID: ${{ inputs.dispatch_id }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          export SKILL_NAME
+          CONFIG_MODEL=$(grep -E '^model:' "$CONFIG_FILE" | sed 's/^model: *//' | tr -d ' ')
+          # Per-skill model override in the config. Must handle BOTH entry shapes:
+          #   single-line   name: { enabled: true, model: "x", ... }
+          #   block         name:
+          #                   { enabled: true,
+          #                     model: "x", ... }
+          # scripts/skill_entry.sh captures the whole entry (shared with
+          # resolve-harness.sh), so a block entry's model: is not missed.
+          SKILL_MODEL=$(bash scripts/skill_entry.sh "$SKILL_CONFIG_KEY" "$CONFIG_FILE" | sed -n 's/.*model:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+          if [ -n "$INPUT_MODEL" ] && [ "$INPUT_MODEL" != "(config default)" ]; then
+            MODEL="$INPUT_MODEL"
+          elif [ -n "$SKILL_MODEL" ]; then
+            MODEL="$SKILL_MODEL"
+          else
+            MODEL="${CONFIG_MODEL:-claude-sonnet-5-5}"
+          fi
+
+          # --- Harness resolution (which agent CLI runs the skill) ---
+          # Resolved in the "Resolve harness" step above, which had to run before
+          # "Install harness CLI". Same 3-tier precedence as model, moved verbatim.
+          HARNESS="$RESOLVED_HARNESS"
+          # On the grok harness a claude-* model id is meaningless, so fall back to
+          # grok's current default (grok-4.7) unless an explicit grok model was
+          # chosen. The grok adapter omits --model for a non-grok value as a safety net.
+          if [ "$HARNESS" = "grok" ]; then
+            case "$MODEL" in claude-*|default|"") MODEL="grok-4.7" ;; esac
+          fi
+          # Banner must name the model that ACTUALLY runs. For claude/grok that is
+          # $MODEL (their native id). For the adapter harnesses (codex/pi/vibe/kimi)
+          # $MODEL still carries the config-default claude id, which never runs —
+          # the real model is the resolved harness model (HARNESS_MODEL from
+          # "Resolve harness"). Fall back to $MODEL if that output is somehow empty.
+          case "$HARNESS" in
+            claude|grok) BANNER_MODEL="$MODEL" ;;
+            *)           BANNER_MODEL="${RH_HARNESS_MODEL:-$MODEL}" ;;
+          esac
+          echo "Using harness: $HARNESS  |  model: $BANNER_MODEL"
+          echo "SKILL_MODEL=$MODEL" >> "$GITHUB_OUTPUT"
+          echo "HARNESS=$HARNESS" >> "$GITHUB_OUTPUT"   # read by the post-run scorer / feed-convert steps
+
+          # --- AI Gateway routing ---
+          # provider: auto → cascade through every provider whose key is set, in
+          # priority order, failing over to the next on ANY failure. An explicit
+          # provider pins a single one (no failover). Setup runs per-attempt in the
+          # run loop below, so a dead/credit-less provider is skipped, not fatal.
+          # The Grok Build harness has its own auth and does NOT use the gateway.
+          BASE_MODEL="$MODEL"
+          GW="${GITHUB_WORKSPACE}/scripts/llm-gateway.sh"
+          # Optional Langfuse OTEL tracing — sourced after the gateway in each
+          # claude attempt below. Self-gates on LANGFUSE_* and never fails the run.
+          LF="${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh"
+          if [ "$HARNESS" != "claude" ]; then
+            # The run-harness harnesses carry their own auth (staged in "Install
+            # harness CLI") and never touch the gateway. The scorer routes through
+            # run-harness too, so there is no `claude -p` call left to hint at —
+            # emit the output only so it is always defined. Both readers of
+            # steps.run.outputs.GATEWAY are gated on HARNESS == 'claude'.
+            echo "GATEWAY=$HARNESS" >> "$GITHUB_OUTPUT"
+          else
+            GATEWAY=$(grep -A1 '^gateway:' "$CONFIG_FILE" | grep 'provider:' | sed 's/.*provider:[[:space:]]*//' | sed "s/[\"' ]//g" || true)
+            GATEWAY="${GATEWAY:-auto}"
+            if [ "$GATEWAY" = "auto" ]; then
+              CANDIDATES=$(DIELCLOUD_LIST_CANDIDATES=1 bash "$GW")
+            else
+              CANDIDATES="$GATEWAY"   # explicit pin → single provider, no failover
+            fi
+            echo "Gateway: $GATEWAY  |  cascade order: $CANDIDATES"
+            echo "GATEWAY=${CANDIDATES%% *}" >> "$GITHUB_OUTPUT"   # provisional; overwritten with the winner below
+          fi
+
+          # ./notify queues undelivered messages under $DIELCLOUD_PENDING_DIR, OUTSIDE the
+          # workspace: a read-only skill's sandbox mounts the repo read-only, and a staged
+          # .pending-*.md in the repo once got committed and republished. Exported to
+          # $GITHUB_ENV for the post-run capture, feed and re-delivery steps.
+          DIELCLOUD_PENDING_DIR="${RUNNER_TEMP:-/tmp}/diel-cloud-pending"
+          mkdir -p "$DIELCLOUD_PENDING_DIR/notify-queue"
+          : > "$DIELCLOUD_PENDING_DIR/notify-sent-hashes"
+          echo "DIELCLOUD_PENDING_DIR=$DIELCLOUD_PENDING_DIR" >> "$GITHUB_ENV"
+          export DIELCLOUD_PENDING_DIR
+
+          # Audit log (scripts/audit.sh): one JSON line per privileged action (notify send,
+          # secretcurl, git push), beside the queue so a sandboxed skill can append; uploaded
+          # post-run. Touched now so a run with none ends with an empty file, not a missing one.
+          DIELCLOUD_AUDIT_LOG="$DIELCLOUD_PENDING_DIR/audit.jsonl"
+          : > "$DIELCLOUD_AUDIT_LOG"
+          echo "DIELCLOUD_AUDIT_LOG=$DIELCLOUD_AUDIT_LOG" >> "$GITHUB_ENV"
+          export DIELCLOUD_AUDIT_LOG
+          # Name the skill in every audit record (else notify/secretcurl log "unknown").
+          DIELCLOUD_SKILL="${{ steps.skill.outputs.name }}"
+          echo "DIELCLOUD_SKILL=$DIELCLOUD_SKILL" >> "$GITHUB_ENV"
+          export DIELCLOUD_SKILL
+
+          # notify / notify-jsonrender are the committed scripts/*.sh (testable; see scripts/tests/).
+          cp scripts/notify.sh ./notify
+          cp scripts/notify-jsonrender.sh ./notify-jsonrender
+          chmod +x ./notify ./notify-jsonrender
+          # secretcurl: generic auth'd curl that substitutes {ENV_KEY} placeholders
+          # internally, so a secret never lands on the agent's Bash command line
+          # (the permission analyzer blocks $SECRET expansions). Allow-listed in
+          # scripts/skill_mode.sh as Bash(./secretcurl:*).
+          cp scripts/secretcurl.sh ./secretcurl
+          chmod +x ./secretcurl
+
+          # Capability tier (hardening §6): the toolset is resolved per-skill from
+          # scripts/skill_mode.sh. Default is `write` (backward compatible — a superset
+          # of the previous static list, additionally granting Bash(python3/python:*)
+          # the helper scripts need). A skill with `mode: read-only` frontmatter gets a
+          # toolset with no Write/Edit/git/gh, so it physically cannot mutate the repo;
+          # the post-run read-only guard reverts any stray redirected writes.
+          source scripts/resolve-riva-capabilities.sh
+
+          # MCP (opt-in): when .mcp.json exists, load it and allow each server's
+          # tools. Its ${VAR}s resolve from this repo's secrets (ALL_SECRETS); if one
+          # isn't set, skip MCP with a warning rather than break the run.
+          # MCP_STATUS feeds the run's Context line (run-context-summary.sh).
+          # The MCP_FLAGS/ALLOWED additions below are the CLAUDE path; the exported
+          # ${VAR}s are harness-agnostic and also feed grok, which reads .mcp.json
+          # natively and expands them (the adapter adds --trust + MCPTool allows).
+          MCP_FLAGS=()
+          if [ "$SHADOW_MODE" != "1" ] && [ -f .mcp.json ] && jq -e '.mcpServers' .mcp.json >/dev/null 2>&1; then
+            # MCP OAuth (durable): mint a fresh access token from any captured refresh
+            # token (MCP_<SLUG>_OAUTH secret) and export MCP_<SLUG>_TOKEN BEFORE the
+            # ${VAR} loop, so its "already in env" check keeps the live token over the
+            # stored (stale) one. Sourced; never fails the run. See mcp-oauth-refresh.sh.
+            if [ -f "${GITHUB_WORKSPACE}/scripts/mcp-oauth-refresh.sh" ]; then
+              source "${GITHUB_WORKSPACE}/scripts/mcp-oauth-refresh.sh" || true
+            fi
+            MCP_MISSING=""
+            # ALL_SECRETS is toJSON(secrets). Guard the empty case via a temp var —
+            # NOT the inline ${ALL_SECRETS:-{}} form: bash closes ${...} at the first
+            # '}', so the default is just '{' and a stray '}' gets appended to the
+            # value, corrupting the JSON (jq: parse error "Unmatched '}'").
+            SECRETS_JSON="${ALL_SECRETS:-}"; [ -z "$SECRETS_JSON" ] && SECRETS_JSON='{}'
+            for v in $(grep -oE '\$\{[A-Z_][A-Z0-9_]*\}' .mcp.json | sed -E 's/[${}]//g' | sort -u); do
+              [ -n "${!v:-}" ] && continue                                  # already in env (built-in)
+              val="$(jq -r --arg k "$v" '.[$k] // empty' <<<"$SECRETS_JSON")"
+              if [ -n "$val" ]; then export "$v=$val"; else MCP_MISSING="$MCP_MISSING $v"; fi
+            done
+            if [ -n "$MCP_MISSING" ]; then
+              echo "::warning::.mcp.json references secret(s) not set:${MCP_MISSING} — add them in the dashboard (Settings or the MCP tab); the next run picks them up. Skipping MCP this run."
+              echo "MCP_STATUS=skipped:${MCP_MISSING}" >> "$GITHUB_OUTPUT"
+            else
+              for srv in $(jq -r '.mcpServers | keys[]' .mcp.json); do
+                ALLOWED="$ALLOWED,mcp__${srv}"
+              done
+              MCP_FLAGS=(--mcp-config .mcp.json --strict-mcp-config)
+              # Run-time tool blocks: catalog/mcp-denied-tools.json
+              MCP_DENY="$(bash scripts/mcp-denied-tools.sh .mcp.json)"
+              [ -n "$MCP_DENY" ] && echo "MCP tools blocked: $MCP_DENY"
+              MCP_ON="$(jq -r '.mcpServers | keys | join(", ")' .mcp.json | tr -d '\r\n')"
+              echo "MCP enabled: $MCP_ON"; echo "MCP_STATUS=on:$MCP_ON" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+          # Inject only secrets declared by this skill's requires: frontmatter.
+          SECRETS_JSON="${ALL_SECRETS:-}"; [ -z "$SECRETS_JSON" ] && SECRETS_JSON='{}'
+          INJECTED=""
+          if [ "$SHADOW_MODE" != "1" ]; then
+            while IFS= read -r key; do
+              [ -z "$key" ] && continue
+              [ -n "${!key:-}" ] && continue                     # already in env (infra) — leave it
+              val="$(jq -r --arg k "$key" '.[$k] // empty' <<<"$SECRETS_JSON")"
+              [ -n "$val" ] && { export "$key=$val"; INJECTED="$INJECTED $key"; }
+            done < <(bash scripts/skill_requires.sh "$SKILL_NAME" 2>/dev/null)
+          else
+            # Shadow is research-only. Remove both declared and ambient credentials
+            # before the harness starts; post-run workflow steps retain their own env.
+            unset ALL_SECRETS GH_GLOBAL GH_TOKEN GITHUB_TOKEN RESEND_API_KEY RESEND_FROM RESEND_REPLY_TO XAI_API_KEY
+            echo "Riva shadow mode: declared and disclosure credentials withheld"
+          fi
+          [ -n "$INJECTED" ] && echo "::notice::Injected declared secrets for ${SKILL_NAME}:${INJECTED}"
+          export DIELCLOUD_SECRETCURL_ALLOW="$([ "$SHADOW_MODE" = "1" ] || bash scripts/skill_requires.sh "$SKILL_NAME" 2>/dev/null | tr '\n' ' ')"
+
+          unset ALL_SECRETS   # drop the secrets blob before any skill/Claude code runs
+
+          SKILL_NAME="${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}"
+          VAR="$SKILL_VAR"
+
+          # Inject path-contained chain context when present. (GHSA-cqvj-gr78-24mc)
+          CHAIN_CTX="$INPUT_CHAIN_CTX"
+          if [ -n "$CHAIN_CTX" ]; then
+            case "$CHAIN_CTX" in
+              *..*) echo "::error::chain_context_file must not contain '..'"; exit 1 ;;
+            esac
+            case "$CHAIN_CTX" in
+              output/.chains/*) : ;;
+              *) echo "::error::chain_context_file must be under output/.chains/"; exit 1 ;;
+            esac
+          fi
+          if [ -n "$CHAIN_CTX" ] && [ -f "$CHAIN_CTX" ]; then
+            CONTEXT=$(cat "$CHAIN_CTX")
+            PROMPT="Today is $TODAY.
+
+          ## Context from prior chain steps
+          $CONTEXT
+
+          Read and execute the skill defined in skills/${SKILL_NAME}/SKILL.md
+          Use the chain context above instead of re-running those skills. Synthesize and build on their outputs."
+          else
+            PROMPT="Today is $TODAY. Read and execute the skill defined in skills/${SKILL_NAME}/SKILL.md"
+          fi
+          if [ -n "$VAR" ]; then
+            PROMPT="$PROMPT
+
+          Use this variable (override the default in the skill file):
+          var=$VAR"
+          fi
+          if [[ "$DIELCLOUD_DISPATCH_ID" =~ ^chain-[0-9a-f]{32}$ ]]; then
+            PROMPT="$PROMPT
+
+          Workflow correlation ID: $DIELCLOUD_DISPATCH_ID
+          Follow the selected skill's instructions for recording this ID in any artifact it creates."
+          elif [ -n "$DIELCLOUD_DISPATCH_ID" ]; then
+            echo "::warning::ignoring malformed dispatch correlation ID"
+          fi
+          # Unified execution through harness-adapter; harness-specific behavior:
+          #   * claude  — wrapped in the multi-provider gateway cascade below, so it
+          #               keeps 9-provider failover + Langfuse tracing.
+          #   * grok    — GROK_* run-knobs from frontmatter (adapters/grok.sh maps them).
+          # ALL seven now run read-only under the wrapper OS sandbox (bwrap). claude and
+          # grok used to pass --no-sandbox because ./notify needed to write its queue
+          # inside the workspace; that queue moved to $DIELCLOUD_PENDING_DIR, so the reason
+          # is gone. It mattered most on grok, whose adapter runs
+          # --permission-mode bypassPermissions and never applied an allowlist: with
+          # the sandbox off, a read-only grok skill had NO runtime enforcement at all
+          # and could write anywhere in the repo (measured — it created a file on
+          # request). The post-run guard reverted it after the fact; now the write is
+          # refused outright.
+          CLAUDE_OK=0
+          RH=$(bash scripts/harness-adapter-snapshot.sh)
+          RH_ARGS=(--mode "$SKILL_MODE" --allowed-tools "$ALLOWED" --timeout 1800)
+          # Tier notes (skill_mode.sh run-notes): notify, shell shape, keys set.
+          RUN_NOTES=$(bash scripts/skill_mode.sh run-notes "$SKILL_MODE" "$SKILL_NAME")
+          if [ -n "$RUN_NOTES" ]; then RH_ARGS+=(--append-system-prompt "$RUN_NOTES"); fi
+          # Pass --mcp-config only when the MCP preflight actually ENABLED MCP (every
+          # required ${VAR} resolved) — MCP_FLAGS is set to the flags in that case and
+          # left empty otherwise, so it doubles as the "MCP on" gate. run-harness does
+          # its own ${VAR} expansion + per-harness translation from the same file.
+          if [ "${#MCP_FLAGS[@]}" -gt 0 ]; then RH_ARGS+=(--mcp-config .mcp.json); fi
+          if [ -n "${MCP_DENY:-}" ]; then RH_ARGS+=(--disallowed-tools "$MCP_DENY"); fi
+
+          if [ "$HARNESS" = "claude" ]; then
+            # Cascade: try each provider in order; fall over only on a provider-shaped
+            # failure, never a timeout or skill failure (scripts/gateway-failover.sh).
+            # Each attempt is a subshell that sets up its provider env (+ Langfuse),
+            # then runs `run-harness claude`; only its stdout envelope is captured. A
+            # gateway setup `exit 1` fails the attempt and falls over. Only a failover
+            # is annotated; the first route is the gateway's own notice.
+            # DIELCLOUD_GATEWAY_ATTEMPT: 2+ caps 429 waits (adapters/claude.sh) and tags the trace.
+            USED_GATEWAY=""; ATTEMPT=0; FAILS=""
+            for cand in $CANDIDATES; do
+              if [ "$cand" = "${CANDIDATES%% *}" ]; then echo "Routing attempt via '$cand'"; else echo "::notice::Failing over to '$cand'"; fi
+              rm -f /tmp/harness-stderr.txt; RC=0; ATTEMPT=$((ATTEMPT + 1))
+              CLAUDE_OUTPUT=$(
+                GATEWAY="$cand"
+                MODEL="$BASE_MODEL"
+                export DIELCLOUD_GATEWAY_ATTEMPT="$ATTEMPT"
+                source "$GW" >&2
+                source "$LF" >&2   # optional Langfuse tracing (no-op unless LANGFUSE_* set)
+                echo "$PROMPT" | bash "$RH" claude --model "$MODEL" "${RH_ARGS[@]}" 2>/tmp/harness-stderr.txt
+              ) || RC=$?
+              # The adapter's permission-denial warning; stderr is only dumped on failure.
+              grep '^::warning::claude denied' /tmp/harness-stderr.txt 2>/dev/null || true
+              if [ "$RC" -eq 0 ]; then
+                USED_GATEWAY="$cand"; CLAUDE_OK=1; break
+              fi
+              # Full stderr to the log; the summary keeps each attempt's own reason
+              # ("<provider>: <result text>", scripts/gateway-error.sh), not a stderr tail.
+              tail -c 4000 /tmp/harness-stderr.txt >&2 || true
+              WHY=$(bash scripts/gateway-error.sh "$cand" "$RC" /tmp/harness-stderr.txt || echo "$cand: exit $RC")
+              FAILS="${FAILS:+$FAILS | }$WHY"
+              echo "::warning::provider failed: $WHY"
+              bash scripts/gateway-failover.sh "$RC" /tmp/harness-stderr.txt || { echo "::warning::exit $RC is not a provider failure; not failing over"; break; }
+            done
+            if [ "$CLAUDE_OK" != "1" ]; then
+              echo "::error::Gateway cascade failed ($CANDIDATES): $FAILS"
+              # Error signature for quality tracking (cron-state step reads this)
+              printf '%s' "${FAILS:0:200}" > /tmp/skill-error.txt
+              exit 1
+            fi
+            [ "$USED_GATEWAY" != "${CANDIDATES%% *}" ] && echo "::notice::Skill ran via fallback provider '$USED_GATEWAY'"
+            echo "GATEWAY=$USED_GATEWAY" >> "$GITHUB_OUTPUT"
+          else
+            # grok / codex / pi / vibe / kimi — one run-harness call each.
+            RH_MODEL_ARGS=()
+            if [ "$HARNESS" = "grok" ]; then
+              # Per-skill run-knobs (effort/max_turns/best_of_n/verify) → GROK_* env,
+              # consumed by adapters/grok.sh — the same frontmatter mapping the
+              # native path used. SKILL_MODEL was already set to grok's model above.
+              eval "$(bash "${GITHUB_WORKSPACE}/scripts/skill_mode.sh" grok-run-env "$SKILL_NAME")"
+              # BASE_MODEL is grok-4.7 or an explicit grok id (forced above); pass
+              # only a real grok id — the adapter falls back to grok's default
+              # otherwise. (BASE_MODEL, not MODEL: identical here, but MODEL is the
+              # var the claude cascade rewrites in a subshell, so referencing it here
+              # would trip a spurious shellcheck SC2031.)
+              case "$BASE_MODEL" in grok-*) RH_MODEL_ARGS=(--model "$BASE_MODEL") ;; esac
+            else
+              # RH_MODEL_ARG is decided in "Resolve harness" (empty = let the
+              # harness's staged config choose). Never the runner's BASE_MODEL: that is
+              # always a claude-*/grok-* id these CLIs cannot resolve.
+              if [ -n "${RH_MODEL_ARG:-}" ]; then RH_MODEL_ARGS=(--model "$RH_MODEL_ARG"); fi
+            fi
+
+            # Tier-2 harness tracing: export the OTLP env (Langfuse keys or a raw
+            # endpoint) so harness-adapter/lib/otel-span.sh emits a gen_ai span
+            # for this non-claude harness. claude self-traces and sources $LF in
+            # its own cascade above; here it is component=harness. No-op unless
+            # telemetry is configured, and `|| true` so it never fails the run.
+            DIELCLOUD_OTEL_COMPONENT=harness source "$LF" >&2 || true
+            RH_RC=0
+            if CLAUDE_OUTPUT=$(echo "$PROMPT" | bash "$RH" "$HARNESS" "${RH_MODEL_ARGS[@]}" "${RH_ARGS[@]}" 2>/tmp/harness-stderr.txt); then
+              CLAUDE_OK=1
+            else
+              RH_RC=$?
+            fi
+            # run-harness's diagnostics are the only signal when a harness stalls;
+            # surface them in the step log either way, not just on failure.
+            tail -c 4000 /tmp/harness-stderr.txt >&2 || true
+            # An unparseable adapter response is rejected by run-harness with
+            # exit 3, and its output is withheld from the successful envelope.
+            # Keep surfacing the marker so the failure has a concise harness-
+            # specific diagnostic in the Actions log.
+            if grep -q 'rh-wrap-fallback:' /tmp/harness-stderr.txt 2>/dev/null; then
+              echo "::warning::$HARNESS output was unparseable and rejected: $(grep -m1 'rh-wrap-fallback:' /tmp/harness-stderr.txt | tr -d '\r')"
+            fi
+            if [ "$CLAUDE_OK" != "1" ]; then
+              echo "::error::run-harness $HARNESS failed: $(tail -c 200 /tmp/harness-stderr.txt | tr '\n' ' ')"
+              # last_error: the envelope's error text, else the stderr reason
+              printf '%s' "$CLAUDE_OUTPUT" > /tmp/harness-out.json
+              bash scripts/gateway-error.sh "$HARNESS" "$RH_RC" /tmp/harness-stderr.txt /tmp/harness-out.json > /tmp/skill-error.txt || echo "$HARNESS: exit $RH_RC" > /tmp/skill-error.txt
+              exit 1
+            fi
+          fi
+
+          # Record the model the run's envelope reports, not the one config asked
+          # for: a gateway can remap it. Writes SKILL_MODEL, SKILL_MODEL_REQUESTED
+          # and SKILL_MODEL_SOURCE (token-usage.csv, signed run manifest).
+          printf '%s' "$CLAUDE_OUTPUT" | bash scripts/effective-model.sh "$HARNESS" "$BASE_MODEL" "${RH_MODEL_ARG:-}" >> "$GITHUB_OUTPUT"
+          # Same value for the Token usage notice below (the helper's line is the last one).
+          EFFECTIVE_MODEL=$(sed -n 's/^SKILL_MODEL=//p' "$GITHUB_OUTPUT" | tail -1)
+
+          # Extract and print the text result so logs still show skill output
+          RESULT_TEXT=$(echo "$CLAUDE_OUTPUT" | jq -r '.result // empty')
+          echo "$RESULT_TEXT"
+          # Save result for output capture step
+          echo "$RESULT_TEXT" > /tmp/skill-result.txt
+
+          # Parse token usage from JSON response
+          INPUT_TOKENS=$(echo "$CLAUDE_OUTPUT" | jq '.usage.input_tokens // 0')
+          OUTPUT_TOKENS=$(echo "$CLAUDE_OUTPUT" | jq '.usage.output_tokens // 0')
+          CACHE_READ=$(echo "$CLAUDE_OUTPUT" | jq '.usage.cache_read_input_tokens // 0')
+          CACHE_CREATION=$(echo "$CLAUDE_OUTPUT" | jq '.usage.cache_creation_input_tokens // 0')
+          TOTAL_TOKENS=$((INPUT_TOKENS + OUTPUT_TOKENS))
+
+          echo "SKILL_INPUT_TOKENS=$INPUT_TOKENS" >> "$GITHUB_OUTPUT"
+          echo "SKILL_OUTPUT_TOKENS=$OUTPUT_TOKENS" >> "$GITHUB_OUTPUT"
+          echo "SKILL_CACHE_READ_TOKENS=$CACHE_READ" >> "$GITHUB_OUTPUT"
+          echo "SKILL_CACHE_CREATION_TOKENS=$CACHE_CREATION" >> "$GITHUB_OUTPUT"
+          echo "SKILL_TOTAL_TOKENS=$TOTAL_TOKENS" >> "$GITHUB_OUTPUT"
+          # Session id → lets the post-run "Under the hood" step locate this run's
+          # transcript (~/.claude/projects/*/<id>.jsonl) and tally tool actions.
+          # Empty on the grok harness (no Claude transcript) — the step then no-ops.
+          echo "SESSION_ID=$(echo "$CLAUDE_OUTPUT" | jq -r '.session_id // empty')" >> "$GITHUB_OUTPUT"
+
+          echo "::notice::Token usage — model: ${EFFECTIVE_MODEL:-$BANNER_MODEL}, input: $INPUT_TOKENS, output: $OUTPUT_TOKENS, cache_read: $CACHE_READ, cache_creation: $CACHE_CREATION, total: $TOTAL_TOKENS"
+
+      # The run can write .git/config, and every later git step runs in this
+      # checkout with push credentials. Drop the config that makes git run a
+      # program (fsmonitor, filters, merge drivers, credential helpers, includes,
+      # ...) and pin hooks off, from the starting commit's copy of the script.
+      - name: Lock git config
+        if: always() && steps.work.outputs.mode != ''
+        env:
+          DIELCLOUD_GIT_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+        run: git show "$GITHUB_SHA:scripts/git-config-guard.sh" | bash
+
+      # Egress hardening P2: publish the warn-mode audit log. always() so it lands
+      # even if the run failed; the host list is the allowlist oracle P3 builds from.
+      - name: Upload egress audit log
+        if: always() && vars.EGRESS_AUDIT == '1'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        env:
+          # This upload talks to Actions-internal artifact infra, not skill egress,
+          # so it must bypass the iron-proxy MITM. NO_PROXY did not fully exclude the
+          # FinalizeArtifact host, so the proxy returned a 403 and reddened otherwise
+          # green runs. Null the proxy for just this step and keep it non-fatal: the
+          # audit log is best-effort P2 observability and must never fail a good run.
+          HTTP_PROXY: ''
+          HTTPS_PROXY: ''
+          NO_PROXY: '*'
+        with:
+          name: egress-${{ steps.skill.outputs.name }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/iron/audit.jsonl
+          if-no-files-found: ignore
+
+      # Prove the vuln-scanner actually invoked a scanner: the staged wrappers log
+      # each call to executions.log; model prose is not execution evidence. Best-effort,
+      # warnings only, never gates the run.
+      - name: Verify vuln-scanner execution evidence
+        if: always() && steps.work.outputs.mode != '' && steps.skill.outputs.name == 'vuln-scanner'
+        run: |
+          set -u
+          echo '--- staged scanner manifest ---'
+          if [ -f /tmp/vuln-scan/prefetch.txt ]; then cat /tmp/vuln-scan/prefetch.txt; else echo 'manifest=missing'; fi
+          echo '--- actual scanner invocations ---'
+          if [ -s /tmp/vuln-scan/executions.log ]; then
+            cat /tmp/vuln-scan/executions.log
+          else
+            echo 'executions=none'
+            echo '::warning::vuln-scanner produced no machine-readable scanner invocation evidence'
+          fi
+          echo '--- per-tool execution status ---'
+          for tool in semgrep trufflehog osv-scanner; do
+            if [ -s /tmp/vuln-scan/executions.log ] && grep -q "^${tool} " /tmp/vuln-scan/executions.log; then
+              echo "${tool}=observed"
+            else
+              echo "${tool}=not-observed"
+              echo "::warning::${tool} was staged but no invocation was recorded"
+            fi
+          done
+          for tool in slither cargo-fuzz; do
+            if [ -s /tmp/vuln-scan/executions.log ] && grep -q "^${tool} " /tmp/vuln-scan/executions.log; then
+              echo "${tool}=observed"
+            else
+              echo "${tool}=not-observed-or-not-applicable"
+            fi
+          done
+          if [ -s /tmp/vuln-scan/executions.log ] && grep -q '^forge \[redacted\]$' /tmp/vuln-scan/executions.log \
+             && [ -s /tmp/vuln-scan/poc-executions.log ] && grep -q ' foundry-fork verified$' /tmp/vuln-scan/poc-executions.log; then
+            echo 'foundry-poc=verified'
+          elif [ -s /tmp/vuln-scan/poc-executions.log ] && grep -q ' foundry-fork failed$' /tmp/vuln-scan/poc-executions.log; then
+            echo 'foundry-poc=failed'
+          else
+            echo 'foundry-poc=not-observed-or-not-applicable'
+          fi
+          echo '--- PoC gate verdicts (redacted) ---'
+          if [ -s /tmp/vuln-scan/poc-executions.log ]; then
+            cat /tmp/vuln-scan/poc-executions.log
+          else
+            echo 'poc-gate=not-observed-or-not-applicable'
+          fi
+
+      # Undo "Single-source standing instructions" so the working tree matches HEAD
+      # before any capture/guard/commit step runs. always(): the file must come back
+      # even if Run failed or timed out. It touches only the one file that was hidden,
+      # so it can't clobber skill outputs. The file is restored from git, not from the
+      # parked copy: $RUNNER_TEMP is writable inside the read-only sandbox, so a run
+      # could edit (or delete) the parked copy and have "Commit results" push that
+      # change to CLAUDE.md / AGENTS.md. The parked copy is only discarded.
+      - name: Restore standing instructions
+        if: always()
+        env:
+          HIDDEN: ${{ steps.singlesrc.outputs.hidden }}
+        run: |
+          case "$HIDDEN" in
+            CLAUDE.md|AGENTS.md)
+              rm -f "$RUNNER_TEMP/$HIDDEN.singlesrc"
+              git checkout HEAD -- "$HIDDEN"
+              echo "restored $HIDDEN from HEAD" ;;
+            "") ;;
+            *) echo "::error::unexpected hidden file '$HIDDEN'"; exit 1 ;;
+          esac
+
+      # ──────────────────────────────────────────────────────────────────────
+      # Fleet Watcher postflight (opt-in, always-runs)
+      #
+      # Reports skill completion to the user's Fleet Watcher ledger. Runs even
+      # if the skill failed — failure is itself a signal Fleet wants to record
+      # for taint chain detection.
+      # ──────────────────────────────────────────────────────────────────────
+      - name: Fleet Watcher postflight
+        if: always() && steps.work.outputs.mode != '' && env.FLEET_ENDPOINT != '' && env.FLEET_TOKEN != ''
+        env:
+          SKILL:       ${{ steps.skill.outputs.name }}
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+          AUDIT_REF:   ${{ steps.fleet_preflight.outputs.audit_ref }}
+          IDLE_SKIP:   ${{ steps.idle.outputs.skip }}
+        run: |
+          set -euo pipefail
+          [ "$IDLE_SKIP" = "true" ] && RUN_OUTCOME="success"
+          case "$RUN_OUTCOME" in
+            success) STATUS="ok" ;;
+            failure) STATUS="error" ;;
+            skipped) STATUS="blocked" ;;
+            *)       STATUS="error" ;;
+          esac
+          OP_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-post"
+          BODY=$(jq -n \
+            --arg skill   "$SKILL" \
+            --arg status  "$STATUS" \
+            --arg source  "github-actions:${GITHUB_REPOSITORY}" \
+            --arg summary "diel-cloud skill '$SKILL' finished with outcome=$RUN_OUTCOME" \
+            --arg op      "$OP_ID" \
+            --arg audit   "$AUDIT_REF" \
+            '{skill:$skill, status:$status, source:$source, summary:$summary, clientOpId:$op, auditRef:$audit, metadata:{runId:env.GITHUB_RUN_ID, attempt:env.GITHUB_RUN_ATTEMPT, runUrl:("\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)")}}')
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST "${FLEET_ENDPOINT}/api/aeon/postflight" \
+            -H "Authorization: Bearer ${FLEET_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY" || true)
+          HTTP=$(echo "$RESP" | tail -1)
+          if [ "$HTTP" = "201" ]; then
+            EVENT_ID=$(echo "$RESP" | sed '$d' | jq -r '.eventId')
+            CHAINS=$(echo "$RESP" | sed '$d' | jq -r '.chainsDetected | length')
+            echo "::notice::Fleet Watcher recorded skill '$SKILL' (event $EVENT_ID, chains detected: $CHAINS)"
+            if [ "$CHAINS" -gt 0 ]; then
+              echo "::warning::Fleet Watcher detected $CHAINS new taint chain(s) — review at ${FLEET_ENDPOINT}/fleet"
+            fi
+          else
+            echo "::warning::Fleet Watcher postflight returned $HTTP (non-fatal)"
+          fi
+
+      - name: Log token usage
+        if: steps.work.outputs.mode != ''
+        env:
+          RUN_HARNESS: ${{ steps.run.outputs.HARNESS }}
+          RUN_MODEL: ${{ steps.run.outputs.SKILL_MODEL }}
+          MCP_STATUS: ${{ steps.run.outputs.MCP_STATUS }}
+          SESSION_ID: ${{ steps.run.outputs.SESSION_ID }}
+        run: |
+          SKILL="${{ steps.skill.outputs.name }}"
+          INPUT="${{ steps.run.outputs.SKILL_INPUT_TOKENS }}"
+          OUTPUT="${{ steps.run.outputs.SKILL_OUTPUT_TOKENS }}"
+          CACHE_READ="${{ steps.run.outputs.SKILL_CACHE_READ_TOKENS }}"
+          CACHE_CREATION="${{ steps.run.outputs.SKILL_CACHE_CREATION_TOKENS }}"
+          TOTAL="${{ steps.run.outputs.SKILL_TOTAL_TOKENS }}"
+          echo "## Token Usage: $SKILL" >> "$GITHUB_STEP_SUMMARY"
+          # Model that actually ran (claude/grok: the resolved id; adapter harnesses:
+          # what the harness reports, e.g. codex's rollout). Via env, not inline expressions, so
+          # an odd configured id cannot inject into the script. Backticks stripped
+          # so it cannot break out of the inline code span.
+          # shellcheck disable=SC2016  # literal backticks: markdown code span
+          printf 'Harness: `%s` | Model: `%s`\n\n' "${RUN_HARNESS//\`/}" "${RUN_MODEL//\`/}" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Metric | Tokens |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|--------|--------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Input | $INPUT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Output | $OUTPUT |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Cache read | $CACHE_READ |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Cache creation | $CACHE_CREATION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Total** | **$TOTAL** |" >> "$GITHUB_STEP_SUMMARY"
+          # Which operator context this run had: STRATEGY.md, soul/, MCP.
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          HARNESS="$RUN_HARNESS" bash scripts/run-context-summary.sh --md >> "$GITHUB_STEP_SUMMARY" || true
+          CTX=$(HARNESS="$RUN_HARNESS" bash scripts/run-context-summary.sh --line || true)
+          [ -n "$CTX" ] && echo "::notice::$CTX"
+
+      # "Under the hood" — tally the tool actions Claude actually took this run
+      # (Read/Edit/Grep/Bash + network/exec breakdown), from its session transcript.
+      # Renders a table into the Actions run summary and appends a one-line footer to
+      # today's memory log so the record lives in git. Never fails the run.
+      - name: Under the hood (tool actions)
+        # The HARNESS gate is load-bearing, not defensive. run-actions-summary.sh
+        # falls back to the NEWEST transcript under ~/.claude/projects when the
+        # session id does not resolve, and the run-harness harnesses emit a session
+        # id of their own — so without this gate a codex/pi/vibe/kimi run gets
+        # ANOTHER run's tool calls attributed to it and committed to memory/logs/.
+        # Verified on a real runner: the run logged `session_id present=YES
+        # harness=pi` while this step correctly skipped.
+        # (For claude-only repos this is a no-op: SESSION_ID != '' already implied
+        # the claude harness upstream.)
+        if: steps.work.outputs.mode != '' && steps.run.outcome == 'success' && steps.run.outputs.SESSION_ID != '' && steps.run.outputs.HARNESS == 'claude'
+        env:
+          SESSION_ID: ${{ steps.run.outputs.SESSION_ID }}
+          SKILL_NAME: ${{ steps.skill.outputs.name }}
+        run: |
+          bash scripts/run-actions-summary.sh --md "" "$SESSION_ID" >> "$GITHUB_STEP_SUMMARY" || true
+          LINE=$(bash scripts/run-actions-summary.sh --line "" "$SESSION_ID" || true)
+          if [ -n "$LINE" ]; then
+            echo "::notice::$LINE"
+            TODAY=$(date -u +%Y-%m-%d); mkdir -p memory/logs
+            printf '\n### %s — under the hood\n- %s\n' "$SKILL_NAME" "$LINE" >> "memory/logs/${TODAY}.md"
+          fi
+
+      - name: Track token costs
+        if: steps.work.outputs.mode != '' && steps.run.outcome == 'success'
+        run: |
+          CSV="memory/token-usage.csv"
+          mkdir -p memory
+          if [ ! -f "$CSV" ]; then
+            echo "date,skill,model,input_tokens,output_tokens,cache_read,cache_creation" > "$CSV"
+          fi
+          echo "$(date -u +%Y-%m-%d),${{ steps.skill.outputs.name }},${{ steps.run.outputs.SKILL_MODEL }},${{ steps.run.outputs.SKILL_INPUT_TOKENS }},${{ steps.run.outputs.SKILL_OUTPUT_TOKENS }},${{ steps.run.outputs.SKILL_CACHE_READ_TOKENS }},${{ steps.run.outputs.SKILL_CACHE_CREATION_TOKENS }}" >> "$CSV"
+
+      - name: Capture skill output
+        if: steps.work.outputs.mode != '' && steps.run.outcome == 'success'
+        run: |
+          SKILL="${{ steps.skill.outputs.name }}"
+          mkdir -p output/.chains
+          # Save the notification message as a chain artifact
+          PENDING="${DIELCLOUD_PENDING_DIR:-${RUNNER_TEMP:-/tmp}/diel-cloud-pending}/.pending-${SKILL}.md"
+          if [ -f "$PENDING" ]; then
+            cp "$PENDING" "output/.chains/${SKILL}.md"
+          elif [ -f /tmp/skill-result.txt ] && [ -s /tmp/skill-result.txt ]; then
+            cp /tmp/skill-result.txt "output/.chains/${SKILL}.md"
+          else
+            echo "_No output captured._" > "output/.chains/${SKILL}.md"
+          fi
+          echo "::notice::Skill output captured to output/.chains/${SKILL}.md ($(wc -c < "output/.chains/${SKILL}.md") bytes)"
+
+      - name: Resolve attestation gate
+        id: attest-gate
+        if: steps.work.outputs.mode != '' && steps.run.outcome == 'success'
+        env:
+          ATTEST_ENABLED: ${{ vars.ATTEST_ENABLED || 'false' }}
+          JSONRENDER_ENABLED: ${{ vars.JSONRENDER_ENABLED || 'true' }}
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
+          SKILL_CONFIG_KEY: ${{ steps.skilldir.outputs.config_key || steps.skill.outputs.name }}
+          CONFIG_FILE: ${{ steps.skilldir.outputs.config || 'diel-cloud.yml' }}
+        run: |
+          set -euo pipefail
+          ATTEST=false
+
+          # Tier 0 — global kill switch (repo var, default OFF so forks opt in).
+          if [ "${ATTEST_ENABLED}" = "true" ]; then
+            SKILL="${SKILL_NAME}"
+
+            # Tier 1 - per-skill override in the config (operator config, no skill
+            # file touched). Same whole-entry reader as model:/harness: (block
+            # entries too), with ERE alternation (sed -nE) so (true|false) is
+            # portable across BSD/GNU sed.
+            SKILL_ATTEST=$(bash scripts/skill_entry.sh "$SKILL_CONFIG_KEY" "$CONFIG_FILE" \
+              | sed -nE 's/.*attest:[[:space:]]*(true|false).*/\1/p' | head -1 || true)
+
+            # Tier 2 — SKILL.md frontmatter (author intent, travels with the skill).
+            # Accepts legacy top-level `attest:` or the Agent Skills spec form
+            # nested under `metadata:` (indented). Reads like scripts/skill_mode.sh:
+            # a trailing CR is stripped, a comment line does not end metadata:,
+            # and the value is compared in lowercase (True -> true).
+            FM_ATTEST=$(awk '{ sub(/\r$/,"") }
+              /^---$/{n++; next}
+              n!=1{next}
+              /^[^ \t#]/{im=0} /^metadata:/{im=1}
+              /^attest:/ || (im && /^[ \t]+attest:/){
+                v=$0; sub(/^[ \t]*attest:[ \t]*/,"",v); sub(/[ \t]*#.*$/,"",v);
+                gsub(/^[ \t"]+|[ \t"]+$/,"",v); print tolower(v); exit
+              }' "skills/${SKILL}/SKILL.md" 2>/dev/null || true)
+
+            # Tier 3 — default policy: attest runs whose output is PUBLISHED to the
+            # json-render feed (the trust boundary that actually benefits).
+            PUBLISHED=false
+            if [ "${JSONRENDER_ENABLED}" = "true" ] \
+               && [ -f "${DIELCLOUD_PENDING_DIR:-${RUNNER_TEMP:-/tmp}/diel-cloud-pending}/.pending-${SKILL}.md" ]; then
+              PUBLISHED=true
+            fi
+
+            if [ "$SKILL_ATTEST" = "false" ]; then
+              ATTEST=false                       # explicit operator opt-out wins
+            elif [ "$SKILL_ATTEST" = "true" ] || [ "$FM_ATTEST" = "true" ] \
+                 || [ "$PUBLISHED" = "true" ]; then
+              ATTEST=true
+            fi
+          fi
+
+          echo "attest=$ATTEST" >> "$GITHUB_OUTPUT"
+          # Only surface the gate when it's actually ON — attest=false is the quiet
+          # default and doesn't need a per-run notice. (if-block, not `[ ] &&`, so a
+          # false condition can't fail this step as its final command under set -e.)
+          if [ "$ATTEST" = "true" ]; then
+            echo "::notice::attestation gate active for ${SKILL_NAME} — signing run provenance"
+          fi
+
+      - name: Build run manifest
+        id: manifest
+        if: steps.attest-gate.outputs.attest == 'true'
+        env:
+          SKILL_NAME: ${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}
+          SKILL_MODEL: ${{ steps.run.outputs.SKILL_MODEL }}
+          SKILL_MODEL_REQUESTED: ${{ steps.run.outputs.SKILL_MODEL_REQUESTED }}
+          SKILL_MODEL_SOURCE: ${{ steps.run.outputs.SKILL_MODEL_SOURCE }}
+          SKILL_GATEWAY: ${{ steps.run.outputs.GATEWAY }}
+        run: |
+          set -euo pipefail
+          # Attest an IMMUTABLE, run-scoped snapshot — never the shared
+          # output/.chains/${SKILL}.md. That shared path is rewritten by concurrent
+          # runs and the commit step's conflict resolver marker-strips output/* on a
+          # rebase conflict, so its committed bytes can differ from what we attest
+          # (breaking `gh attestation verify`). A ${GITHUB_RUN_ID}-scoped path is
+          # unique to this run: no other run touches it, so committed == attested.
+          SKILL="${SKILL_NAME}"
+          SRC="output/.chains/${SKILL}.md"
+          MODE="$(bash scripts/skill_mode.sh mode "$SKILL")"
+          DIGEST="$(sha256sum "$SRC" | cut -d' ' -f1)"
+          mkdir -p output/.attest
+          SNAPSHOT="output/.attest/${SKILL}-${GITHUB_RUN_ID}.md"
+          MANIFEST="output/.attest/${SKILL}-${GITHUB_RUN_ID}.json"
+          cp "$SRC" "$SNAPSHOT"
+          jq -n \
+            --arg skill   "$SKILL" \
+            --arg model   "$SKILL_MODEL" \
+            --arg model_requested "$SKILL_MODEL_REQUESTED" \
+            --arg model_source    "$SKILL_MODEL_SOURCE" \
+            --arg gateway "$SKILL_GATEWAY" \
+            --arg mode    "$MODE" \
+            --arg trigger "${GITHUB_EVENT_NAME:-}" \
+            --arg commit  "${GITHUB_SHA:-}" \
+            --arg run_id  "${GITHUB_RUN_ID:-}" \
+            --arg path    "$SNAPSHOT" \
+            --arg sha     "$DIGEST" \
+            '{skill:$skill, model:$model, model_requested:$model_requested,
+              model_source:$model_source, gateway:$gateway, mode:$mode, trigger:$trigger,
+              commit:$commit, run_id:$run_id,
+              output:{path:$path, sha256:$sha}}' > "$MANIFEST"
+          echo "snapshot=$SNAPSHOT" >> "$GITHUB_OUTPUT"
+          echo "manifest=$MANIFEST" >> "$GITHUB_OUTPUT"
+          echo "::notice::run manifest for ${SKILL}: model=${SKILL_MODEL} (${SKILL_MODEL_SOURCE}) mode=${MODE} snapshot=${SNAPSHOT} sha256=${DIGEST}"
+
+      - name: Attest skill execution
+        if: steps.attest-gate.outputs.attest == 'true'
+        # Pinned to the current major per this repo's supply-chain convention
+        # (checkout@v7, setup-node@v7). Latest major confirmed at:
+        # https://github.com/actions/attest-build-provenance/releases
+        # Multi-subject: one attestation over both run-scoped artifacts (the output
+        # snapshot and its manifest). Both paths are ${GITHUB_RUN_ID}-unique, so the
+        # committed bytes always match what was attested.
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            ${{ steps.manifest.outputs.snapshot }}
+            ${{ steps.manifest.outputs.manifest }}
+
+      # Put back the pre-run harness config (see "Snapshot harness config") before
+      # anything runs a harness again: "Analyze skill output" re-runs the skill's
+      # harness with --no-sandbox and the LLM keys, and "Convert feed outputs"
+      # runs `claude -p`. Whatever MCP server, hook or plugin the skill run added
+      # to the harness's $HOME config is dropped here, and processes the sandboxed
+      # run left behind are killed so they cannot rewrite it afterwards. Placed
+      # after "Under the hood", which still reads this run's ~/.claude transcript.
+      # The script is piped from the run's starting commit (like "Commit
+      # results") so a skill edit to it cannot change its own restore, and no
+      # file is written that a leftover process could swap before it runs. Both
+      # harness steps below require this step's success: a missing or modified
+      # snapshot skips them (non-fatal) instead of running on unknown config.
+      - name: Restore harness config
+        id: harness_config_restore
+        if: steps.work.outputs.mode != ''
+        continue-on-error: true
+        env:
+          SNAPSHOT_DIGEST: ${{ steps.harness_config.outputs.digest }}
+        run: |
+          set -euo pipefail
+          git show "$GITHUB_SHA:scripts/harness-config-snapshot.sh" | bash -s -- restore "$SNAPSHOT_DIGEST"
+
+      - name: Analyze skill output
+        id: analyze
+        if: steps.work.outputs.mode != '' && steps.run.outcome == 'success' && steps.harness_config_restore.outcome == 'success'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          BANKR_LLM_KEY: ${{ secrets.BANKR_LLM_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Native harness-provider keys — read at run time by the api-key auth
+          # paths (codex→OpenAI, pi→Anthropic/OpenAI, vibe→Mistral). The OAuth
+          # captures need nothing here: their creds are already on disk from install.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_OAUTH_TOKEN: ${{ secrets.ANTHROPIC_OAUTH_TOKEN }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
+          USEPOD_TOKEN: ${{ secrets.USEPOD_TOKEN }}
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          HIVEMINDOS_CREDIT_TOKEN: ${{ secrets.HIVEMINDOS_CREDIT_TOKEN }}
+          SURPLUS_API_KEY: ${{ secrets.SURPLUS_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}   # grok scorer: API-key auth path
+          GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}   # grok scorer: X-account OAuth (restored by run-grok.sh)
+          HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          RH_MODEL_ARG: ${{ steps.harness.outputs.MODEL_ARG }}   # run-harness scorer: same --model the run used
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_MODEL_SONNET: ${{ vars.OPENROUTER_MODEL_SONNET }}
+          OPENROUTER_MODEL_HAIKU: ${{ vars.OPENROUTER_MODEL_HAIKU }}
+          USEPOD_MODEL: ${{ vars.USEPOD_MODEL }}
+          USEPOD_MODEL_SONNET: ${{ vars.USEPOD_MODEL_SONNET }}
+          USEPOD_MODEL_HAIKU: ${{ vars.USEPOD_MODEL_HAIKU }}
+          VENICE_MODEL: ${{ vars.VENICE_MODEL }}
+          VENICE_BASE_URL: ${{ vars.VENICE_BASE_URL }}
+          HIVEMINDOS_BASE_URL: ${{ vars.HIVEMINDOS_BASE_URL }}
+          HIVEMINDOS_MODEL: ${{ vars.HIVEMINDOS_MODEL }}
+          HIVEMINDOS_REASONING: ${{ vars.HIVEMINDOS_REASONING }}
+          HIVEMINDOS_MAX_TOKENS: ${{ vars.HIVEMINDOS_MAX_TOKENS }}
+          VENICE_CLEANCACHE: ${{ vars.VENICE_CLEANCACHE }}
+          SURPLUS_MODEL: ${{ vars.SURPLUS_MODEL }}
+          GLM_MODEL: ${{ vars.GLM_MODEL }}
+          GLM_MODEL_SONNET: ${{ vars.GLM_MODEL_SONNET }}
+          GLM_MODEL_OPUS: ${{ vars.GLM_MODEL_OPUS }}
+          GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
+          GROK_MODEL: ${{ vars.GROK_MODEL }}
+          GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          CCR_LOG: ${{ vars.CCR_LOG }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+          LANGFUSE_TRACING: ${{ vars.LANGFUSE_TRACING }}
+          LANGFUSE_LOG_CONTENT: ${{ vars.LANGFUSE_LOG_CONTENT }}
+        run: |
+          SKILL="${{ steps.skill.outputs.name }}"
+
+          # Skip skills that declare `scorable: false` in their frontmatter - meta
+          # skills that produce no gradable output. Frontmatter-driven so a new meta
+          # skill opts out in its own SKILL.md instead of by editing a name regex
+          # here (which had drifted: skill-analytics/reflect/self-review/cost-report
+          # no longer exist as skills).
+          SKILL_MD="skills/${{ steps.skilldir.outputs.dir || steps.skill.outputs.name }}/SKILL.md"
+          if [ -f "$SKILL_MD" ] && [ -n "$(awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f&&/^scorable:[[:space:]]*false([[:space:]#]|$)/{print 1;exit}' "$SKILL_MD")" ]; then
+            echo "Skipping analysis for non-scorable skill"; exit 0
+          fi
+
+          HARNESS="${{ steps.run.outputs.HARNESS }}"
+          # Route the scorer's claude call through the gateway (claude harness only).
+          # Every other harness scores through ITSELF below and doesn't touch the
+          # gateway, so skip the source entirely — otherwise it prints "Using
+          # direct Anthropic API" noise on a repo with no Anthropic creds.
+          # (Was `!= grok`; with only claude/grok upstream the two are identical,
+          # so this is a no-op there and correct for the added harnesses.)
+          if [ "$HARNESS" = "claude" ]; then
+            GATEWAY="${{ steps.run.outputs.GATEWAY }}"
+            DIELCLOUD_GATEWAY_QUIET=1 source "${GITHUB_WORKSPACE}/scripts/llm-gateway.sh"
+            SKILL_NAME="$SKILL" DIELCLOUD_OTEL_COMPONENT=scorer source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh"
+          fi
+
+          # Most skills deliver their full output through notify, so prefer the
+          # captured card. Changelog delivers a repository change and only sends
+          # a short card: score its substantive final result alongside that card.
+          # Skills that write an article and send a short card (token-report: a
+          # 420-byte card, the sourced article in output/articles/) get the
+          # article this run wrote scored alongside the card.
+          score_output_sample() {
+            local src="$1" head_bytes="$2" tail_bytes="$3" bytes ohead otail
+            if [ ! -f "$src" ] || [ ! -s "$src" ]; then
+              return
+            fi
+            bytes=$(wc -c < "$src")
+            if [ "$bytes" -le "$((head_bytes + tail_bytes))" ]; then
+              iconv -f UTF-8 -t UTF-8 -c < "$src"
+            else
+              ohead=$(head -c "$head_bytes" "$src" | iconv -f UTF-8 -t UTF-8 -c)
+              otail=$(tail -c "$tail_bytes" "$src" | iconv -f UTF-8 -t UTF-8 -c)
+              printf '%s\n\n[... middle truncated ...]\n\n%s' "$ohead" "$otail"
+            fi
+          }
+
+          RESULT=/tmp/skill-result.txt
+          SRC="$RESULT"
+          CHAIN="output/.chains/${SKILL}.md"
+          if [ -f "$CHAIN" ] && [ -s "$CHAIN" ] && [ "$(head -n1 "$CHAIN")" != "_No output captured._" ]; then
+            SRC="$CHAIN"
+          fi
+
+          # The article: an output/articles/*.md this run added or changed (not yet
+          # committed here; one named <skill>-* wins, since token-movers writes
+          # token-report-<date>.md), else today's output/articles/<skill>-<date>.md
+          # for a skill that committed it itself.
+          ARTICLE=""
+          while IFS= read -r f; do
+            [ -n "$f" ] && [ -s "$f" ] || continue
+            case "${f##*/}" in "${SKILL}"-*) ARTICLE="$f"; break ;; esac
+            [ -n "$ARTICLE" ] || ARTICLE="$f"
+          done <<< "$(git ls-files --others --modified --exclude-standard -- 'output/articles/*.md' 2>/dev/null || true)"
+          if [ -z "$ARTICLE" ] && [ -s "output/articles/${SKILL}-$(date -u +%F).md" ]; then
+            ARTICLE="output/articles/${SKILL}-$(date -u +%F).md"
+          fi
+
+          # Head + tail sampling preserves conclusions while bounding judge input.
+          # Keep the same 14KB content budget when a skill needs both artifacts.
+          OUTPUT=""
+          if [ "$SKILL" = "changelog" ] && [ "$SRC" = "$CHAIN" ] && [ -s "$RESULT" ] && ! cmp -s "$SRC" "$RESULT"; then
+            RESULT_SAMPLE=$(score_output_sample "$RESULT" 7000 3000)
+            NOTIFY_SAMPLE=$(score_output_sample "$SRC" 3000 1000)
+            OUTPUT=$(printf 'Repository change result:\n%s\n\nNotification:\n%s' "$RESULT_SAMPLE" "$NOTIFY_SAMPLE")
+          elif [ -n "$ARTICLE" ] && ! cmp -s "$ARTICLE" "$SRC"; then
+            ARTICLE_SAMPLE=$(score_output_sample "$ARTICLE" 7000 3000)
+            CARD_SAMPLE=$(score_output_sample "$SRC" 3000 1000)
+            CARD_LABEL="Notification"
+            [ "$SRC" = "$RESULT" ] && CARD_LABEL="Final result"
+            OUTPUT=$(printf 'Article written this run (%s):\n%s' "$ARTICLE" "$ARTICLE_SAMPLE")
+            [ -n "$CARD_SAMPLE" ] && OUTPUT=$(printf '%s\n\n%s:\n%s' "$OUTPUT" "$CARD_LABEL" "$CARD_SAMPLE")
+          else
+            OUTPUT=$(score_output_sample "$SRC" 10000 4000)
+          fi
+          [ -z "$OUTPUT" ] && { echo "No output to analyze"; exit 0; }
+
+          # Grade a skill on its own job first: the SKILL.md description is the
+          # contract (a price report, digest or check). STRATEGY.md joins the rubric
+          # only for a skill whose SKILL.md tells it to read STRATEGY.md (idea-forge,
+          # bd-radar, shiplog...): a correct routine report was capped at 3 for not
+          # serving product priorities, and each low score feeds a health issue.
+          # STRATEGY.md is short by design; inject it whole (byte-capped for safety).
+          SKILL_JOB=""
+          STRATEGY_CTX=""
+          STRATEGY_BLOCK=""
+          if [ -f "$SKILL_MD" ]; then
+            SKILL_JOB=$(awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f&&/^description:/{sub(/^description:[[:space:]]*/,"");print;exit}' "$SKILL_MD" | head -c 600)
+            if [ -f STRATEGY.md ] && grep -qiE '(^|[^[:alpha:]])read[^[:alpha:]].*STRATEGY\.md' "$SKILL_MD"; then
+              STRATEGY_CTX=$(head -c 4000 STRATEGY.md)
+            fi
+          fi
+          [ -n "$SKILL_JOB" ] || SKILL_JOB="(no description; infer the job from the output)"
+          if [ -n "$STRATEGY_CTX" ]; then
+            STRATEGY_BLOCK=$(printf 'This skill works from the operator strategy (its SKILL.md reads STRATEGY.md), so also grade how well it serves the stated priorities: reward work that serves them, not work that merely looks finished.\n\nOperator strategy:\n%s' "$STRATEGY_CTX")
+          fi
+
+          ANALYSIS_PROMPT="Score this autonomous agent skill output on a 1-5 scale. Respond with ONLY valid JSON.
+
+          Scoring:
+          1 = Failed/empty/error output
+          2 = Ran but low quality, generic, boilerplate, or fluent-but-unverifiable
+          3 = Acceptable - completed the task adequately
+          4 = Good - substantive, well-structured, useful, and verifiable
+          5 = Excellent - insightful, well-sourced, actionable
+
+          Correctness and verifiability outrank polish: a well-written output that invents specifics scores no higher than 2.
+
+          Grade the output against the skill's own job first. Skill job (from its SKILL.md): $SKILL_JOB
+          A correct, complete, verifiable output of that job scores 3 or higher on its own merits, and 4 or 5 when it is substantive or insightful. Never score it lower because its topic is not one of the operator's product priorities.
+
+          $STRATEGY_BLOCK
+
+          Flag any issues from: api_error, empty_output, low_quality, stale_data, generic_content, rate_limited, unverifiable_claim
+
+          Flag strictly against the FINAL output above - not against sources or steps it merely mentions:
+          - empty_output: ONLY when the skill produced no usable result (no report, analysis, or draft). A legitimate no-op - an empty inbox, an empty watchlist, 'nothing met the threshold', a clean scan with no findings - is a COMPLETED task, not empty_output. A run that delivered its output is not empty_output even if its log notes an upstream source came back empty.
+          - api_error / rate_limited: ONLY when the error blocked the skill's output - not for a sub-call that was retried or fell back cleanly.
+          - unverifiable_claim: the output asserts specific facts, IDs, URLs, figures, or quotes that read as invented or that the skill could not plausibly have obtained from a real source. Cap such an output at 2 and set this flag.
+
+          When the output holds an article the run wrote plus its notification or final result, the latter is a short summary of the article: judge sources and verifiability on the article.
+
+          Skill: $SKILL
+          Output:
+          $OUTPUT
+
+          JSON format: {\"score\": N, \"assessment\": \"one line\", \"flags\": []}"
+
+          SCORE_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-claude-haiku-5-5}"
+          # Score through the SAME harness the skill ran on, ALWAYS via the
+          # harness-adapter — no native `claude -p` / `run-grok.sh` path remains.
+          # A repo authed for only one harness has no Claude creds, so a direct
+          # `claude -p` here would print "Not logged in" and every run would go
+          # unscored (skill-health / skill-analytics / cron-state quality signals
+          # silently empty while the workflow stays green — the silent-no-op class).
+          # read-only + --no-sandbox: scoring is a single text call needing no tools
+          # or workspace, so the wrapper sandbox would only add a failure mode; any
+          # stray write is reverted by the "Read-only capability guard" step.
+          # --no-sandbox is safe only because "Restore harness config" already put
+          # back the pre-run harness config, so nothing the skill wrote to it runs here.
+          # --timeout 300 = half the run guard. No --json-schema: ANALYSIS_PROMPT
+          # already asks for a {score,assessment,flags} object and the robust parse
+          # below is tuned for that (composer/pi/vibe/kimi lack a native schema flag).
+          RH="${GITHUB_WORKSPACE}/harness-adapter/run-harness"
+          SCORE_ARGS=(--mode read-only --no-sandbox --timeout 300)
+          SCORE_CWD="$GITHUB_WORKSPACE"
+          case "$HARNESS" in
+            claude)
+              # Runs under the gateway env sourced above; SCORE_MODEL is the cheap
+              # scoring model (haiku by default). Lean, like the feed render:
+              # --no-tools drops the tool schemas and an empty scratch cwd skips the
+              # repo CLAUDE.md, which made every grade carry ~37k tokens.
+              SCORE_ARGS+=(--model "$SCORE_MODEL" --no-tools)
+              SCORE_CWD=$(mktemp -d "${RUNNER_TEMP:-/tmp}/scorer.XXXXXX") ;;
+            grok)
+              # Pin grok-4.7, the grok harness default and a model the X-account
+              # (GROK_CREDENTIALS) login exposes (`grok models`, verified 2026-10-01).
+              # grok-composer-2.5-fast was a phantom id: the grok CLI rejects
+              # it with "unknown model id" (verified live, run 29944263287), so pinning
+              # it made every grok scorer call fail-then-fall-back. Scoring is one short
+              # text call, so grok-4.7's cost is pennies.
+              SCORE_ARGS+=(--model grok-4.7) ;;
+            *)
+              # RH_MODEL_ARG is the same --model the run used (empty = harness default).
+              [ -n "${RH_MODEL_ARG:-}" ] && SCORE_ARGS+=(--model "$RH_MODEL_ARG") ;;
+          esac
+          if ! RAW=$(cd "$SCORE_CWD" && echo "$ANALYSIS_PROMPT" | bash "$RH" "$HARNESS" "${SCORE_ARGS[@]}" 2>/dev/null); then
+            echo "::notice::Skill scoring skipped — $HARNESS scorer unavailable (non-fatal)"
+            exit 0
+          fi
+
+          ANALYSIS_TEXT=$(echo "$RAW" | jq -r '.result // empty')
+          # Some gateway model slots return a successful-but-empty result for
+          # this call (seen twice on OpenRouter's haiku slug, while its opus
+          # slug always returns text). Retry once on the run's main model —
+          # llm-gateway.sh only sets MODEL here when the gateway remaps it.
+          # (claude harness only; every other harness already used its own model.)
+          if [ "$HARNESS" = "claude" ] && [ -z "$ANALYSIS_TEXT" ] && [ -n "${MODEL:-}" ] && [ "$MODEL" != "$SCORE_MODEL" ]; then
+            echo "::warning::Empty analysis result from ${SCORE_MODEL} — retrying with ${MODEL}. Raw: $(printf '%s' "$RAW" | head -c 800 | tr '\n' ' ')"
+            if RAW=$(echo "$ANALYSIS_PROMPT" | bash "$RH" claude --model "$MODEL" --mode read-only --no-sandbox --timeout 300 2>/dev/null); then
+              ANALYSIS_TEXT=$(echo "$RAW" | jq -r '.result // empty')
+            fi
+          fi
+          if [ -z "$ANALYSIS_TEXT" ]; then echo "::notice::Empty analysis result — skipping score (non-fatal)."; exit 0; fi
+
+          # Parse score: accept raw JSON, else strip code fences, flatten newlines,
+          # and grab the outermost {…} object — handles fenced / multi-line output
+          # from gateways like Bankr that the old line-based grep missed.
+          if echo "$ANALYSIS_TEXT" | jq empty 2>/dev/null; then
+            PARSED="$ANALYSIS_TEXT"
+          else
+            PARSED=$(printf '%s' "$ANALYSIS_TEXT" | sed 's/```[a-zA-Z]*//g' | tr '\n' ' ' | grep -o '{.*}' | head -1 || true)
+            if [ -z "$PARSED" ] || ! echo "$PARSED" | jq empty 2>/dev/null; then
+              echo "::warning::Could not parse analysis JSON. Raw: $(printf '%s' "$ANALYSIS_TEXT" | head -c 300 | tr '\n' ' ')"
+              exit 0
+            fi
+          fi
+
+          SCORE=$(echo "$PARSED" | jq -r '.score // 0')
+          ASSESSMENT=$(echo "$PARSED" | jq -r '.assessment // "analysis incomplete"')
+          FLAGS=$(echo "$PARSED" | jq -c '.flags // []')
+
+          # P4: fold a deterministic egress_blocked flag into the model's flags.
+          # iron-report reads this run's audit log (present only when EGRESS_AUDIT is
+          # on and enforce rejected something) and reports hosts the allowlist blocked
+          # that the skill needed - an allowlist gap for the §7 repair loop. Intentional
+          # denies (Claude Code telemetry) are excluded, so the by-design block never fires it.
+          EGRESS_DENIED='[]'
+          if [ -f "$RUNNER_TEMP/iron/audit.jsonl" ]; then
+            EGRESS_REPORT=$(node .github/scripts/iron-report.mjs "$RUNNER_TEMP/iron/audit.jsonl" 2>/dev/null || echo '{}')
+            if [ "$(echo "$EGRESS_REPORT" | jq -r '.flag // empty')" = "egress_blocked" ]; then
+              FLAGS=$(echo "$FLAGS" | jq -c '. + ["egress_blocked"] | unique')
+              EGRESS_DENIED=$(echo "$EGRESS_REPORT" | jq -c '.hosts // []')
+              echo "::warning::egress_blocked - allowlist denied needed hosts: $(echo "$EGRESS_DENIED" | jq -c '[.[].host]')"
+            fi
+          fi
+
+          # A missing or out-of-range score means the judge malformed its reply, not
+          # that the skill scored zero. Treat it as unscored and skip the write, so a
+          # judge error can't append a 0 to history and drag avg_score down. (`.score
+          # // 0` above makes an absent field 0, which fails the >=1 test here.)
+          if ! { [ "$SCORE" -ge 1 ] && [ "$SCORE" -le 5 ]; } 2>/dev/null; then
+            echo "::notice::Judge returned no valid score - skipping write (non-fatal)."; exit 0
+          fi
+
+          echo "QUALITY_SCORE=$SCORE" >> "$GITHUB_OUTPUT"
+          echo "FLAGS=$FLAGS" >> "$GITHUB_OUTPUT"   # consumed by the votable-health step (§7)
+          # Same score to Langfuse, on the skill run's trace (no-op without LANGFUSE_* keys).
+          bash scripts/langfuse-score.sh "$SKILL" "$SCORE" "$ASSESSMENT" "$FLAGS" "$HARNESS" "${SCORE_MODEL:-}" || true
+
+          # Write skill health file with rolling history
+          mkdir -p memory/skill-health
+          HEALTH_FILE="memory/skill-health/${SKILL}.json"
+          NOW_ISO=$(date -u +%FT%TZ)
+          TODAY=$(date -u +%Y-%m-%d)
+
+          if [ -f "$HEALTH_FILE" ] && jq empty "$HEALTH_FILE" 2>/dev/null; then
+            HISTORY=$(jq -c '.history // []' "$HEALTH_FILE")
+          else
+            HISTORY='[]'
+          fi
+
+          # Append to history (keep last 30 entries). HARNESS is the harness
+          # that ran the skill; scoring is routed through that same harness.
+          # The new fields are additive, so existing {date,score} entries stay
+          # valid and model is omitted when the harness used its own default.
+          HISTORY=$(echo "$HISTORY" | jq -c --arg d "$TODAY" --argjson s "$SCORE" \
+            --arg ts "$NOW_ISO" --arg h "$HARNESS" --arg m "${RH_MODEL_ARG:-}" \
+            '. + [{"date": $d, "score": $s, "ts": $ts, "harness": $h}
+                  + (if ($m | length) > 0 then {"model": $m} else {} end)] | .[-30:]')
+
+          AVG=$(echo "$HISTORY" | jq '([.[].score] | add / length * 100 | round) / 100')
+
+          jq -n --arg sk "$SKILL" --arg ts "$NOW_ISO" --argjson sc "$SCORE" \
+            --arg as "$ASSESSMENT" --argjson fl "$FLAGS" \
+            --argjson hi "$HISTORY" --argjson avg "$AVG" --argjson ed "$EGRESS_DENIED" \
+            '{skill: $sk, last_analyzed: $ts, quality_score: $sc, assessment: $as, flags: $fl, avg_score: $avg, history: $hi} + (if ($ed | length) > 0 then {egress_denied_hosts: $ed} else {} end)' \
+            > "$HEALTH_FILE"
+
+          echo "::notice::Skill quality — $SKILL: score=$SCORE, avg=$AVG — $ASSESSMENT"
+
+      - name: Convert feed outputs
+        # Claude harness only: notify-jsonrender renders via `claude -p`, so on a
+        # repo with no Claude auth it can only no-op with noise. The jsonrender
+        # feed is a Claude-Code-side feature.
+        # Was `!= grok`, which is identical upstream (claude/grok only) but would
+        # have let the four added harnesses through into a `claude -p` they cannot
+        # authenticate. Unlike scoring, this one is NOT worth routing through
+        # run-harness: it is a rendering convenience, not a quality signal, and
+        # skipping it costs the run nothing.
+        if: steps.work.outputs.mode != '' && vars.JSONRENDER_ENABLED != 'false' && steps.run.outputs.HARNESS == 'claude' && steps.harness_config_restore.outcome == 'success'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          BANKR_LLM_KEY: ${{ secrets.BANKR_LLM_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Native harness-provider keys — read at run time by the api-key auth
+          # paths (codex→OpenAI, pi→Anthropic/OpenAI, vibe→Mistral). The OAuth
+          # captures need nothing here: their creds are already on disk from install.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_OAUTH_TOKEN: ${{ secrets.ANTHROPIC_OAUTH_TOKEN }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
+          USEPOD_TOKEN: ${{ secrets.USEPOD_TOKEN }}
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          HIVEMINDOS_CREDIT_TOKEN: ${{ secrets.HIVEMINDOS_CREDIT_TOKEN }}
+          SURPLUS_API_KEY: ${{ secrets.SURPLUS_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_MODEL_SONNET: ${{ vars.OPENROUTER_MODEL_SONNET }}
+          OPENROUTER_MODEL_HAIKU: ${{ vars.OPENROUTER_MODEL_HAIKU }}
+          USEPOD_MODEL: ${{ vars.USEPOD_MODEL }}
+          USEPOD_MODEL_SONNET: ${{ vars.USEPOD_MODEL_SONNET }}
+          USEPOD_MODEL_HAIKU: ${{ vars.USEPOD_MODEL_HAIKU }}
+          VENICE_MODEL: ${{ vars.VENICE_MODEL }}
+          VENICE_BASE_URL: ${{ vars.VENICE_BASE_URL }}
+          HIVEMINDOS_BASE_URL: ${{ vars.HIVEMINDOS_BASE_URL }}
+          HIVEMINDOS_MODEL: ${{ vars.HIVEMINDOS_MODEL }}
+          HIVEMINDOS_REASONING: ${{ vars.HIVEMINDOS_REASONING }}
+          HIVEMINDOS_MAX_TOKENS: ${{ vars.HIVEMINDOS_MAX_TOKENS }}
+          VENICE_CLEANCACHE: ${{ vars.VENICE_CLEANCACHE }}
+          SURPLUS_MODEL: ${{ vars.SURPLUS_MODEL }}
+          GLM_MODEL: ${{ vars.GLM_MODEL }}
+          GLM_MODEL_SONNET: ${{ vars.GLM_MODEL_SONNET }}
+          GLM_MODEL_OPUS: ${{ vars.GLM_MODEL_OPUS }}
+          GLM_MODEL_HAIKU: ${{ vars.GLM_MODEL_HAIKU }}
+          GROK_MODEL: ${{ vars.GROK_MODEL }}
+          GLM_REASONING_EFFORT: ${{ vars.GLM_REASONING_EFFORT }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          CCR_LOG: ${{ vars.CCR_LOG }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+          LANGFUSE_TRACING: ${{ vars.LANGFUSE_TRACING }}
+          LANGFUSE_LOG_CONTENT: ${{ vars.LANGFUSE_LOG_CONTENT }}
+        run: |
+          # GATEWAY may be empty when the Run step failed early — the script
+          # treats that as `direct`, matching the old inline behavior.
+          GATEWAY="${{ steps.run.outputs.GATEWAY }}"
+          DIELCLOUD_GATEWAY_QUIET=1 source "${GITHUB_WORKSPACE}/scripts/llm-gateway.sh"
+          for pending in "${DIELCLOUD_PENDING_DIR:-${RUNNER_TEMP:-/tmp}/diel-cloud-pending}"/.pending-*.md; do
+            [ -f "$pending" ] || continue
+            SKILL=$(basename "$pending" .md | sed 's/^\.pending-//')
+            # Per skill, so the feed trace (root span + usage row that
+            # notify-jsonrender sends) carries the skill as its user and name.
+            SKILL_NAME="$SKILL" DIELCLOUD_OTEL_COMPONENT=feed source "${GITHUB_WORKSPACE}/scripts/langfuse-otel.sh"
+            echo "json-render: converting $SKILL..."
+            ./notify-jsonrender "$SKILL" "$(cat "$pending")" && rm -f "$pending" || echo "json-render: $SKILL conversion failed (non-fatal)"
+          done
+
+      # Sidecar gateway logs die with the VM — surface them in the job log on
+      # failure (set the CCR_LOG=true repo variable for request-level detail).
+      # Secrets in the output are auto-masked by the Actions runner. The ccr
+      # config.json is deliberately NOT printed (it embeds the provider key).
+      - name: Sidecar logs (on failure)
+        if: failure()
+        run: |
+          found=0
+          for f in "$HOME"/.claude-code-router/logs/*.log "$HOME"/.claude-code-router/*.log; do
+            [ -f "$f" ] || continue
+            found=1
+            echo "===== ${f} (last 200 lines) ====="
+            tail -n 200 "$f"
+          done
+          if [ "$found" -eq 0 ]; then echo "No claude-code-router logs found (gateway was not a sidecar provider, or it never started)."; fi
+
+      - name: Send pending notifications
+        # !cancelled() (NOT a bare `mode != ''`, which GitHub implies success() onto
+        # and would skip on a failed skill): a FAILED skill still delivers what it
+        # queued (#912 R1). Cancellation is excluded so a killed job doesn't half-send.
+        # Default branch only, like the health-issue step: a test dispatch on a
+        # verify/* branch must not send real messages. Set the repo variable
+        # NOTIFY_ON_BRANCH=1 to see a test card; skipped payloads are dropped.
+        if: ${{ !cancelled() && steps.work.outputs.mode != '' && (github.ref_name == github.event.repository.default_branch || vars.NOTIFY_ON_BRANCH == '1') }}
+        env:
+          # #912 Phase 2: THIS step owns the channel tokens. ./notify (the queue-writer)
+          # no longer reads them in the skill run env; notify-deliver.sh consumes them
+          # here, post-run, where a per-step env is a real process boundary.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          BUZZ_PRIVATE_KEY: ${{ secrets.BUZZ_PRIVATE_KEY }}
+          BUZZ_CHANNEL_ID: ${{ secrets.BUZZ_CHANNEL_ID }}
+          BUZZ_RELAY_URL: ${{ vars.BUZZ_RELAY_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          NOTIFY_EMAIL_FROM: ${{ vars.NOTIFY_EMAIL_FROM || 'aeon@notifications.aeon.bot' }}
+          NOTIFY_EMAIL_SUBJECT_PREFIX: ${{ vars.NOTIFY_EMAIL_SUBJECT_PREFIX || '[Diel Cloud]' }}
+          # Trusted post-run credential (reply_markup is precomputed by notify.sh; this
+          # is here for a future re-probe path). NOT a skill-facing token.
+          GITHUB_TOKEN: ${{ secrets.GH_GLOBAL || secrets.GITHUB_TOKEN }}
+          SKILL_NAME: ${{ steps.skill.outputs.name }}
+        run: |
+          # Deliver the structured payloads ./notify queued during the run. Rich render
+          # (Telegram HTML + reply_markup, Discord embeds, Slack Block Kit, Buzz) + a
+          # per-send audit record, all in scripts/notify-deliver.sh - the ONLY place a
+          # channel token is read. No -e: one payload/channel failing must not drop the
+          # rest (#912 R6).
+          set -uo pipefail
+          Q="${DIELCLOUD_PENDING_DIR:-${RUNNER_TEMP:-/tmp}/diel-cloud-pending}/notify-queue"
+          shopt -s nullglob
+          payloads=("$Q"/*.json)
+          if [ ${#payloads[@]} -eq 0 ]; then
+            echo "No pending notifications"
+            exit 0
+          fi
+          # Audit each send to a file we print for verification (audit.sh no-ops if unset).
+          export DIELCLOUD_AUDIT_LOG="${DIELCLOUD_AUDIT_LOG:-${DIELCLOUD_PENDING_DIR:-${RUNNER_TEMP:-/tmp}/diel-cloud-pending}/audit.jsonl}"
+          ok=0
+          for p in "${payloads[@]}"; do
+            echo "Delivering: $(basename "$p")"
+            if bash scripts/notify-deliver.sh "$p"; then ok=$((ok+1)); else echo "notify-deliver failed for $(basename "$p")"; fi
+          done
+          echo "Delivered $ok/${#payloads[@]} pending payload(s) via notify-deliver.sh"
+          # Same channel tests notify-deliver.sh uses. With none set it fails every
+          # payload by design, which is not worth a warning on every run.
+          channels=0
+          { [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; } && channels=1
+          [ -n "${DISCORD_WEBHOOK_URL:-}" ] && channels=1
+          [ -n "${SLACK_WEBHOOK_URL:-}" ] && channels=1
+          { [ -n "${BUZZ_PRIVATE_KEY:-}" ] && [ -n "${BUZZ_CHANNEL_ID:-}" ]; } && channels=1
+          { [ -n "${RESEND_API_KEY:-}" ] && [ -n "${NOTIFY_EMAIL_TO:-}" ]; } && channels=1
+          if [ "$channels" -eq 0 ]; then
+            echo "No notify channel configured; ${#payloads[@]} notification(s) from ${SKILL_NAME:-this run} were not sent"
+          elif [ "$ok" -lt "${#payloads[@]}" ]; then
+            # The queue is removed below (the runner is discarded after this job), so
+            # an undelivered payload is gone; make that visible on the run.
+            echo "::warning::$(( ${#payloads[@]} - ok )) of ${#payloads[@]} notification(s) from ${SKILL_NAME:-this run} were not delivered on any channel and are dropped"
+          fi
+          if [ -f "$DIELCLOUD_AUDIT_LOG" ]; then
+            echo "--- notify audit records ---"; cat "$DIELCLOUD_AUDIT_LOG"
+          fi
+          rm -f "$Q"/*.json
+
+      - name: Read-only capability guard
+        # !cancelled() (same idiom "Send pending notifications" already uses for
+        # #912 R1, not always() — a manually-cancelled job should still skip
+        # this, only a genuine failure shouldn't): a bare `mode != ''` implies
+        # success() and skips this step entirely on a failed Run, so the "no
+        # output captured" branch below was previously unreachable in practice.
+        if: ${{ !cancelled() && steps.work.outputs.mode != '' && env.SKILL_MODE == 'read-only' }}
+        run: |
+          # read-only skills (mode: read-only) get no Write/Edit/git/gh, so they can't
+          # mutate the repo. Three jobs here: (1) record the run-log entry on their
+          # behalf (they couldn't), (2) reuse the output "Capture skill output"
+          # already staged so that entry carries the skill's real structured output
+          # under the "### <skill>" heading CLAUDE.md's Log contract (and every
+          # read-only skill's own SKILL.md) expects — a content-free/wrong-level
+          # stub here silently breaks each skill's own dedup/diff baseline, AND
+          # trips diel-cloud-doctor's own "wrong heading level" health check, (3) revert
+          # any code/config that slipped through a shell redirection. State/memory
+          # and output/ (incl. .chains/) are preserved for the commit step below —
+          # on a failed run specifically, "Commit read-only failure log" (next
+          # step) commits just the memory/logs/ entry, since "Commit results"
+          # still requires success() and stays that way (see that step's note).
+          SKILL="${{ steps.skill.outputs.name }}"
+          RUN_OUTCOME="${{ steps.run.outcome }}"
+          TODAY=$(date -u +%Y-%m-%d)
+          mkdir -p memory/logs
+          LOG="memory/logs/${TODAY}.md"
+          CAPTURED="output/.chains/${SKILL}.md"
+          RESULT=/tmp/skill-result.txt
+          HEADING="^### ${SKILL}[[:space:]]*$"
+          # Never double-log: a stray self-written "### <skill>" entry from this
+          # run (more such headings now than in the checked-out file) is kept as is.
+          BEFORE=$(git show "HEAD:${LOG}" 2>/dev/null | grep -cE "$HEADING" || true)
+          NOW=$(grep -cE "$HEADING" "$LOG" 2>/dev/null || true)
+          if [ "${NOW:-0}" -gt "${BEFORE:-0}" ]; then
+            echo "read-only guard: $SKILL already logged itself this run; not appending a duplicate"
+          elif [ "$RUN_OUTCOME" = "success" ] && [ -s "$CAPTURED" ] && [ "$(cat "$CAPTURED")" != "_No output captured._" ]; then
+            # CAPTURED is the notify payload when the skill notified, so the final
+            # output (where read-only skills put their log record) is appended too
+            # when it differs. Inner "### <skill>" lines are dropped: one heading.
+            { printf '\n### %s\n' "$SKILL"
+              { cat "$CAPTURED"; if [ -s "$RESULT" ] && ! cmp -s "$RESULT" "$CAPTURED"; then printf '\n'; cat "$RESULT"; fi; } | grep -vE "$HEADING" || true
+              printf '\n'; } >> "$LOG"
+          else
+            printf '\n### %s\nRun outcome=%s at %s UTC - no output captured; nothing to log.\n' "$SKILL" "$RUN_OUTCOME" "$(date -u +%FT%TZ)" >> "$LOG"
+          fi
+          # Only paths that exist: one missing pathspec makes git checkout/clean
+          # refuse the whole list (./aeon is the old launcher shim, ./diel-cloud the new one).
+          CODE_PATHS=$(for p in skills .github apps/mcp-server apps/webhook apps/dashboard/app apps/dashboard/lib apps/dashboard/components scripts docs catalog bin *.md *.json *.yml diel-cloud aeon; do [ -e "$p" ] && printf '%s ' "$p"; done)
+          git checkout -- $CODE_PATHS 2>/dev/null || true
+          # Same path set as CODE_PATHS above. `git checkout` only reverts EDITS to
+          # TRACKED files - it cannot remove a file the run CREATED. The clean list
+          # used to cover 6 of those paths, so a new untracked file elsewhere (e.g.
+          # apps/dashboard/lib/x.ts, or a brand-new top-level dir) survived the guard
+          # and was committed by `git add -A` below. No -x, so gitignored build
+          # artifacts (node_modules, .next) are untouched; memory/ and output/ are in
+          # neither list and still commit by design.
+          git clean -fd -- $CODE_PATHS 2>/dev/null || true
+          echo "read-only guard: logged run + reverted code/config writes for $SKILL"
+
+      - name: Commit read-only failure log
+        # Deliberately its own narrow step rather than widening "Commit
+        # results" to always()/!cancelled(): that step does `git add -A` for
+        # every skill including write-mode ones, and running it unconditionally
+        # would risk committing a write-mode skill's partial/broken mid-edit
+        # state on a genuine failure. Read-only skills can't Write/Edit at all,
+        # so the ONLY thing a failed read-only run could ever need committed is
+        # the memory/logs/ entry "Read-only capability guard" (previous step)
+        # just staged — this step stages that path and nothing else, so by
+        # construction it can't ship code, and it never fires for write-mode
+        # skills regardless (SKILL_MODE == 'read-only' gate). It is also skipped
+        # for proof runs (dispatch_id prefix 'prove-'): a proof re-runs a skill on
+        # the PR's attested head branch, so committing a failure log here would push
+        # a stray commit onto the very head the proof must not move.
+        if: ${{ !cancelled() && steps.work.outputs.mode != '' && env.SKILL_MODE == 'read-only' && steps.run.outcome != 'success' && !startsWith(inputs.dispatch_id, 'prove-') }}
+        run: |
+          git config user.name "aeonframework"
+          git config user.email "aeonframework@proton.me"
+          TODAY=$(date -u +%Y-%m-%d)
+          git add "memory/logs/${TODAY}.md"
+          if git diff --staged --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore(${{ steps.skill.outputs.name }}): log read-only failure $(date +%Y-%m-%d)"
+          # Push helpers from the starting commit, as in "Commit results": they run
+          # with push credentials and the run could have edited the working tree.
+          HELPERS=$(mktemp -d "$RUNNER_TEMP/push-helpers.XXXXXX")
+          git show "$GITHUB_SHA:scripts/git-push-retry.sh" > "$HELPERS/git-push-retry.sh"
+          git show "$GITHUB_SHA:scripts/audit.sh" > "$HELPERS/audit.sh"
+          DIELCLOUD_AUDIT_SCRIPT="$HELPERS/audit.sh" bash "$HELPERS/git-push-retry.sh"
+
+      - name: Commit results
+        # (Read-only failures are handled above, in "Commit read-only failure
+        # log" — deliberately not by widening this step to always(), since
+        # this step's `git add -A` covers write-mode skills too and running it
+        # unconditionally would risk committing a partial/broken mid-edit state
+        # from a genuinely failed write-mode run.)
+        # proof runs must not move the immutable branch head they attest.
+        if: steps.work.outputs.mode != '' && steps.skill.outputs.name != 'create-prove' && !startsWith(inputs.dispatch_id, 'prove-')
+        env:
+          STATE_BACKEND: ${{ vars.STATE_BACKEND }}
+        run: |
+          git config user.name "aeonframework"
+          git config user.email "aeonframework@proton.me"
+          rm -f ./notify ./notify-jsonrender ./secretcurl  # Remove generated notify/secretcurl scripts before committing
+
+          # Issues-as-state (hardening §3): cron-state.json was materialized from the
+          # pinned Issue for this run's readers — it's a projection, not source of truth.
+          # Drop the working-tree change so it isn't committed (that churn is exactly
+          # what the Issues backend exists to avoid). No-op when STATE_BACKEND is unset.
+          if [ "${STATE_BACKEND:-}" = "issues" ]; then
+            git checkout -- memory/cron-state.json 2>/dev/null || rm -f memory/cron-state.json
+          fi
+
+          LABEL="${{ steps.work.outputs.label }}"
+          # Shared feature-branch/main split (scripts/commit-run-results.sh): the
+          # PR branch gets only the agent's change, post-run state is committed
+          # on main via git-push-retry.sh. Run the copy from the run's starting
+          # commit so an agent edit to the script can't change its own commit.
+          # mktemp: a fresh O_EXCL file, so nothing a sandboxed run left in
+          # $RUNNER_TEMP (a symlink or a pre-made file) can stand in for the script.
+          CRR=$(mktemp "$RUNNER_TEMP/commit-run-results.XXXXXX")
+          git show "$GITHUB_SHA:scripts/commit-run-results.sh" > "$CRR"
+          bash "$CRR" "$LABEL"
+
+      - name: Update cron state
+        if: always() && steps.skill.outputs.name != '' && steps.legacy.outputs.skip != 'true'
+        env:
+          STATE_BACKEND: ${{ vars.STATE_BACKEND }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+          LANGFUSE_TRACING: ${{ vars.LANGFUSE_TRACING }}
+          RUN_HARNESS: ${{ steps.run.outputs.HARNESS }}
+          IDLE_SKIP: ${{ steps.idle.outputs.skip }}
+        run: |
+          SKILL="${{ steps.skill.outputs.name }}"
+          RUN_OUTCOME="${{ steps.run.outcome }}"
+          NOW_ISO=$(date -u +%FT%TZ)
+          STATE_FILE="memory/cron-state.json"
+          QUALITY_SCORE="${{ steps.analyze.outputs.QUALITY_SCORE }}"
+
+          # Determine status from step outcome (an idle-gated skip counts as done)
+          if [ "$RUN_OUTCOME" = "success" ] || [ "${IDLE_SKIP:-}" = "true" ]; then
+            CRON_STATUS="success"
+          else
+            CRON_STATUS="failed"
+          fi
+
+          # Read error signature if the skill failed
+          ERROR_SIG=""
+          if [ "$CRON_STATUS" = "failed" ] && [ -f /tmp/skill-error.txt ]; then
+            ERROR_SIG=$(cat /tmp/skill-error.txt)
+          fi
+
+          # run_ok to Langfuse, on the skill run's trace (no-op without LANGFUSE_* keys).
+          # Not for an idle-gated skip: no run happened.
+          if [ "${IDLE_SKIP:-}" != "true" ]; then
+            RUN_OK=0; if [ "$CRON_STATUS" = "success" ]; then RUN_OK=1; fi
+            bash scripts/langfuse-score.sh --run-ok "$SKILL" "$RUN_OK" "${RUN_HARNESS:-}" "$ERROR_SIG" || true
+          fi
+
+          # Issues-as-state (hardening §3). STATE_BACKEND tri-state:
+          #   file   (DEFAULT) — self-contained: commit cron-state.json only, no Issue
+          #                      writes. Best for fork-and-forget; the debt-model scheduler
+          #                      self-heals the occasional commit race (a lost write just
+          #                      re-fires next tick), so there is no silent-drop risk.
+          #   dual             — opt-in dual-write transition: append the run event to the
+          #                      pinned state Issue AND keep committing the file, building
+          #                      the Issue ledger up so a later `issues` flip is seamless.
+          #   issues           — append + SKIP the file-commit/rebase loop (churn-free).
+          #                      Needs the pre-run materialize; for high-volume operators
+          #                      who also run a ledger-compaction pass.
+          # Append failures never lose data: in dual/issues the file path still records
+          # the run (issues mode only exits early on a SUCCESSFUL append).
+          BACKEND="${STATE_BACKEND:-file}"
+          if [ "$BACKEND" != "file" ]; then
+            EVENT=$(jq -cn --arg s "$SKILL" --arg st "$CRON_STATUS" --arg ts "$NOW_ISO" \
+              --argjson q "${QUALITY_SCORE:-0}" --arg err "$ERROR_SIG" \
+              '{skill:$s,status:$st,ts:$ts,quality_score:$q,error:$err}')
+            ISSUE=$(GH_REPO="$GITHUB_REPOSITORY" bash scripts/state_store.sh ensure "aeon:cron-state" 2>/dev/null || true)
+            if [ -n "$ISSUE" ] && GH_REPO="$GITHUB_REPOSITORY" bash scripts/state_store.sh append "$ISSUE" "$EVENT"; then
+              echo "cron state appended to issue #$ISSUE (backend=$BACKEND)"
+              if [ "$BACKEND" = "issues" ]; then echo "(issues mode: skipping file commit + rebase)"; exit 0; fi
+            else
+              echo "::warning::Issues-as-state append failed (backend=$BACKEND); file path records this run"
+            fi
+          fi
+
+          # Function: apply quality metrics update to STATE
+          apply_state_update() {
+            # Core status update
+            STATE=$(echo "$STATE" | jq --arg s "$SKILL" --arg st "$CRON_STATUS" --arg ts "$NOW_ISO" \
+              '.[$s].last_status = $st | .[$s]["last_" + $st] = $ts')
+
+            # Read current counters from state
+            PREV_RUNS=$(echo "$STATE" | jq --arg s "$SKILL" '.[$s].total_runs // 0')
+            PREV_SUCC=$(echo "$STATE" | jq --arg s "$SKILL" '.[$s].total_successes // 0')
+            PREV_FAIL=$(echo "$STATE" | jq --arg s "$SKILL" '.[$s].total_failures // 0')
+
+            NEW_RUNS=$((PREV_RUNS + 1))
+            if [ "$CRON_STATUS" = "success" ]; then
+              NEW_SUCC=$((PREV_SUCC + 1))
+              NEW_FAIL=$PREV_FAIL
+              NEW_CONSEC=0
+            else
+              NEW_SUCC=$PREV_SUCC
+              NEW_FAIL=$((PREV_FAIL + 1))
+              PREV_CONSEC=$(echo "$STATE" | jq --arg s "$SKILL" '.[$s].consecutive_failures // 0')
+              NEW_CONSEC=$((PREV_CONSEC + 1))
+            fi
+
+            RATE=$(jq -n "if $NEW_RUNS > 0 then ($NEW_SUCC / $NEW_RUNS * 100 | round) / 100 else 0 end")
+
+            STATE=$(echo "$STATE" | jq --arg s "$SKILL" \
+              --argjson runs "$NEW_RUNS" --argjson succ "$NEW_SUCC" --argjson fail "$NEW_FAIL" \
+              --argjson consec "$NEW_CONSEC" --argjson rate "$RATE" '
+              .[$s].total_runs = $runs |
+              .[$s].total_successes = $succ |
+              .[$s].total_failures = $fail |
+              .[$s].consecutive_failures = $consec |
+              .[$s].success_rate = $rate
+            ')
+
+            # Record error signature on failure; a success clears it, so last_error
+            # only ever describes the run that is failing now (last_failed keeps the
+            # time of the most recent failure).
+            if [ "$CRON_STATUS" = "failed" ] && [ -n "$ERROR_SIG" ]; then
+              STATE=$(echo "$STATE" | jq --arg s "$SKILL" --arg err "$ERROR_SIG" \
+                '.[$s].last_error = $err')
+            elif [ "$CRON_STATUS" = "success" ]; then
+              STATE=$(echo "$STATE" | jq --arg s "$SKILL" '.[$s].last_error = null')
+            fi
+
+            # Record quality score on success (from analysis step)
+            if [ -n "$QUALITY_SCORE" ] && [ "$QUALITY_SCORE" != "0" ]; then
+              STATE=$(echo "$STATE" | jq --arg s "$SKILL" --argjson q "$QUALITY_SCORE" \
+                '.[$s].last_quality_score = $q')
+            fi
+          }
+
+          # Ensure we're on main with latest. main is only present locally when the
+          # run started on main; a non-main-ref dispatch has a single-branch checkout
+          # with no local main, and rebasing that divergent branch onto origin/main
+          # leaves unmerged files that break the commit below (exit 128). This step
+          # is non-fatal by design, so skip cleanly when main isn't here.
+          if ! git show-ref --verify --quiet refs/heads/main; then
+            echo "main not present locally (non-main dispatch) — skipping cron-state commit"
+            exit 0
+          fi
+          git checkout main 2>/dev/null || true
+          # --autostash: a failed write-mode run skips "Commit results" and leaves a
+          # dirty tree, which makes a plain `pull --rebase` refuse, so the failure
+          # would never be recorded (breaker/retry blind to it).
+          git pull --rebase --autostash origin main 2>/dev/null || git rebase --abort 2>/dev/null || true
+
+          # Read current state. A garbled working copy (e.g. an autostash pop that
+          # conflicted) falls back to the committed copy instead of {}, which would
+          # wipe every other skill's state on commit.
+          read_state() {
+            if [ -f "$STATE_FILE" ] && jq -e 'type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+              STATE=$(cat "$STATE_FILE")
+            elif git show "HEAD:$STATE_FILE" 2>/dev/null | jq -e 'type == "object"' >/dev/null 2>&1; then
+              STATE=$(git show "HEAD:$STATE_FILE")
+            else
+              STATE='{}'
+            fi
+          }
+          read_state
+
+          apply_state_update
+
+          mkdir -p memory
+          echo "$STATE" | jq '.' > "$STATE_FILE"
+
+          git add "$STATE_FILE"
+          if git diff --staged --quiet; then
+            echo "No state changes"
+            exit 0
+          fi
+
+          git commit -m "chore(cron): $SKILL $CRON_STATUS"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if git pull --rebase --autostash origin main 2>/dev/null && git push -u origin HEAD 2>/dev/null; then
+              echo "Cron state updated: $SKILL=$CRON_STATUS"
+              exit 0
+            fi
+            # Lost the race: drop our commit, take UPSTREAM's file and re-apply this
+            # run's update to it. (`checkout -- file` restores from the index, i.e.
+            # our own staged copy after the soft reset, so the old loop re-applied
+            # onto stale state and the following pull refused every time.)
+            git rebase --abort 2>/dev/null || true
+            git reset --soft HEAD~1 2>/dev/null || true
+            git checkout HEAD -- "$STATE_FILE" 2>/dev/null || { git rm -q --cached --ignore-unmatch -- "$STATE_FILE"; rm -f "$STATE_FILE"; }
+            if ! git pull --rebase --autostash origin main 2>/dev/null; then
+              git rebase --abort 2>/dev/null || true
+              git fetch origin main 2>/dev/null || true
+              git checkout origin/main -- "$STATE_FILE" 2>/dev/null || true
+            fi
+
+            read_state
+            apply_state_update
+            echo "$STATE" | jq '.' > "$STATE_FILE"
+            git add "$STATE_FILE"
+            git diff --staged --quiet && { echo "State already up to date"; exit 0; }
+            git commit -m "chore(cron): $SKILL $CRON_STATUS"
+            sleep "$(( (RANDOM % 4) + i ))"  # jittered backoff - a deterministic sleep re-collides lockstep writers under push contention
+          done
+          echo "::warning::Failed to commit cron state (non-fatal)"
+
+      # Votable health Issues (hardening §7) — ON by default; opt out with HEALTH_ISSUES=0.
+      # On a regression (low score / failure flag / failed run) post to the skill's
+      # per-skill health Issue; humans 👍/👎 it to set repair priority. Silent on clean
+      # runs (no Issue spam), so a healthy fleet creates zero issues.
+      - name: Health regression to votable Issue
+        # Default branch only: a workflow_dispatch on a test branch (verify/*) must
+        # not open or comment on the production health Issues.
+        if: always() && steps.skill.outputs.name != '' && steps.legacy.outputs.skip != 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Step outputs go through env, never inline ${{ }} in the script: FLAGS is
+          # judge output derived from untrusted skill output, and a quote in it would
+          # break out of the shell string in a step that holds a write token.
+          HEALTH_ISSUES: ${{ vars.HEALTH_ISSUES }}
+          SKILL: ${{ steps.skill.outputs.name }}
+          SCORE_IN: ${{ steps.analyze.outputs.QUALITY_SCORE }}
+          FLAGS_IN: ${{ steps.analyze.outputs.FLAGS }}
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+          IDLE_SKIP: ${{ steps.idle.outputs.skip }}
+        run: |
+          # An idle-gated skip (memory-flush or fetch-tweets with nothing new) never ran
+          # the skill, so Run is 'skipped': not a regression. Cron state already records
+          # it as a success; without this it was posted as "score 1, run_failed".
+          if [ "${IDLE_SKIP:-}" = "true" ]; then echo "idle skip for $SKILL; health issue silent"; exit 0; fi
+          # §7 is default-ON; disable only with repo var HEALTH_ISSUES=0. The toggle is
+          # checked HERE in bash, NOT in the step `if:`. A GitHub Actions `if:` comparison
+          # like `vars.HEALTH_ISSUES != '0'` does numeric coercion, and an UNSET var (null)
+          # coerces to 0 — so `!= '0'` is FALSE when unset, silently skipping the step by
+          # default (the opposite of "default-on"). Bash string comparison has no such trap.
+          if [ "$HEALTH_ISSUES" = "0" ]; then echo "votable health disabled (HEALTH_ISSUES=0)"; exit 0; fi
+          SCORE="$SCORE_IN"; [[ "$SCORE" =~ ^[0-9]+$ ]] || SCORE=0
+          # Accept FLAGS only as a JSON array of strings; anything else is dropped.
+          FLAGS='[]'
+          if [ -n "$FLAGS_IN" ] && printf '%s' "$FLAGS_IN" | jq -e 'type == "array" and all(.[]; type == "string")' >/dev/null 2>&1; then
+            FLAGS=$(printf '%s' "$FLAGS_IN" | jq -c '.')
+          fi
+          if [ "$RUN_OUTCOME" != "success" ]; then SCORE=1; FLAGS='["run_failed"]'; fi
+          REC=$(jq -cn --arg s "$SKILL" --argjson sc "$SCORE" --argjson fl "$FLAGS" '{skill:$s,score:$sc,flags:$fl}')
+          NEEDS=$(printf '%s' "$REC" | python3 -c "import sys,json; sys.path.insert(0,'scripts'); import health_triage as h; print('yes' if h.needs_comment(json.load(sys.stdin)) else 'no')" 2>/dev/null || echo no)
+          if [ "$NEEDS" = "yes" ]; then
+            ISSUE=$(GH_REPO="$GITHUB_REPOSITORY" bash scripts/health_issue.sh ensure "$SKILL" 2>/dev/null || true)
+            if [ -n "$ISSUE" ]; then
+              GH_REPO="$GITHUB_REPOSITORY" bash scripts/health_issue.sh comment "$ISSUE" \
+                "⚠️ Regression: score $SCORE, flags $FLAGS ($(date -u +%FT%TZ)). 👍/👎 to set repair priority." \
+                && echo "health regression -> issue #$ISSUE"
+            fi
+          else
+            echo "no regression for $SKILL; health issue silent"
+          fi
+
+      # Structured audit log (scripts/audit.sh) -> run artifact. Runs on failure too
+      # so a run that pushed a commit or sent a notify before dying still leaves its
+      # trail. The log lives outside the workspace (beside the notify queue); stage a
+      # copy into the workspace so upload-artifact picks it up, guaranteeing a file
+      # even when nothing privileged happened (empty, not missing).
+      - name: Stage audit log
+        if: always()
+        run: |
+          mkdir -p audit-artifact
+          if [ -n "${DIELCLOUD_AUDIT_LOG:-}" ] && [ -f "$DIELCLOUD_AUDIT_LOG" ]; then
+            cp "$DIELCLOUD_AUDIT_LOG" audit-artifact/audit.jsonl
+          else
+            : > audit-artifact/audit.jsonl
+          fi
+          echo "audit records: $(wc -l < audit-artifact/audit.jsonl)"
+
+      - name: Upload audit log
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        env:
+          # Same as the egress audit upload: bypass the iron-proxy MITM for this
+          # Actions-internal artifact upload so a proxied run cannot 403 it, and keep
+          # it non-fatal so a telemetry-upload hiccup never reds a successful run.
+          HTTP_PROXY: ''
+          HTTPS_PROXY: ''
+          NO_PROXY: '*'
+        with:
+          name: audit-log-${{ github.run_id }}
+          path: audit-artifact/audit.jsonl
+          if-no-files-found: warn
+          retention-days: 30

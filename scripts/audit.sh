@@ -3,13 +3,13 @@
 #
 #   scripts/audit.sh <action> <target> <exit> [secrets_csv]
 #
-# Appends one JSON line to $AEON_AUDIT_LOG describing a single action that reached
+# Appends one JSON line to $DIELCLOUD_AUDIT_LOG (legacy $AEON_AUDIT_LOG) describing a single action that reached
 # outside the run (a notify send, an authenticated curl, a git push, a gh write, an
-# email). The run workflow points AEON_AUDIT_LOG at a file it uploads as an
+# email). The run workflow points DIELCLOUD_AUDIT_LOG at a file it uploads as an
 # artifact, so "what did it do on the 14th" is answerable without reading Actions
 # transcripts.
 #
-# NO-OP when AEON_AUDIT_LOG is unset: instrumenting a shared script (notify.sh,
+# NO-OP when neither name is set: instrumenting a shared script (notify.sh,
 # secretcurl) with a call to this one is therefore free for any caller that has not
 # opted in -- forks, unit tests, local runs -- and changes no default behaviour.
 #
@@ -19,7 +19,7 @@
 # scrub fails toward over-redaction, never toward disclosure.
 set -euo pipefail
 
-LOG="${AEON_AUDIT_LOG:-}"
+LOG="${DIELCLOUD_AUDIT_LOG:-${AEON_AUDIT_LOG:-}}"
 [ -z "$LOG" ] && exit 0
 
 ACTION="${1:-unknown}"
@@ -57,7 +57,7 @@ redact() {
 
 TS="$(date -u +%FT%TZ)"
 RUN_ID="${GITHUB_RUN_ID:-local}"
-SKILL="${AEON_SKILL:-${SKILL:-unknown}}"
+SKILL="${DIELCLOUD_SKILL:-${AEON_SKILL:-${SKILL:-unknown}}}"
 SEC_JSON="$(jq -cn --arg s "$SECRETS" '$s | split(",") | map(select(length > 0))')"
 
 LINE="$(jq -cn \

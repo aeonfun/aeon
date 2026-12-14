@@ -1,6 +1,6 @@
 // What the Connect modal tells the operator to run, per harness. PURE.
 //
-// The facts (login command, `./aeon auth` command, credential paths, where to
+// The facts (login command, `./diel-cloud auth` command, credential paths, where to
 // get a key) come from the generated manifest (lib/manifest.ts). Only the UI
 // wording and the OS-specific clipboard wrapper live here.
 //
@@ -26,7 +26,7 @@ export interface ConnectGuide {
   login: string | null
   // What step 2 expects back, in words.
   pasteHint: string
-  // Alternative for someone inside their aeon checkout.
+  // Alternative for someone inside their Diel Cloud checkout.
   cli?: string
   // Where to get an API key instead.
   keys: KeyLink[]

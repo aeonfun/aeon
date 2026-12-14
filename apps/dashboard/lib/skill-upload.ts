@@ -15,7 +15,7 @@ function stripSkillExt(name: string): string {
 
 // The skill folder name for an upload, and the path prefix to strip from its
 // files. Every source is slugified: a folder like "My Skill" must not become
-// skills/My Skill/, a name the rest of Aeon (aeon.yml keys, the scheduler,
+// skills/My Skill/, a name the rest of Diel Cloud (diel-cloud.yml keys, the scheduler,
 // the DELETE route's /^[a-z][a-z0-9-]*$/) does not accept.
 export function deriveSkillName(files: UploadFile[]): { name: string; prefix: string } {
   // First try SKILL.md

@@ -209,7 +209,7 @@ describe("run log slicing", () => {
   });
 
   it("reads the real banner line from a gh log, and falls back to the effective model notice", () => {
-    // As printed by aeon.yml's Run step (echo "Using harness: $HARNESS  |  model: $BANNER_MODEL").
+    // As printed by diel-cloud.yml's Run step (echo "Using harness: $HARNESS  |  model: $BANNER_MODEL").
     const banner = "run\tUNKNOWN STEP\t2026-10-03T08:14:02.5512345Z Using harness: kimi  |  model: kimi-k2.5";
     const effective = (h: string) =>
       `run\tUNKNOWN STEP\t2026-10-03T08:15:40.1234567Z ##[notice]effective model for ${h}: some-model`;

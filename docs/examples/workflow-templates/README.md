@@ -1,8 +1,8 @@
-# Aeon Workflow Templates
+# Diel Cloud Workflow Templates
 
 Standalone Markdown workflow templates that work with [GitHub Agentic Workflows](https://github.blog/changelog/2026-02-13-github-agentic-workflows-are-now-in-technical-preview/).
 
-Each template wraps one of Aeon's battle-tested skills as a portable `.md` workflow that any repo can use — no need to fork or install the full Aeon agent.
+Each template wraps one of Diel Cloud's battle-tested skills as a portable `.md` workflow that any repo can use — no need to fork or install the full Diel Cloud agent.
 
 ## Available templates
 
@@ -18,7 +18,7 @@ Each template wraps one of Aeon's battle-tested skills as a portable `.md` workf
 1. Copy any `.md` file into your repo's `.github/workflows/` directory:
    ```bash
    # Example: add PR review to your repo
-   curl -O https://raw.githubusercontent.com/aeonfun/aeon/main/docs/examples/workflow-templates/pr-review.md
+   curl -O https://raw.githubusercontent.com/aeonfun/diel-cloud/main/docs/examples/workflow-templates/pr-review.md
    mv pr-review.md .github/workflows/
    ```
 
@@ -34,6 +34,6 @@ Each template is plain Markdown — edit it like you'd edit any document. Common
 - **Adjust criteria** — modify the classification rules, review criteria, or scan patterns
 - **Add project context** — add a section describing your project's conventions so the agent follows them
 
-## From Aeon skills
+## From Diel Cloud skills
 
-These templates are adapted from Aeon's internal skills. The full skills include memory integration, multi-repo support, notification channels, and dashboard rendering. If you want the full experience, [set up Aeon](../../../.github/README.md#quick-start) instead.
+These templates are adapted from Diel Cloud's internal skills. The full skills include memory integration, multi-repo support, notification channels, and dashboard rendering. If you want the full experience, [set up Diel Cloud](../../../.github/README.md#quick-start) instead.

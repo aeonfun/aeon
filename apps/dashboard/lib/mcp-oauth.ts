@@ -181,7 +181,7 @@ export interface ClientCreds {
 export async function registerClient(
   registrationEndpoint: string,
   redirectUri: string,
-  clientName = 'Aeon Dashboard',
+  clientName = 'Diel Cloud Dashboard',
 ): Promise<ClientCreds> {
   const body = {
     client_name: clientName,

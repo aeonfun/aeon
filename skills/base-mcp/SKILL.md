@@ -16,11 +16,11 @@ metadata:
 
 # Base MCP
 
-> **${var}** - empty = wallet snapshot (address, portfolio, last 7 days of activity). `history[:N]` = last N transactions (default 10). Anything else = a read-only question about the account, answered from the MCP reads. Never sends, swaps, signs, pays, or batches on an Aeon run.
+> **${var}** - empty = wallet snapshot (address, portfolio, last 7 days of activity). `history[:N]` = last N transactions (default 10). Anything else = a read-only question about the account, answered from the MCP reads. Never sends, swaps, signs, pays, or batches on an Diel Cloud run.
 
-## Aeon runs (scheduled or dispatched)
+## Diel Cloud runs (scheduled or dispatched)
 
-The rest of this file is Base's upstream skill, written for a live chat. An Aeon run has no user to talk to, so these rules override it:
+The rest of this file is Base's upstream skill, written for a live chat. An Diel Cloud run has no user to talk to, so these rules override it:
 
 - **Skip onboarding.** No capability intro, no disclaimer, no "give me an action" reply. Go straight to the reads below. An empty `${var}` is the task, not a missing one.
 - **Fetch the wallet address and balances up front.** The upstream "only when the user asks" rule does not apply: the snapshot needs them.
@@ -70,7 +70,7 @@ This skill is `read-only`: the workflow writes the `### base-mcp` log entry and 
 ```
 
 > [!IMPORTANT]
-> ## Run onboarding at the start of every conversation that touches Base MCP (chat surfaces only - Aeon runs skip it, see above)
+> ## Run onboarding at the start of every conversation that touches Base MCP (chat surfaces only - Diel Cloud runs skip it, see above)
 >
 > Including conversations that jump straight to a plugin topic. Onboarding is short — see below.
 

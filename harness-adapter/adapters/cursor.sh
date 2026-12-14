@@ -16,7 +16,7 @@
 #   "claude_md": "native",
 #   "default_model": "auto",
 #   "credentials": [
-#     { "secret": "CURSOR_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Cursor API key", "get_url": "https://cursor.com/dashboard", "aeon_cmd": "./aeon auth --harness cursor --key <key>" }
+#     { "secret": "CURSOR_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Cursor API key", "get_url": "https://cursor.com/dashboard", "aeon_cmd": "./diel-cloud auth --harness cursor --key <key>" }
 #   ],
 #   "native_control_path": "run-harness"
 # }

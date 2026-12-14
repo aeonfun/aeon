@@ -1,13 +1,26 @@
 import { execSync, execFileSync } from 'child_process'
-import { resolve } from 'path'
+import { existsSync } from 'fs'
+import { join, resolve } from 'path'
+import { envName } from './names'
 
 // The dashboard runs from apps/dashboard/, so the repo it manages is two levels
 // up from cwd. Other consumers of this lib (e.g. the apps/cli command-line tool)
-// can't rely on that cwd, so an explicit `AEON_REPO_ROOT` overrides the guess.
+// can't rely on that cwd, so an explicit `DIELCLOUD_REPO_ROOT` (or the legacy
+// `AEON_REPO_ROOT`) overrides the guess.
 // Unset — the dashboard's case — keeps the original cwd-relative behaviour.
-export const REPO_ROOT = process.env.AEON_REPO_ROOT
-  ? resolve(process.env.AEON_REPO_ROOT)
-  : resolve(process.cwd(), '..', '..')
+const REPO_ROOT_ENV = envName('REPO_ROOT')
+export const REPO_ROOT = REPO_ROOT_ENV ? resolve(REPO_ROOT_ENV) : resolve(process.cwd(), '..', '..')
+
+// The skill runner workflow `gh workflow run` dispatches: diel-cloud.yml, or
+// the old aeon.yml on a checkout whose workflows have not been synced yet
+// (aeon.yml stays a dispatch-only shim for 90 days, so either one runs).
+export const RUNNER_WORKFLOW = 'diel-cloud.yml'
+export const RUNNER_WORKFLOW_LEGACY = 'aeon.yml'
+export function runnerWorkflow(root: string = REPO_ROOT): string {
+  const fresh = join(root, '.github', 'workflows', RUNNER_WORKFLOW)
+  const legacy = join(root, '.github', 'workflows', RUNNER_WORKFLOW_LEGACY)
+  return !existsSync(fresh) && existsSync(legacy) ? RUNNER_WORKFLOW_LEGACY : RUNNER_WORKFLOW
+}
 
 // Whether the `gh` CLI is installed and authenticated.
 export function ghAvailable(): boolean {
@@ -51,7 +64,7 @@ export function ghArgsRepo(): string[] {
 //
 // Only that one switch is touched. The repo's default token permission
 // (default_workflow_permissions, read or write) is read and sent back
-// unchanged: every aeon workflow declares its own `permissions:` block, so
+// unchanged: every Diel Cloud workflow declares its own `permissions:` block, so
 // widening the default would only loosen workflows that don't.
 // Idempotent and best-effort: a missing-admin / API hiccup must never block the
 // run (install-skill degrades to leaving the branch + a compare link).
@@ -70,7 +83,7 @@ export function workflowPermissionsUpdate(repo: string, current: WorkflowPermiss
     '-X',
     'PUT',
     `repos/${repo}/actions/permissions/workflow`,
-    // Echo the current default back (same as `aeon init`) so only the PR switch moves.
+    // Echo the current default back (same as `diel-cloud init`) so only the PR switch moves.
     ...(level === 'read' || level === 'write' ? ['-f', `default_workflow_permissions=${level}`] : []),
     '-F',
     'can_approve_pull_request_reviews=true',

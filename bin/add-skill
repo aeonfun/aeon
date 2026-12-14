@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# add-skill — Install skills from GitHub repos into this Aeon project
+# add-skill — Install skills from GitHub repos into this Diel Cloud project
 #
 # Usage:
 #   bin/add-skill <github-repo> [skill-name]          Install a specific skill from a repo
@@ -16,7 +16,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SKILLS_DIR="$ROOT_DIR/skills"
-AEON_YML="$ROOT_DIR/aeon.yml"
+# shellcheck source=scripts/lib/names.sh
+. "$ROOT_DIR/scripts/lib/names.sh"
+CONFIG_YML="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$ROOT_DIR")"
 # shellcheck source=scripts/lib/skill-install.sh
 . "$ROOT_DIR/scripts/lib/skill-install.sh"
 TMP_DIR=$(mktemp -d)
@@ -244,14 +246,14 @@ for skill in "${SKILL_NAMES[@]}"; do
   skill_lock_upsert "$ROOT_DIR/skills.lock" "$NEW_ENTRY"
   echo "    -> provenance recorded in skills.lock (sha: ${COMMIT_SHA:0:7})"
 
-  # Add to aeon.yml (disabled by default) if not already present
-  skill_add_to_aeon_yml "$AEON_YML" "$skill" false "0 12 * * *"
+  # Add to the config (diel-cloud.yml, or a legacy aeon.yml; disabled by default) if not already present
+  skill_add_to_config "$CONFIG_YML" "$skill" false "0 12 * * *"
 done
 
 echo ""
 echo "Done: $INSTALLED installed, $FAILED not found"
 if [[ $INSTALLED -gt 0 ]]; then
   echo ""
-  echo "Enable skills in aeon.yml to schedule them, or run manually:"
+  echo "Enable skills in $(basename "$CONFIG_YML") to schedule them, or run manually:"
   echo "  Read skills/<name>/SKILL.md and execute its steps."
 fi

@@ -1,6 +1,6 @@
 /**
  * Tests for apps/dashboard/lib/dispatch.ts - sanitizeModel must keep every real
- * model id intact (a mangled id 422s against aeon.yml's `model` choice input)
+ * model id intact (a mangled id 422s against diel-cloud.yml's `model` choice input)
  * while still dropping anything that is not an id.
  *
  * Run with:  node --import tsx --test apps/dashboard/lib/dispatch.test.ts
@@ -69,7 +69,7 @@ describe("sanitizeModel", () => {
 });
 
 describe("dispatch argv keeps slashed model ids", () => {
-  it("buildSkillRunArgs (dashboard run + aeon skills run)", () => {
+  it("buildSkillRunArgs (dashboard run + diel-cloud skills run)", () => {
     const args = buildSkillRunArgs("digest", { model: "openai/gpt-5.1-codex-mini" });
     assert.deepEqual(args.slice(-2), ["-f", "model=openai/gpt-5.1-codex-mini"]);
   });
@@ -82,7 +82,7 @@ describe("dispatch argv keeps slashed model ids", () => {
     );
   });
 
-  it("buildStrategy and buildSoul (dashboard + aeon strategy/soul)", () => {
+  it("buildStrategy and buildSoul (dashboard + diel-cloud strategy/soul)", () => {
     const strategy = buildStrategy({ goal: "grow", model: "moonshotai/kimi-k3" });
     assert.deepEqual(strategy.args.slice(-2), ["-f", "model=moonshotai/kimi-k3"]);
     const soul = buildSoul({ handle: "aeonframework", model: "deepseek/deepseek-v4-pro" });

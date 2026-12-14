@@ -8,6 +8,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
+  configFile,
   createFile,
   getFileContent,
   getRemoteDirectory,
@@ -123,4 +124,21 @@ test("a GITHUB_REPO with a trailing newline still works; bad remote args are sti
   await assert.rejects(getRemoteFileContent("aeonfun/soul.md", ""), /invalid path/);
   await assert.rejects(createFile("skills/a\\b.md", "x", "m"), /invalid path/);
   assert.equal(urls.length, 1);
+});
+
+test("hosted configFile: aeon.yml while it exists, else diel-cloud.yml, other errors throw", async () => {
+  process.env.GITHUB_TOKEN = "t";
+  process.env.GITHUB_REPO = "owner/repo";
+  let status = 200;
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string | URL) => {
+    urls.push(String(url));
+    return new Response("{}", { status });
+  }) as typeof fetch;
+  assert.equal(await configFile(), "aeon.yml");
+  status = 404;
+  assert.equal(await configFile(), "diel-cloud.yml");
+  status = 500;
+  await assert.rejects(configFile(), /GitHub API 500/);
+  assert.deepEqual(new Set(urls), new Set(["https://api.github.com/repos/owner/repo/contents/aeon.yml"]));
 });

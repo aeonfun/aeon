@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Delivery preflight for aeon's Resend senders (send-email, disclosure-emailer).
+"""Delivery preflight for Diel Cloud's Resend senders (send-email, disclosure-emailer).
 
 Run at the START of every Resend-backed skill. A 200 from POST /emails only means
 "accepted for delivery" - the actual delivered/bounced outcome is decided async,

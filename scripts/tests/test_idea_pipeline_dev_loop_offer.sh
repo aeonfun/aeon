@@ -10,7 +10,7 @@ grep -Fq 'FORCE_REPLY_OFFERED: dev-loop::ship target=' "$SKILL"
 grep -Fq 'starts with `offer:`' "$SKILL"
 grep -Fq 'explicit operator-invoked producer path' "$SKILL"
 grep -Fq 'Describing or printing the command is not delivery' "$SKILL"
-grep -Fq '${AEON_PENDING_DIR}/notify-queue/' "$SKILL"
+grep -Fq '${DIELCLOUD_PENDING_DIR:-$AEON_PENDING_DIR}/notify-queue/' "$SKILL"
 grep -Fq 'FORCE_REPLY_MISSING: dev-loop::ship target=' "$SKILL"
 
 # step 0's delivery check must verify the payload actually carries a live force-reply,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared post-run commit for aeon.yml and messages.yml ("Commit results").
+# Shared post-run commit for diel-cloud.yml and messages.yml ("Commit results").
 #
 # Usage: commit-run-results.sh <label>
 #   <label> goes into the commit subject: chore(<label>): auto-commit <date>.
@@ -91,14 +91,14 @@ main() {
     done
     STASHED=false
     if [ "$HAS_MAIN" = "true" ] && [ "${#STATE_PATHS[@]}" -gt 0 ] && [ -n "$(git status --porcelain -- "${STATE_PATHS[@]}" 2>/dev/null)" ]; then
-      git stash push --include-untracked -m "aeon post-run state" -- "${STATE_PATHS[@]}"
+      git stash push --include-untracked -m "diel-cloud post-run state" -- "${STATE_PATHS[@]}"
       STASHED=true
     fi
 
     git add -A
     # Scan skills clone the target into the run dir; git add -A stages those nested
     # repos as submodule gitlinks (mode 160000). Drop any gitlink NOT registered in
-    # .gitmodules: on aeon (no .gitmodules) that is every one, and it is always an
+    # .gitmodules: on Diel Cloud (no .gitmodules) that is every one, and it is always an
     # accidental scan clone that breaks the next sync ("No url found for submodule
     # path"). -f is required because the fresh gitlink differs from HEAD, so a plain
     # git rm --cached refuses it. A real submodule, if one is ever added, is kept.
@@ -125,7 +125,7 @@ main() {
       # part, then the untracked part in ^3). Not whole directories: the
       # stash tree is the branch head plus those changes, so that would also
       # copy files the agent committed only on its branch onto main
-      # (aeon-update's new baseline, before its PR merges).
+      # (diel-cloud-update's new baseline, before its PR merges).
       echo "::warning::post-run state conflicted with main on pop; keeping this run's copy"
       git diff -z --name-only --no-renames 'stash@{0}^1' 'stash@{0}' -- "${STATE_PATHS[@]}" |
         while IFS= read -r -d '' p; do
@@ -141,7 +141,7 @@ main() {
 
   # scripts/, .github/ and harness-adapter/ are what later runs execute with the
   # repo's credentials, so a run does not change them on main. Skills that need
-  # to (aeon-update, skill-repair, self-improve, ...) work on a branch and open a
+  # to (diel-cloud-update, skill-repair, self-improve, ...) work on a branch and open a
   # PR, which the feature-branch path above handles. Anything left here,
   # uncommitted or committed by the run, is put back to remote main and reported.
   # The local origin/main ref is the run's to move or delete, so main is fetched
@@ -197,7 +197,7 @@ main() {
     bash scripts/git-push-retry.sh || PUSH_RC=$?
   elif git show "$GITHUB_SHA:scripts/git-push-retry.sh" > "$HELPERS/git-push-retry.sh" 2>/dev/null \
     && git show "$GITHUB_SHA:scripts/audit.sh" > "$HELPERS/audit.sh" 2>/dev/null; then
-    AEON_AUDIT_SCRIPT="$HELPERS/audit.sh" bash "$HELPERS/git-push-retry.sh" || PUSH_RC=$?
+    DIELCLOUD_AUDIT_SCRIPT="$HELPERS/audit.sh" bash "$HELPERS/git-push-retry.sh" || PUSH_RC=$?
   else
     echo "::error::Could not read the push helpers from the starting commit $GITHUB_SHA; not pushing"
     PUSH_RC=1

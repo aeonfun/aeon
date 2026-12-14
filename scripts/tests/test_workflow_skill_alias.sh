@@ -2,7 +2,8 @@
 # Diel Cloud rename bridge: the skill runner, scheduler and chain-runner read
 # old and new names through scripts/lib/names.sh.
 #   1. Runs the runner's real "Resolve skill alias" step (pulled out of
-#      .github/workflows/aeon.yml with yq) in temp repos and checks its outputs.
+#      the runner workflow, .github/workflows/diel-cloud.yml (legacy aeon.yml
+#      before the workflow rename), with yq) in temp repos and checks its outputs.
 #   2. Checks that the readers use those outputs, not hard-coded names.
 # Run: bash scripts/tests/test_workflow_skill_alias.sh   (needs yq v4)
 set -uo pipefail
@@ -18,6 +19,10 @@ fi
 
 # shellcheck source=scripts/lib/names.sh
 . "$ROOT/scripts/lib/names.sh"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+RUNNER="$(runner_workflow "$ROOT")"
+RUNNER_NAME="${RUNNER##*/}"
 
 pass=0
 fail=0
@@ -32,9 +37,9 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 STEP="$TMP/step.sh"
-yq '.jobs.run.steps[] | select(.id == "skilldir") | .run' "$WF/aeon.yml" >"$STEP"
+yq '.jobs.run.steps[] | select(.id == "skilldir") | .run' "$RUNNER" >"$STEP"
 if [ ! -s "$STEP" ]; then
-  echo "FAIL: no step with id skilldir in aeon.yml"
+  echo "FAIL: no step with id skilldir in $RUNNER_NAME"
   exit 1
 fi
 
@@ -116,18 +121,18 @@ O=$(run_step "$R3" aeon-update)
 eq "invalid alias falls back to the key" "$(get "$O" dir)" aeon-update
 
 # --- 2. readers use the resolved names ---
-A="$WF/aeon.yml"
-if grep -qF 'skills/${{ steps.skill.outputs.name }}' "$A"; then bad "aeon.yml still reads skills/<dispatched name>"; else ok; fi
-if grep -nE "(grep|awk|sed)[^#]* aeon\.yml" "$A" "$WF/scheduler.yml" "$WF/chain-runner.yml" | grep -v '^\s*#' | grep -vE 'workflow( run|=)' | grep . >/dev/null; then
+A="$RUNNER"
+if grep -qF 'skills/${{ steps.skill.outputs.name }}' "$A"; then bad "$RUNNER_NAME still reads skills/<dispatched name>"; else ok; fi
+if grep -nE "(grep|awk|sed)[^#]* (aeon|diel-cloud)\.yml" "$A" "$WF/scheduler.yml" "$WF/chain-runner.yml" | grep -v '^\s*#' | grep -vE 'workflow( run|=)' | grep . >/dev/null; then
   bad "a workflow still reads the config by its literal name"
 else ok; fi
 n=$(grep -c 'skill_entry.sh "$SKILL_CONFIG_KEY" "$CONFIG_FILE"' "$A")
 eq "per-skill config reads use the config key and file" "$n" 2
 if grep -q "steps.skilldir.outputs.legacy == 'weekly-aeoncard'" "$A"; then ok; else bad "weekly card rasterizer gate is not alias aware"; fi
-for f in aeon.yml chain-runner.yml; do
+for f in "$RUNNER_NAME" chain-runner.yml; do
   if grep -qF "vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER" "$WF/$f"; then ok; else bad "$f runs-on lacks the DIELCLOUD_RUNNER fallback"; fi
 done
-if grep -q 'parse-aeon-config.sh "$CONFIG_FILE"' "$WF/scheduler.yml"; then ok; else bad "scheduler does not pass the resolved config"; fi
+if grep -qE 'parse-diel-cloud-config\.sh "\$CONFIG_FILE"' "$WF/scheduler.yml"; then ok; else bad "scheduler does not pass the resolved config"; fi
 if grep -q 'dielcloud_skill_name "$SKILL" .' "$WF/scheduler.yml"; then ok; else bad "scheduler depends_on is not alias aware"; fi
 if grep -q "' \"\$CONFIG_FILE\")" "$WF/chain-runner.yml"; then ok; else bad "chain-runner does not read the resolved config"; fi
 # The resolve step runs right after checkout, before any step that reads the skill dir.

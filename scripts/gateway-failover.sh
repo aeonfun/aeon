@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gateway-failover - should the claude gateway cascade (aeon.yml Run step) retry a
+# gateway-failover - should the claude gateway cascade (diel-cloud.yml Run step) retry a
 # failed attempt on the NEXT provider? Exit 0 = fail over, 1 = stop here.
 #
 # A retry re-runs the WHOLE skill, so it is only safe when the failure was the

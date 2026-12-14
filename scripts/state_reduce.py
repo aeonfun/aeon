@@ -3,7 +3,7 @@
 state_reduce — fold append-only run events into the cron-state schema (hardening §3).
 
 Today `memory/cron-state.json` is a shared file rewritten on every skill run, which
-forces the rebase-retry + auto-conflict-resolver loop in aeon.yml (git used as a
+forces the rebase-retry + auto-conflict-resolver loop in diel-cloud.yml (git used as a
 concurrent DB). The fix: each run *appends* an immutable event (a GitHub Issue
 comment — no commit, no conflict), and the canonical state is *derived* by folding
 the events. This module is that fold, kept pure so it's unit-testable.
@@ -21,7 +21,7 @@ Events whose ts is unparseable or in the future (beyond a small clock-skew
 allowance) are dropped: one such event would otherwise sort last forever and pin
 a skill's last_dispatch / last_status, suppressing or re-firing it indefinitely.
 
-Output: the same aggregate shape aeon.yml's apply_state_update produces, so heartbeat
+Output: the same aggregate shape diel-cloud.yml's apply_state_update produces, so heartbeat
 / skill-health read it unchanged.
 """
 import json
@@ -108,7 +108,7 @@ def reduce_events(events, now=None):
             s["total_successes"] += 1
             s["consecutive_failures"] = 0
             s["last_status"] = "success"
-            # A success clears the error, same as the file backend in aeon.yml.
+            # A success clears the error, same as the file backend in diel-cloud.yml.
             s["last_error"] = None
             if e.get("ts"):
                 s["last_success"] = e["ts"]

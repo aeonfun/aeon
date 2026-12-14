@@ -2,7 +2,7 @@
 # otel-span.sh - emit one OpenTelemetry span per non-claude harness run, and the
 # root span + token usage for a claude run (rh_trace_begin / rh_trace_end below).
 #
-# SOURCED by run-harness (never executed). Opt-in + no-op, mirroring aeon's
+# SOURCED by run-harness (never executed). Opt-in + no-op, mirroring Diel Cloud's
 # scripts/langfuse-otel.sh: it emits nothing unless ALL of these hold, and it
 # NEVER fails the caller (every path returns 0 / is `|| true`-guarded):
 #   • OTEL_EXPORTER_OTLP_ENDPOINT is set (the same env the shim exports)
@@ -56,11 +56,11 @@ rh_emit_harness_span() {
   cost=$(jq -r '.total_cost_usd // 0' "$ef" 2>/dev/null) || return 0
 
   otel-cli span \
-    --service "${OTEL_SERVICE_NAME:-aeon-harness}" \
+    --service "${OTEL_SERVICE_NAME:-diel-cloud-harness}" \
     --name "gen_ai.chat ${RH_HARNESS}" \
     --kind client \
     --start "$start" --end "$end" \
-    --attrs "gen_ai.system=${RH_HARNESS},gen_ai.operation.name=chat,gen_ai.request.model=${model},gen_ai.usage.input_tokens=${it},gen_ai.usage.output_tokens=${ot},gen_ai.usage.cache_read_input_tokens=${cr},gen_ai.usage.cache_creation_input_tokens=${cc},aeon.harness=${RH_HARNESS},aeon.cost_usd=${cost},aeon.component=${AEON_OTEL_COMPONENT:-harness}" \
+    --attrs "gen_ai.system=${RH_HARNESS},gen_ai.operation.name=chat,gen_ai.request.model=${model},gen_ai.usage.input_tokens=${it},gen_ai.usage.output_tokens=${ot},gen_ai.usage.cache_read_input_tokens=${cr},gen_ai.usage.cache_creation_input_tokens=${cc},aeon.harness=${RH_HARNESS},aeon.cost_usd=${cost},aeon.component=${DIELCLOUD_OTEL_COMPONENT:-${AEON_OTEL_COMPONENT:-harness}}" \
     >/dev/null 2>&1 || true
 }
 
@@ -182,7 +182,7 @@ _rh_now_ns() {
 }
 
 # rh_trace_begin: claude only. Picks the root span ids and exports TRACEPARENT
-# for the Claude Code process. Trace id: AEON_LF_TRACE_ID when the caller set one
+# for the Claude Code process. Trace id: DIELCLOUD_LF_TRACE_ID (legacy AEON_LF_TRACE_ID) when the caller set one
 # (scripts/langfuse-otel.sh derives it from the run, so the scorer can attach its
 # score to the same trace), else the caller's TRACEPARENT trace, else random.
 rh_trace_begin() {
@@ -191,7 +191,7 @@ rh_trace_begin() {
   [ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ] || return 0
   command -v curl >/dev/null 2>&1 || return 0
   command -v jq >/dev/null 2>&1 || return 0
-  local tid="${AEON_LF_TRACE_ID:-}" sid
+  local tid="${DIELCLOUD_LF_TRACE_ID:-${AEON_LF_TRACE_ID:-}}" sid
   RH_ROOT_PARENT_ID=""
   if [[ "${TRACEPARENT:-}" =~ ^00-([0-9a-f]{32})-([0-9a-f]{16})-0[0-9a-f]$ ]]; then
     tid="${BASH_REMATCH[1]}" RH_ROOT_PARENT_ID="${BASH_REMATCH[2]}"
@@ -242,15 +242,15 @@ rh_trace_end() {
     --arg tid "$RH_ROOT_TRACE_ID" --arg sid "$RH_ROOT_SPAN_ID" --arg parent "${RH_ROOT_PARENT_ID:-}" \
     --arg start "$RH_ROOT_START_NS" --arg end "$end" --arg rc "$rc" \
     --arg model "${RH_MODEL:-default}" --arg res "${OTEL_RESOURCE_ATTRIBUTES:-}" \
-    --arg svc "${OTEL_SERVICE_NAME:-aeon}" --arg comp "${AEON_OTEL_COMPONENT:-skill-run}" \
-    --arg ver "${AEON_LF_VERSION:-}" --arg raw "$raw" --arg out "$out" \
+    --arg svc "${OTEL_SERVICE_NAME:-diel-cloud}" --arg comp "${DIELCLOUD_OTEL_COMPONENT:-${AEON_OTEL_COMPONENT:-skill-run}}" \
+    --arg ver "${DIELCLOUD_LF_VERSION:-${AEON_LF_VERSION:-}}" --arg raw "$raw" --arg out "$out" \
     --argjson gids "$gids" "$_RH_ERROR_CLASS_JQ$_RH_MASK_JQ"'
     def s($k; $v): {key: $k, value: {stringValue: ($v | tostring)}};
     def i($k; $v): {key: $k, value: {intValue: ($v | tostring)}};
     ($envl[0] // {}) as $e
     | [$res | split(",")[] | select(index("=")) | index("=") as $p | {k: .[:$p], v: .[$p + 1:]}] as $ra
     | ([$ra[] | {(.k): .v}] | add // {}) as $rm
-    | ($rm["langfuse.trace.name"] // ("aeon:" + $comp)) as $name
+    | ($rm["langfuse.trace.name"] // ("diel-cloud:" + $comp)) as $name
     | ($rm["aeon.component"] // $comp) as $component
     | ($rc != "0" or $e.is_error == true) as $err
     # Why a run failed, for the root span: rc 124 for the run-harness timeout, the
@@ -282,7 +282,7 @@ rh_trace_end() {
        else ($text | error_class) as $c
          | if $c != "other" then $c else ($why | error_class) end
        end) as $class
-    # Gateway cascade (aeon.yml Run step): which provider this attempt used and
+    # Gateway cascade (diel-cloud.yml Run step): which provider this attempt used and
     # its place in the cascade, so a failover attempt reads as one.
     | ($rm["aeon.gateway"] // "") as $gw
     | (($rm["aeon.gateway_attempt"] // "1") | tonumber? // 1) as $att
@@ -312,7 +312,7 @@ rh_trace_end() {
     | [($e.usage.cache_creation.ephemeral_1h_input_tokens // 0), ($e.usage.cache_creation.ephemeral_5m_input_tokens // 0)] as [$w1h, $w5m]
     | {resourceSpans: [{
         resource: {attributes: ([$ra[] | s(.k; .v)] + (if $rm["service.name"] then [] else [s("service.name"; $svc)] end))},
-        scopeSpans: [{scope: {name: "aeon.run-harness"}, spans: (
+        scopeSpans: [{scope: {name: "diel-cloud.run-harness"}, spans: (
           [{traceId: $tid, spanId: $sid, name: $name, kind: 1,
             startTimeUnixNano: $start, endTimeUnixNano: $end,
             attributes: ($lfa + [s("aeon.harness"; "claude"), s("aeon.model"; $model),
