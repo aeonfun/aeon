@@ -397,3 +397,40 @@ test('FAIL: the misspelled real auto-merge entry names both bad keys', () => {
   assert.match(problems[0], /"auto-merge" .* unknown key "enabld" \(did you mean "enabled"\?\)/);
   assert.match(problems[1], /"auto-merge" .* unknown key "shedule" \(did you mean "schedule"\?\)/);
 });
+
+// --- Diel Cloud bridge: config name resolver and alias-aware skill refs ---
+const { resolveConfigPath, configNames, skillExists } = require('./validate-config.js');
+
+test('resolveConfigPath: argv, env override, legacy wins, new name when alone', () => {
+  const { legacy, next } = configNames();
+  assert.notEqual(legacy, next);
+  const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vc-names-'));
+  try {
+    assert.equal(resolveConfigPath(root, {}, ['node', 'v', 'x.yml']), path.resolve('x.yml'));
+    assert.equal(resolveConfigPath(root, { DIELCLOUD_CONFIG: 'a.yml', AEON_YML: 'b.yml' }, []), path.join(root, 'a.yml'));
+    assert.equal(resolveConfigPath(root, { AEON_YML_PATH: 'c.yml' }, []), path.join(root, 'c.yml'));
+    assert.equal(resolveConfigPath(root, {}, []), path.join(root, next));
+    fs.writeFileSync(path.join(root, next), 'skills:\n');
+    fs.writeFileSync(path.join(root, legacy), 'skills:\n');
+    assert.equal(resolveConfigPath(root, {}, []), path.join(root, legacy));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('skillExists: old key resolves through the alias map both ways', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vc-skills-'));
+  try {
+    const mk = (n) => { fs.mkdirSync(path.join(dir, n)); fs.writeFileSync(path.join(dir, n, 'SKILL.md'), '# ' + n); };
+    mk('renamed-new');
+    mk('kept-old');
+    const aliases = { 'renamed-old': 'renamed-new', 'kept-old': 'kept-new' };
+    assert.equal(skillExists('renamed-old', dir, aliases), true);
+    assert.equal(skillExists('kept-new', dir, aliases), true);
+    assert.equal(skillExists('kept-old', dir, aliases), true);
+    assert.equal(skillExists('missing', dir, aliases), false);
+    assert.equal(skillExists('renamed-old', dir, {}), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

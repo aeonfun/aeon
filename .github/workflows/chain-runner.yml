@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   run:
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     # Each step waits up to wait_for_runs' cap (60 min) for one aeon.yml run, and
     # dev-loop chains five of them back to back (feature, review, repair,
     # re-review, proof). 60 here killed any chain mid-wait; 360 is the hosted
@@ -64,6 +64,11 @@ jobs:
           fi
           NOW_ISO=$(date -u +%FT%TZ)
           echo "Running chain: $CHAIN"
+          # Config file and skill names through the Diel Cloud name resolver
+          # (scripts/lib/names.sh): the legacy aeon.yml while it exists.
+          . scripts/lib/names.sh
+          CONFIG_FILE=$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path .)
+          CONFIG_FILE="${CONFIG_FILE#./}"
 
           # dev-loop must never let feature fall back to its broad `watched`
           # selector. Require one explicit external repository (and optional issue).
@@ -196,7 +201,16 @@ jobs:
             mkdir -p output/.chains
             echo "" > "$ctx_file"
             for dep in "${consume_skills[@]}"; do
-              local output_file="output/.chains/${dep}.md"
+              local output_file="output/.chains/${dep}.md" alt
+              # A renamed skill writes under its own name: try the other spelling.
+              if [ ! -s "$output_file" ]; then
+                for alt in "$(dielcloud_skill_alias "$dep" .)" "$(dielcloud_legacy_skill_name "$dep" .)"; do
+                  if [ "$alt" != "$dep" ] && [ -s "output/.chains/${alt}.md" ]; then
+                    output_file="output/.chains/${alt}.md"
+                    break
+                  fi
+                done
+              fi
               if [ -f "$output_file" ] && [ -s "$output_file" ]; then
                 echo "### ${dep}" >> "$ctx_file"
                 echo "" >> "$ctx_file"
@@ -223,10 +237,10 @@ jobs:
             in_chains && $0 ~ "^  " chain ":" { in_chain=1; next }
             in_chain && /^  [^ ]/ && !($0 ~ "^    ") { in_chain=0 }
             in_chain { print }
-          ' aeon.yml)
+          ' "$CONFIG_FILE")
 
           if [ -z "$CHAIN_BLOCK" ]; then
-            echo "::error::Chain '$CHAIN' not found in aeon.yml"
+            echo "::error::Chain '$CHAIN' not found in $CONFIG_FILE"
             exit 1
           fi
 

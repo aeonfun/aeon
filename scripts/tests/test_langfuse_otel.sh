@@ -193,6 +193,18 @@ r=$(attrs_for AEON_OTEL_COMPONENT=feed)
 has "$r" "langfuse.user.id=aeon:feed," && pass "no skill → userId aeon:<component>" || bad "feed user ($r)"
 r=$(attrs_for GITHUB_SHA=0123456789abcdef0123456789abcdef01234567)
 has "$r" "langfuse.release=canon-df013db" && pass "release = canon-<baseline sha7>, not GITHUB_SHA" || bad "release baseline ($r)"
+# Diel Cloud bridge: the state moves to the new path on the first bridge sync;
+# the label reads it there (new wins over a stale old copy).
+WS2=$(mktemp -d)
+mkdir -p "$WS2/memory/topics"
+NEW_STATE=$(. "$(dirname "$LF")/lib/names.sh" && printf '%s' "$DIELCLOUD_UPDATE_STATE_NEW")
+echo '{"baseline_sha":"abcdef0123456789abcdef0123456789abcdef01"}' > "$WS2/$NEW_STATE"
+r=$(attrs_for GITHUB_WORKSPACE="$WS2" GITHUB_SHA=0123456789abcdef0123456789abcdef01234567)
+has "$r" "langfuse.release=canon-abcdef0" && pass "release read from the new state path" || bad "release new state ($r)"
+echo '{"baseline_sha":"df013dbe0be81e63771b7b013ec055380c766986"}' > "$WS2/memory/topics/aeon-update-state.json"
+r=$(attrs_for GITHUB_WORKSPACE="$WS2")
+has "$r" "langfuse.release=canon-abcdef0" && pass "new state path wins over the old one" || bad "release new wins ($r)"
+rm -rf "$WS2"
 r=$(attrs_for GITHUB_WORKSPACE=/nonexistent GITHUB_SHA=0123456789abcdef0123456789abcdef01234567)
 has "$r" "langfuse.release=0123456," && pass "no aeon-update state → release = short GITHUB_SHA" || bad "release fallback ($r)"
 r=$(attrs_for GITHUB_WORKSPACE=/nonexistent)

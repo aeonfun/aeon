@@ -269,7 +269,7 @@ Write `memory/topics/fork-fleet-state.json`:
 
 ### B1. Snapshot upstream defaults
 
-Read this running instance's local `aeon.yml` once. Build (these are baselines — never mutated):
+Read this running instance's local config once: the file `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (Diel Cloud name resolver, `scripts/lib/names.sh`: `aeon.yml` while it exists, else the renamed config). Build (these are baselines — never mutated). Normalize every skill name to its old key with the alias map (`scripts/lib/skill-aliases.json`, new -> old) here and for each fork below, so a renamed skill (e.g. `aeon-doctor` and its new name) counts as one skill, not as a removal plus a custom skill:
 
 - `UPSTREAM_DEFAULTS`: dict `{skill_name -> {enabled: bool, model: str|null, var: str, schedule: str|null}}` for every skill entry under `skills:`.
 - `UPSTREAM_SKILLS`: set of skill directory names from `skills/` (use `ls skills/`).
@@ -283,15 +283,16 @@ Operate over the **active-fork set** from shared step S3 (already filtered to fo
 gh api "repos/<FORK_FULL>/git/trees/HEAD?recursive=1" --jq '[.tree[] | select(.type == "blob") | .path]'
 ```
 
-Then fetch the fork's `aeon.yml` only if the tree contains it:
+Then fetch the fork's config only if the tree contains it. A fork may carry the legacy `aeon.yml`, the renamed config (`DIELCLOUD_CONFIG_NEW` in `scripts/lib/names.sh`), or both; read it with the same rule as the resolver: `aeon.yml` when the tree has it, else the renamed file (when the tree has both, note `both_configs: true` on the fork; only `aeon.yml` is in use there):
 
 ```bash
-gh api "repos/<FORK_FULL>/contents/aeon.yml?ref=<FORK_DEFAULT_BRANCH>" --jq '.content' | base64 -d
+gh api "repos/<FORK_FULL>/contents/<CONFIG_NAME>?ref=<FORK_DEFAULT_BRANCH>" --jq '.content' | base64 -d
 ```
 
 Error handling:
 - 404 / 409 (empty repo): mark `status: "no_tree"`, skip aeon.yml extraction, continue.
 - 403 with `X-RateLimit-Remaining: 0`: sleep 60s, retry once. If still failing, mark `status: "rate_limited"` and continue.
+- Tree contains neither config name: mark `status: "no_yml"`, continue. In the rest of this section `aeon.yml` means whichever config the fork uses.
 - Tree contains aeon.yml but the contents call 404s: mark `status: "yml_unreadable"`, continue.
 - aeon.yml present but YAML parse fails: mark `status: "yml_invalid"`, continue.
 
