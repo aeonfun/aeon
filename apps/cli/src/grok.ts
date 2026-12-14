@@ -3,7 +3,7 @@
 // `grok login --device-auth`, then tar+base64 ~/.grok/auth.json into the
 // GROK_CREDENTIALS secret, which scripts/run-grok.sh restores before each run.
 // grok is not in lib/harness-auth.ts (its route predates that registry), so
-// `aeon auth --harness grok` and `aeon init` share this instead.
+// `diel-cloud auth --harness grok` and `diel-cloud init` share this instead.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'

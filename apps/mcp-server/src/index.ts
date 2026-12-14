@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Aeon MCP Server
+ * Diel Cloud MCP Server
  *
- * Exposes all Aeon skills as MCP tools so any Claude Desktop or Claude Code
+ * Exposes all Diel Cloud skills as MCP tools so any Claude Desktop or Claude Code
  * user can invoke them directly from their Claude interface.
  *
- * Tool naming: aeon-{slug} (e.g. aeon-article, aeon-digest)
+ * Tool naming: diel-cloud-{slug} (e.g. diel-cloud-article, diel-cloud-digest).
+ * A call by the old aeon-{slug} name still resolves, so a client that saved the
+ * pre-rename tool names keeps working.
  * Each tool accepts a single optional `var` argument (the skill's variable input).
  *
  * Skill execution: spawns the configured harness through harness-adapter's
@@ -31,14 +33,14 @@ const __dirname = dirname(__filename);
 // apps/mcp-server/dist/index.js → apps/mcp-server/ → apps/ → repo root
 const REPO_ROOT = join(__dirname, "..", "..", "..");
 
-const LOG_PREFIX = "[aeon-mcp]";
+const LOG_PREFIX = "[diel-cloud-mcp]";
 
 function skillToToolName(slug: string): string {
-  return `aeon-${slug}`;
+  return `diel-cloud-${slug}`;
 }
 
 function toolNameToSlug(toolName: string): string {
-  return toolName.replace(/^aeon-/, "");
+  return toolName.replace(/^(diel-cloud|aeon)-/, "");
 }
 
 function buildTools(skills: Skill[]) {
@@ -60,8 +62,8 @@ function buildTools(skills: Skill[]) {
 
 function buildDescription(skill: Skill): string {
   const categoryLabel = categoryName(skill.category);
-  const base = `[Aeon · ${categoryLabel}] ${skill.description}`;
-  // schedule comes from aeon.yml; a skill with no entry there gets no suffix.
+  const base = `[Diel Cloud · ${categoryLabel}] ${skill.description}`;
+  // schedule comes from diel-cloud.yml; a skill with no entry there gets no suffix.
   if (!skill.schedule) return base;
   const scheduleLabel =
     skill.schedule === "workflow_dispatch"
@@ -100,7 +102,7 @@ function categoryName(category: string): string {
 
 // ---- Server setup ----
 
-const server = new Server({ name: "aeon-mcp", version: "1.0.0" }, { capabilities: { tools: {} } });
+const server = new Server({ name: "diel-cloud-mcp", version: "1.0.0" }, { capabilities: { tools: {} } });
 
 const skills = loadSkills(REPO_ROOT, LOG_PREFIX);
 const tools = buildTools(skills);
@@ -125,7 +127,7 @@ server.setRequestHandler(CallToolRequestSchema, async request => {
         content: [
           {
             type: "text" as const,
-            text: `Unknown Aeon tool: ${toolName}\nAvailable tools: ${tools.map(t => t.name).join(", ")}`,
+            text: `Unknown Diel Cloud tool: ${toolName}\nAvailable tools: ${tools.map(t => t.name).join(", ")}`,
           },
         ],
         isError: true,
@@ -155,10 +157,10 @@ server.setRequestHandler(CallToolRequestSchema, async request => {
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.stderr.write("[aeon-mcp] Server running on stdio\n");
+  process.stderr.write(`${LOG_PREFIX} Server running on stdio\n`);
 }
 
 main().catch((err: unknown) => {
-  process.stderr.write(`[aeon-mcp] Fatal error: ${err}\n`);
+  process.stderr.write(`${LOG_PREFIX} Fatal error: ${err}\n`);
   process.exit(1);
 });

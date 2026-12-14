@@ -1,10 +1,10 @@
 import { syncStatus, syncPush } from '../../../dashboard/lib/sync.ts'
 import { emit, c, fail, isDryRun } from '../output.ts'
 
-const USAGE = `aeon sync — commit + push local repo changes to GitHub
+const USAGE = `diel-cloud sync — commit + push local repo changes to GitHub
 
-  aeon sync            Stage all changes, commit, and push to origin
-  aeon sync --status   Show working-tree changes + commits behind origin/main
+  diel-cloud sync            Stage all changes, commit, and push to origin
+  diel-cloud sync --status   Show working-tree changes + commits behind origin/main
 
 Options:
   --dry-run   With no --status: show what would be committed, don't push

@@ -32,9 +32,9 @@
 #   "claude_md": "fallback",
 #   "default_model": "openai/gpt-6-luna",
 #   "credentials": [
-#     { "secret": "CODEX_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "ChatGPT login (Plus/Pro)", "get_url": "https://chatgpt.com", "login_cmd": "codex login", "aeon_cmd": "./aeon auth --harness codex", "cred_paths": [".codex/auth.json"], "expires": "codex refreshes at run start but a rotated token is not saved back, so the capture eventually expires", "refresh": "re-run ./aeon auth --harness codex (or use an OpenAI key)" },
-#     { "secret": "OPENAI_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "OpenAI API key", "prefix": "sk-", "get_url": "https://platform.openai.com/api-keys", "aeon_cmd": "./aeon auth --harness codex --key <sk-...>" },
-#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin" }
+#     { "secret": "CODEX_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "ChatGPT login (Plus/Pro)", "get_url": "https://chatgpt.com", "login_cmd": "codex login", "aeon_cmd": "./diel-cloud auth --harness codex", "cred_paths": [".codex/auth.json"], "expires": "codex refreshes at run start but a rotated token is not saved back, so the capture eventually expires", "refresh": "re-run ./diel-cloud auth --harness codex (or use an OpenAI key)" },
+#     { "secret": "OPENAI_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "OpenAI API key", "prefix": "sk-", "get_url": "https://platform.openai.com/api-keys", "aeon_cmd": "./diel-cloud auth --harness codex --key <sk-...>" },
+#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin" }
 #   ],
 #   "native_control_path": "run-harness"
 # }
@@ -68,7 +68,7 @@ esac
 # `--sandbox read-only` ALSO blocks the network: network_access lives under
 # [sandbox_workspace_write] and applies to that mode only (`codex --help`: sandbox
 # modes are read-only | workspace-write | danger-full-access), so there is no
-# codex-native "FS-read-only + network" mode. aeon's read-only skills are
+# codex-native "FS-read-only + network" mode. Diel Cloud's read-only skills are
 # overwhelmingly research skills that must fetch, so a network-less read-only mode
 # cannot do the job it is for. (Measured on real runners 2026-07-22:
 # gpt-5.1-codex-mini under `--sandbox read-only` hit `curl: (6) Could not resolve
@@ -90,8 +90,9 @@ if [ "${RH_MODE:-write}" = "read-only" ]; then
   ARGS+=(--sandbox danger-full-access)
 else
   ARGS+=(--sandbox workspace-write -c 'sandbox_workspace_write.network_access=true')
-  # aeon stages notifications outside the checkout so post-run delivery survives.
-  [ -n "${AEON_PENDING_DIR:-}" ] && ARGS+=(--add-dir "$AEON_PENDING_DIR")
+  # Diel Cloud stages notifications outside the checkout so post-run delivery survives.
+  _pending="${DIELCLOUD_PENDING_DIR:-${AEON_PENDING_DIR:-}}"
+  [ -n "$_pending" ] && ARGS+=(--add-dir "$_pending")
 fi
 ARGS+=(-c 'approval_policy="never"')
 ARGS+=(-c 'project_doc_fallback_filenames=["CLAUDE.md"]')
@@ -206,7 +207,7 @@ SID=$(jq -rs '[.[] | select(.type == "thread.started") | (.thread_id // empty)] 
 
 # model: `codex exec --json` never names it (ThreadStartedEvent is only
 # thread_id; codex-rs exec/src/exec_events.rs), and on a native ChatGPT login no
-# --model is passed, so aeon used to record "codex-default". codex persists each
+# --model is passed, so Diel Cloud used to record "codex-default". codex persists each
 # turn's TurnContextItem, whose `model` field is the model it ran
 # (codex-rs protocol/src/protocol.rs TurnContextItem), as a
 # {"type":"turn_context","payload":{...}} line in

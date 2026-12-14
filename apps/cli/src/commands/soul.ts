@@ -3,10 +3,10 @@ import { getFileContent } from '../../../dashboard/lib/github.ts'
 import { buildSoul } from '../../../dashboard/lib/builders.ts'
 import { emit, c, fail, isDryRun, requireGh } from '../output.ts'
 
-const USAGE = `aeon soul — the operator's voice (soul/SOUL.md + STYLE.md)
+const USAGE = `diel-cloud soul — the operator's voice (soul/SOUL.md + STYLE.md)
 
-  aeon soul show                    Print SOUL.md and STYLE.md
-  aeon soul build [--handle @x] [--name "<name>"] [--links "<url…>"] [--model <id>]
+  diel-cloud soul show                    Print SOUL.md and STYLE.md
+  diel-cloud soul build [--handle @x] [--name "<name>"] [--links "<url…>"] [--model <id>]
                                     Dispatch the soul-builder skill
 
 Options:
@@ -36,7 +36,7 @@ async function show() {
   const [soul, style] = await Promise.all([read('soul/SOUL.md'), read('soul/STYLE.md')])
   emit({ soul: { content: soul, exists: !!soul }, style: { content: style, exists: !!style } }, () => {
     if (!soul && !style) {
-      console.log(c.dim('(no soul files yet — run `aeon soul build`)'))
+      console.log(c.dim('(no soul files yet — run `diel-cloud soul build`)'))
       return
     }
     if (soul) {
@@ -78,6 +78,6 @@ function build(args: string[]) {
   requireGh()
   buildSoul(input, { dispatch: true })
   emit({ ok: true, sources: result.sources }, () =>
-    console.log(c.green('✓ ') + 'dispatched soul-builder — watch `aeon runs ls`'),
+    console.log(c.green('✓ ') + 'dispatched soul-builder — watch `diel-cloud runs ls`'),
   )
 }

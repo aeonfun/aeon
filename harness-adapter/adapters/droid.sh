@@ -16,7 +16,7 @@
 #   "claude_md": "native",
 #   "default_model": "default",
 #   "credentials": [
-#     { "secret": "FACTORY_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Factory API key", "get_url": "https://app.factory.ai/settings/api-keys", "aeon_cmd": "./aeon auth --harness droid --key <key>" }
+#     { "secret": "FACTORY_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Factory API key", "get_url": "https://app.factory.ai/settings/api-keys", "aeon_cmd": "./diel-cloud auth --harness droid --key <key>" }
 #   ],
 #   "native_control_path": "run-harness"
 # }

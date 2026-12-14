@@ -1,12 +1,12 @@
 {
-  "name": "aeon-mcp",
+  "name": "diel-cloud-mcp",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "MCP server that exposes all Aeon skills as Claude tools",
+  "description": "MCP server that exposes all Diel Cloud skills as Claude tools",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "aeon-mcp": "dist/index.js"
+    "diel-cloud-mcp": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",

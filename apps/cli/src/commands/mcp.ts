@@ -5,19 +5,19 @@ import type { McpServers, McpServer } from '../../../dashboard/lib/types.ts'
 import { emit, table, c, fail, isDryRun } from '../output.ts'
 import { printSync } from '../mutate.ts'
 
-const USAGE = `aeon mcp — MCP servers wired into skill runs (.mcp.json)
+const USAGE = `diel-cloud mcp — MCP servers wired into skill runs (.mcp.json)
 
-  aeon mcp ls                       List configured servers
-  aeon mcp catalog                  List the featured MCP catalog (one-click slugs)
-  aeon mcp add <slug>               Add a featured server by catalog slug
-  aeon mcp add <name> <url> [--sse] Add a custom HTTP/SSE server
-  aeon mcp rm <name>                Remove a server
+  diel-cloud mcp ls                       List configured servers
+  diel-cloud mcp catalog                  List the featured MCP catalog (one-click slugs)
+  diel-cloud mcp add <slug>               Add a featured server by catalog slug
+  diel-cloud mcp add <name> <url> [--sse] Add a custom HTTP/SSE server
+  diel-cloud mcp rm <name>                Remove a server
 
 Options:
   --dry-run   Preview the change to .mcp.json
   --json      Machine-readable output
 
-Driving Aeon itself from ChatGPT, Claude or Cursor? Hosted: https://www.aeon.fun/connect/mcp - local: bin/add-mcp`
+Driving Diel Cloud itself from ChatGPT, Claude or Cursor? Hosted: https://www.aeon.fun/connect/mcp - local: bin/add-mcp`
 
 async function readServers(): Promise<McpServers> {
   let content: string
@@ -71,7 +71,7 @@ async function list() {
   const names = Object.keys(servers)
   emit(servers, () => {
     if (!names.length) {
-      console.log(c.dim('(no servers configured — see `aeon mcp catalog`)'))
+      console.log(c.dim('(no servers configured — see `diel-cloud mcp catalog`)'))
       return
     }
     table(
@@ -110,7 +110,7 @@ async function add(args: string[]) {
   if (positionals.length === 1) {
     // Featured catalog slug.
     const entry = MCP_CATALOG.find(e => e.slug === positionals[0])
-    if (!entry) fail(`unknown catalog slug: ${positionals[0]} (see \`aeon mcp catalog\`), or pass <name> <url>`)
+    if (!entry) fail(`unknown catalog slug: ${positionals[0]} (see \`diel-cloud mcp catalog\`), or pass <name> <url>`)
     name = entry.slug
     server = { type: entry.transport || 'http', url: entry.url }
     if (entry.authSecret) server.headers = { Authorization: `Bearer \${${entry.authSecret}}` }
@@ -131,7 +131,7 @@ async function add(args: string[]) {
     }
     if (Object.keys(headers).length) server.headers = headers
   } else {
-    return fail('usage: aeon mcp add <slug> | <name> <url> [--sse] [--header "K: V"]')
+    return fail('usage: diel-cloud mcp add <slug> | <name> <url> [--sse] [--header "K: V"]')
   }
 
   const next = { ...servers, [name]: server }
@@ -148,7 +148,7 @@ async function add(args: string[]) {
 
 async function remove(args: string[]) {
   const name = args.find(a => !a.startsWith('-'))
-  if (!name) fail('usage: aeon mcp rm <name>')
+  if (!name) fail('usage: diel-cloud mcp rm <name>')
   const servers = await readServers()
   if (!(name in servers)) fail(`no such server: ${name}`)
   const next = { ...servers }

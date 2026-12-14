@@ -9,7 +9,7 @@
 # harness runs: the workspace (cwd) becomes unwritable, everything else stays
 # usable (harnesses need to write their own state under $HOME and $TMPDIR, and
 # the network stays open — read-only is about the repo, not egress).
-# This mirrors aeon's semantic: "a read-only skill physically cannot mutate the
+# This mirrors Diel Cloud's semantic: "a read-only skill physically cannot mutate the
 # repo" — and makes it mean the same thing on all seven harnesses.
 # On Linux the whole host filesystem is mounted READ-ONLY by default and only the
 # paths that must be writable are added back rw. This is deliberate: a --ro-bind
@@ -46,7 +46,7 @@ sandbox_prefix() {
   case "$(uname -s)" in
     Darwin)
       # No bind-mounts here, so the EXPANDED_MCP overlay is a Linux-only fix.
-      # aeon runs on ubuntu runners; on macOS a harness that auto-discovers
+      # Diel Cloud runs on ubuntu runners; on macOS a harness that auto-discovers
       # `<cwd>/.mcp.json` still sees the literal ${VAR}s.
       command -v sandbox-exec >/dev/null 2>&1 || return 1
       local profile="$tmp/readonly-workspace.sb"
@@ -83,13 +83,14 @@ EOF
       # this run's own tmpdir, /tmp and $TMPDIR (the compat-rules preamble promises
       # agents $TMPDIR is writable), the runner's ephemeral $RUNNER_TEMP (scratch +
       # the pending/notify + audit queue ./notify appends to outside the workspace),
-      # and $AEON_PENDING_DIR when it is set elsewhere. The two sensitive dirs that
+      # and $DIELCLOUD_PENDING_DIR (legacy $AEON_PENDING_DIR) when it is set elsewhere. The two sensitive dirs that
       # live UNDER $RUNNER_TEMP (the file-command dir and the harness-config
       # snapshot) are re-asserted read-only below, after these rw binds.
       rw_bind "$tmp"
       rw_bind /tmp
       rw_bind "${TMPDIR:-}"
       rw_bind "${RUNNER_TEMP:-}"
+      rw_bind "${DIELCLOUD_PENDING_DIR:-}"
       rw_bind "${AEON_PENDING_DIR:-}"
 
       # The two documented workspace state dirs: read-only means cannot mutate
@@ -141,9 +142,13 @@ EOF
         roseen="$roseen $p"
         [ -d "$p" ] && printf '%s\n' --ro-bind "$p" "$p"
       done
-      if [ -n "${AEON_HARNESS_CONFIG_SNAPSHOT:-}" ] && [ -d "$AEON_HARNESS_CONFIG_SNAPSHOT" ]; then
-        printf '%s\n' --ro-bind "$AEON_HARNESS_CONFIG_SNAPSHOT" "$AEON_HARNESS_CONFIG_SNAPSHOT"
-      fi
+      # The harness-config snapshot: DIELCLOUD_HARNESS_CONFIG_SNAPSHOT, and the
+      # legacy AEON_ name an older workflow still exports. Both stay read-only.
+      for p in "${DIELCLOUD_HARNESS_CONFIG_SNAPSHOT:-}" "${AEON_HARNESS_CONFIG_SNAPSHOT:-}"; do
+        if [ -n "$p" ] && [ -d "$p" ]; then
+          printf '%s\n' --ro-bind "$p" "$p"
+        fi
+      done
 
       # ...and drop the file-command vars so the adapter never even sees them.
       for p in GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STEP_SUMMARY GITHUB_STATE; do

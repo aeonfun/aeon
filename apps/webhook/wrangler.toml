@@ -1,3 +1,5 @@
+# The deployed worker keeps its pre-rename name: a new name makes a new worker and
+# URL, and the Telegram webhooks operators already set point at this one.
 name = "aeon-telegram-webhook"
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
@@ -27,4 +29,4 @@ preview_id = "REPLACE_WITH_KV_PREVIEW_NAMESPACE_ID"
 # Optional OpenTelemetry (opt-in + no-op — leave unset to disable):
 #   wrangler secret put OTEL_EXPORTER_OTLP_ENDPOINT   # base OTLP URL; /v1/traces auto-appended
 #   wrangler secret put OTEL_EXPORTER_OTLP_HEADERS    # "Authorization=Basic ...,x-key=val"
-#   wrangler secret put OTEL_SERVICE_NAME             # optional; default "aeon-webhook"
+#   wrangler secret put OTEL_SERVICE_NAME             # optional; default "diel-cloud-webhook"
