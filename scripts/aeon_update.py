@@ -31,9 +31,27 @@ $WORK is $AEON_UPDATE_WORK, else ${RUNNER_TEMP:-/tmp}/aeon-update.
 Exit codes: 0 done (read "status"), 2 usage or environment error,
 3 baseline is not an ancestor of HEAD (plan only).
 
+Diel Cloud bridge (old names stay the ones in use; both are understood, all
+through scripts/lib/names.py):
+  - the operator config is aeon.yml, or diel-cloud.yml when only that exists;
+    both, and both db names, are OPERATOR-owned, so a sync never drops
+    upstream's diel-cloud.yml next to an instance's aeon.yml;
+  - .claude/skills/aeon/ and .claude/skills/diel-cloud/ are both OWNED;
+  - state is read from memory/topics/diel-cloud-update-state.json, else the
+    legacy aeon-update-state.json; apply writes the new path and `git rm`s
+    the legacy one in the same sync branch;
+  - apply runs on aeon-update/* and diel-cloud-update/* branches;
+  - workflow-scope preflight: a plan that would write .github/workflows/
+    checks the push token (classic PAT X-OAuth-Scopes) and stops with
+    AEON_UPDATE_NEEDS_WORKFLOW_SCOPE, writing no plan, when it lacks
+    `workflow`; App and fine-grained tokens show no scopes ("unknown").
+Every AEON_UPDATE_* env name below is also read as DIELCLOUD_UPDATE_* (new first).
+
 Test hooks: AEON_UPDATE_UPSTREAM_GIT=<dir> reads upstream from a local git
 repo instead of `gh api`; AEON_UPDATE_EYEBROW_BIN=<path|none> picks the
-eyebrow binary (none = unavailable, exercises the fail-safe).
+eyebrow binary (none = unavailable, exercises the fail-safe);
+AEON_UPDATE_TOKEN_SCOPES=<comma list|none> stands in for the token's
+X-OAuth-Scopes header (none = no header, an App or fine-grained token).
 """
 import argparse
 import concurrent.futures
@@ -53,7 +71,42 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-STATE_FILE = "memory/topics/aeon-update-state.json"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+try:
+    import names
+except ImportError:  # scripts/lib held back by a partial sync: old names only
+    class names:  # noqa: N801 - stands in for the module
+        CONFIG_LEGACY, CONFIG_NEW, DB_LEGACY, DB_NEW = "aeon.yml", "diel-cloud.yml", "aeon.db", "diel-cloud.db"
+        UPDATE_STATE_LEGACY = "memory/topics/aeon-update-state.json"
+        UPDATE_STATE_NEW = "memory/topics/diel-cloud-update-state.json"
+        OPERATOR_SKILL_DIRS = (".claude/skills/aeon/", ".claude/skills/diel-cloud/")
+
+        @staticmethod
+        def env(suffix, default=None):
+            return os.environ.get("DIELCLOUD_" + suffix) or os.environ.get("AEON_" + suffix) or default
+
+        @staticmethod
+        def config_path(root="."):
+            p = os.path.join(root, "aeon.yml")
+            return p if os.path.isfile(p) or not os.path.isfile(os.path.join(root, "diel-cloud.yml")) else os.path.join(root, "diel-cloud.yml")
+
+        @staticmethod
+        def update_state_read_path(root="."):
+            new = os.path.join(root, names.UPDATE_STATE_NEW)
+            old = os.path.join(root, names.UPDATE_STATE_LEGACY)
+            return old if os.path.isfile(old) and not os.path.isfile(new) else new
+
+        @staticmethod
+        def is_update_branch(branch):
+            return branch.startswith(("aeon-update/", "diel-cloud-update/"))
+
+        @staticmethod
+        def load_aliases(root="."):
+            return {"aeon-update": "diel-cloud-update", "aeon-doctor": "diel-cloud-doctor", "weekly-aeoncard": "weekly-card"}
+
+# Written by apply; read new-then-legacy (state_read_path).
+STATE_FILE = names.UPDATE_STATE_NEW
+LEGACY_STATE_FILE = names.UPDATE_STATE_LEGACY
 PACK_UNIT = (
     "catalog/skill-packs.json",
     "docs/community-skill-packs.md",
@@ -62,9 +115,12 @@ PACK_UNIT = (
     ".github/workflows/ci-skill-packs.yml",
 )
 OPERATOR_FILES = {
-    "aeon.yml", "STRATEGY.md", ".mcp.json", "aeon.db", "skills.lock",
-    "eyebrowlock.json", ".github/dependabot.yml",
+    names.CONFIG_LEGACY, names.CONFIG_NEW, "STRATEGY.md", ".mcp.json", names.DB_LEGACY, names.DB_NEW,
+    "skills.lock", "eyebrowlock.json", ".github/dependabot.yml",
 }
+WORKFLOW_DIR = ".github/workflows/"
+SCOPE_FIX = ("add a GH_GLOBAL repo secret: a classic personal access token with the repo and workflow scopes "
+             "(a GitHub App or fine-grained token needs Workflows: read and write)")
 OPERATOR_DIRS = ("soul/", "memory/", "output/", "apps/dashboard/outputs/")
 # Conflicts that touch how runs execute are listed first, instance docs last, so
 # real drift is not buried under the README and CHANGELOG an instance rewrote.
@@ -94,7 +150,7 @@ def blob_sha(data):
 
 
 def work_dir():
-    base = os.environ.get("AEON_UPDATE_WORK") or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "aeon-update")
+    base = names.env("UPDATE_WORK") or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "aeon-update")
     return Path(base)
 
 
@@ -236,7 +292,7 @@ class GitUpstream:
 
 
 def upstream_backend(repo):
-    local = os.environ.get("AEON_UPDATE_UPSTREAM_GIT")
+    local = names.env("UPDATE_UPSTREAM_GIT")
     return GitUpstream(local) if local else GhUpstream(repo)
 
 
@@ -269,7 +325,7 @@ def operator_owned(p):
         return True
     if p.startswith(OPERATOR_DIRS):
         return True
-    if p.startswith(".claude/") and not p.startswith(".claude/skills/aeon/"):
+    if p.startswith(".claude/") and not p.startswith(tuple(names.OPERATOR_SKILL_DIRS)):
         return True
     if p.startswith("catalog/") and p.count("/") == 1 and p.endswith(".json") and p != "catalog/skill-packs.json":
         return True
@@ -310,12 +366,22 @@ def skill_of(p):
     return m.group(1) if m else None
 
 
+def config_file():
+    """The operator config, repo-relative (aeon.yml while it exists)."""
+    return os.path.relpath(names.config_path("."))
+
+
 def enabled_skills():
     try:
-        text = Path("aeon.yml").read_text()
+        text = Path(config_file()).read_text()
     except OSError:
         return set()
-    return set(re.findall(r"^  ([A-Za-z0-9_-]+): *\{[^}]*enabled: true", text, re.MULTILINE))
+    on = set(re.findall(r"^  ([A-Za-z0-9_-]+): *\{[^}]*enabled: true", text, re.MULTILINE))
+    # An enabled old key keeps its renamed skill (and the reverse) from being deleted.
+    for old, new in names.load_aliases(".").items():
+        if old in on or new in on:
+            on |= {old, new}
+    return on
 
 
 def write_blob(work, sha, data):
@@ -341,11 +407,50 @@ def text_diff(a, b, path):
     ))
 
 
+def state_read_path():
+    return os.path.relpath(names.update_state_read_path("."))
+
+
 def load_state():
     try:
-        return json.loads(Path(STATE_FILE).read_text())
+        return json.loads(Path(state_read_path()).read_text())
     except (OSError, ValueError):
         return {}
+
+
+def write_state(state):
+    """Write the new state path; drop the legacy one in the same branch (staged)."""
+    Path(STATE_FILE).parent.mkdir(parents=True, exist_ok=True)
+    Path(STATE_FILE).write_text(json.dumps(state, indent=2) + "\n")
+    if os.path.lexists(LEGACY_STATE_FILE):
+        if run(["git", "ls-files", "--error-unmatch", "--", LEGACY_STATE_FILE]).returncode == 0:
+            run(["git", "rm", "-q", "--", LEGACY_STATE_FILE], check=True)
+        else:
+            os.remove(LEGACY_STATE_FILE)
+
+
+def token_workflow_scope():
+    """Can the push token write .github/workflows/? "ok" / "missing" / "unknown".
+
+    Only a classic PAT reports its scopes (the X-OAuth-Scopes header of
+    `gh api -i user`); GitHub App, Actions and fine-grained tokens report none,
+    so they are "unknown" and the push itself is the test (SKILL.md S9)."""
+    forced = names.env("UPDATE_TOKEN_SCOPES")
+    if forced is not None:
+        header = None if forced == "none" else forced
+    else:
+        p = run(["gh", "api", "-i", "user"])
+        header = None
+        for line in p.stdout.decode(errors="replace").splitlines():
+            if not line.strip():
+                break
+            k, _, v = line.partition(":")
+            if k.strip().lower() == "x-oauth-scopes":
+                header = v.strip()
+    if header is None:
+        return "unknown"
+    scopes = {s.strip() for s in header.split(",")}
+    return "ok" if "workflow" in scopes else "missing"
 
 
 # --- plan (S4-S6) -------------------------------------------------------------
@@ -535,6 +640,17 @@ def cmd_plan(args):
             if e["disposition"] in CLEAN:
                 e["disposition"], e["reason"] = "CONFLICT", "skill-packs-unit"
 
+    # Workflow-scope preflight: a push that writes .github/workflows/ without the
+    # scope is refused after all the work, no PR opens and the baseline never
+    # moves. Stop here instead, with the exact fix, and leave no plan to apply.
+    workflows = sorted(e["path"] for e in entries if e["disposition"] in CLEAN and e["path"].startswith(WORKFLOW_DIR))
+    scope = token_workflow_scope() if workflows else "not-needed"
+    if scope == "missing":
+        print(json.dumps({"status": "AEON_UPDATE_NEEDS_WORKFLOW_SCOPE", "upstream": args.upstream,
+                          "range": f"{args.baseline[:7]}..{args.head[:7]}", "workflow_paths": workflows,
+                          "fix": SCOPE_FIX}, indent=1))
+        return
+
     in_range = {c["sha"] for c in cmp["commits"]}
     diffs = work / "diffs"
     diffs.mkdir()
@@ -564,7 +680,7 @@ def cmd_plan(args):
     (work / "plan.json").write_text(json.dumps(plan, indent=2))
     prior = load_state().get("pending_conflicts") or []
     pending = compute_pending(entries, prior, head_tree, enabled_skills(), keep)
-    print(json.dumps(summary(plan, entries, pending, work), indent=1))
+    print(json.dumps(summary(plan, entries, pending, work, {"workflow_scope": scope}), indent=1))
 
 
 def summary(plan, entries, pending, work, extra=None):
@@ -861,8 +977,8 @@ def cmd_apply(_args):
     except (OSError, ValueError):
         die(f"no plan at {work}/plan.json: run `plan` first")
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.decode().strip()
-    if not branch.startswith("aeon-update/"):
-        die(f"on branch {branch!r}: check out the aeon-update/sync-* branch first (S7)")
+    if not names.is_update_branch(branch):
+        die(f"on branch {branch!r}: check out the aeon-update/sync-* (or diel-cloud-update/sync-*) branch first (S7)")
     entries = plan["entries"]
     for e in entries:
         for k in ("base", "head", "local"):
@@ -906,7 +1022,7 @@ def cmd_apply(_args):
     prior = load_state().get("pending_conflicts") or []
     pending = compute_pending(entries, prior, head_tree, enabled_skills(), keep_local_globs())
 
-    vc = run_tool(["node", "scripts/validate-config.js", "aeon.yml"])
+    vc = run_tool(["node", "scripts/validate-config.js", config_file()])
     if vc and vc["rc"] != 0:
         notes["validate_config"] = vc["out"]
 
@@ -925,8 +1041,7 @@ def cmd_apply(_args):
                         "merged": count("CLEAN-MERGE"), "deleted": count("CLEAN-DELETE")},
             "pending_conflicts": pending,
         })
-        Path(STATE_FILE).parent.mkdir(parents=True, exist_ok=True)
-        Path(STATE_FILE).write_text(json.dumps(state, indent=2) + "\n")
+        write_state(state)
     result = summary(plan, entries, pending, work, {"status": status, **{k: v for k, v in notes.items() if v}})
     (work / "result.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=1))
