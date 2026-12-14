@@ -15,7 +15,7 @@ fuzz arm — without needing an external GitHub repo.
 Dispatch `sc-audit` with `var=fixture:<name>`:
 
 ```
-gh workflow run aeon.yml --ref main -f skill=sc-audit -f var=fixture:vault
+gh workflow run diel-cloud.yml --ref main -f skill=sc-audit -f var=fixture:vault
 ```
 
 `fixture:*` mode (see `SKILL.md` §S1/§S2) copies the fixture into gitignored `.scan/`,

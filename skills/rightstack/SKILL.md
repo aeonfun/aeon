@@ -68,4 +68,4 @@ The skill is advisory only. It does not install a recommended SDK, edit applicat
 
 ## Log
 
-Because this is read-only, do not edit `memory/logs/`. Aeon's post-run step records captured output. End with the exit state, operation, pinned RightStack version, verdict, and whether a notification was sent.
+Because this is read-only, do not edit `memory/logs/`. Diel Cloud's post-run step records captured output. End with the exit state, operation, pinned RightStack version, verdict, and whether a notification was sent.

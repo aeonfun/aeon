@@ -98,7 +98,7 @@ The `./notify` body is the **ranked recommendation list**, not a raw usage dump.
 
 ## Adapter: actions  (GitHub Actions — build-first, highest feasibility)
 
-Aeon runs *on* GitHub Actions, so this adapter optimizes the agent's own runner bill. Auth is `gh` (uses `GH_GLOBAL` ambiently as `GH_TOKEN`) — **not** `secretcurl` (`GH_GLOBAL` ends in `_GLOBAL`, which secretcurl does not substitute).
+Diel Cloud runs *on* GitHub Actions, so this adapter optimizes the agent's own runner bill. Auth is `gh` (uses `GH_GLOBAL` ambiently as `GH_TOKEN`) — **not** `secretcurl` (`GH_GLOBAL` ends in `_GLOBAL`, which secretcurl does not substitute).
 
 ### 1. Pull usage — account-global first, per-repo only for attribution
 
@@ -158,7 +158,7 @@ Savings are real **only when the account is over (or projected over) the global 
 
 | Pattern detected | Recommendation | saving | effort |
 |---|---|---|---|
-| account over included minutes, one repo/workflow dominates the pool | trim that workflow's frequency/scope | share of the **global overage** | **armable** (aeon.yml PR) |
+| account over included minutes, one repo/workflow dominates the pool | trim that workflow's frequency/scope | share of the **global overage** | **armable** (diel-cloud.yml PR) |
 | macOS/Windows job with no OS-specific need | switch to `ubuntu-latest` | 10x / 2x fewer pool minutes | code-change (PR) |
 | over-frequent cron (`*/5`,`*/30`) driving pool draw | trim frequency (`*/30`→hourly halves runs) | pool headroom (or overage $ if over) | **armable** |
 | artifact with long `retention-days` + large size | shorten retention / delete | global storage GB-month | **armable** |

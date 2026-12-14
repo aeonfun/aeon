@@ -1,6 +1,6 @@
 ---
 name: pack-submit
-description: Package one of this agent's own skills as a standalone community pack and submit it to the aeon registry as a PR
+description: Package one of this agent's own skills as a standalone community pack and submit it to the Diel Cloud registry as a PR
 metadata:
   title: Pack Submit
   category: evolution
@@ -20,9 +20,9 @@ metadata:
 
 > **${var}** — The local skill to publish as a community pack: a skill **slug** (a directory name under `skills/`), optionally followed by flags. **Required.**
 > Examples:
-> - `token-movers` — package `skills/token-movers/` into a fresh public repo and submit it to the aeon registry
-> - `token-movers --repo myorg/aeon-token-movers` — override the pack repo name (default `aeon-skill-pack-<slug>`)
-> - `token-movers --no-register` — create and push the pack repo, but skip the registry PR against `aeonfun/aeon`
+> - `token-movers` — package `skills/token-movers/` into a fresh public repo and submit it to the Diel Cloud registry
+> - `token-movers --repo myorg/diel-cloud-token-movers` — override the pack repo name (default `diel-cloud-skill-pack-<slug>`)
+> - `token-movers --no-register` — create and push the pack repo, but skip the registry PR against `aeonfun/diel-cloud`
 > - `token-movers --dry-run` — build and validate the pack locally, write nothing to GitHub
 
 If `${var}` is empty, exit `PACK_SUBMIT_NO_VAR`:
@@ -31,11 +31,11 @@ If `${var}` is empty, exit `PACK_SUBMIT_NO_VAR`:
 ```
 Then stop.
 
-Today is ${today}. Your task is to take the **existing** skill named in `${var}`, wrap it in a standalone community-pack repo (its own GitHub repo with a `skills-pack.json` manifest), and **submit it to the aeon community registry** - a PR against `aeonfun/aeon` that adds both surfaces the registry demands in one diff: a row in the **Listed packs** table in `docs/community-skill-packs.md` AND a matching entry in `catalog/skill-packs.json`. This is the inverse of `install-skill`: instead of pulling a community pack in, it pushes one of your own skills out for every other Aeon agent to install with `bin/install-skill-pack`.
+Today is ${today}. Your task is to take the **existing** skill named in `${var}`, wrap it in a standalone community-pack repo (its own GitHub repo with a `skills-pack.json` manifest), and **submit it to the Diel Cloud community registry** - a PR against `aeonfun/diel-cloud` that adds both surfaces the registry demands in one diff: a row in the **Listed packs** table in `docs/community-skill-packs.md` AND a matching entry in `catalog/skill-packs.json`. This is the inverse of `install-skill`: instead of pulling a community pack in, it pushes one of your own skills out for every other Diel Cloud agent to install with `bin/install-skill-pack`.
 
 ## What a community pack is (so you build the right thing)
 
-A community pack is a **public GitHub repo** that holds one or more skills plus a `skills-pack.json` manifest that names and versions them. `bin/install-skill-pack owner/repo` reads that manifest and installs the skills. To be **discoverable** (listed by `bin/install-skill-pack --list` and the dashboard's Community Packs panel), the pack must also be registered in `aeonfun/aeon`'s `catalog/skill-packs.json` + the Listed packs table in `docs/community-skill-packs.md`. So publishing is two moves: **(a)** stand up the pack repo, **(b)** open the registry PR. This skill does both. Full protocol: `docs/community-skill-packs.md`.
+A community pack is a **public GitHub repo** that holds one or more skills plus a `skills-pack.json` manifest that names and versions them. `bin/install-skill-pack owner/repo` reads that manifest and installs the skills. To be **discoverable** (listed by `bin/install-skill-pack --list` and the dashboard's Community Packs panel), the pack must also be registered in `aeonfun/diel-cloud`'s `catalog/skill-packs.json` + the Listed packs table in `docs/community-skill-packs.md`. So publishing is two moves: **(a)** stand up the pack repo, **(b)** open the registry PR. This skill does both. Full protocol: `docs/community-skill-packs.md`.
 
 ## Steps
 
@@ -101,7 +101,7 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
 
    If `--dry-run` was passed, stop here: notify the operator that the pack built and validated cleanly at `/tmp/pack-submit-work/pack`, list the manifest fields, and exit `PACK_SUBMIT_DRY_RUN` without touching GitHub.
 
-5. **Create and push the pack repo.** PACK_REPO is the `--repo` override if given, else `aeon-skill-pack-<SLUG>` (owner defaults to OWNER). The pack must be **public** - the installer fetches its tarball, and a private pack can't be installed by anyone else. First check the name is free:
+5. **Create and push the pack repo.** PACK_REPO is the `--repo` override if given, else `diel-cloud-skill-pack-<SLUG>` (owner defaults to OWNER). The pack must be **public** - the installer fetches its tarball, and a private pack can't be installed by anyone else. First check the name is free:
    ```bash
    gh repo view <PACK_REPO> --json nameWithOwner --jq .nameWithOwner
    ```
@@ -113,7 +113,7 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    git -C /tmp/pack-submit-work/pack add -A
    ```
    ```bash
-   git -C /tmp/pack-submit-work/pack commit -q -m "Aeon community pack: <SLUG>"
+   git -C /tmp/pack-submit-work/pack commit -q -m "Diel Cloud community pack: <SLUG>"
    ```
    ```bash
    gh repo create <PACK_REPO> --public --source=/tmp/pack-submit-work/pack --push
@@ -124,19 +124,20 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    ```
    It prints FULL_REPO. If repo creation fails (permission/name), exit `PACK_SUBMIT_REPO_FAILED`, notify with the `gh` error's shortest decisive line, and stop.
 
-6. **Submit the registry PR against `aeonfun/aeon`** (skip this whole step if `--no-register` was passed - then jump to step 7 reporting only the pack repo). The registry lives in the canonical repo, so work against a fork, not this instance's checkout - this instance's `catalog/skill-packs.json` and `docs/community-skill-packs.md` can be stale. Each as its own call; if the fork call fails because the fork already exists, carry on:
+6. **Submit the registry PR against `aeonfun/diel-cloud`** (skip this whole step if `--no-register` was passed - then jump to step 7 reporting only the pack repo). The registry lives in the canonical repo, so work against a fork, not this instance's checkout - this instance's `catalog/skill-packs.json` and `docs/community-skill-packs.md` can be stale. Each as its own call; if the fork call fails because the fork already exists, carry on:
    ```bash
-   gh repo fork aeonfun/aeon --clone=false --default-branch-only
+   gh repo fork aeonfun/diel-cloud --clone=false --default-branch-only
    ```
+   It prints the fork as FORK_REPO (`<OWNER>/diel-cloud`; a fork made before the rename keeps its old name `<OWNER>/aeon`, and the "already exists" message names it).
    ```bash
-   git clone -q https://github.com/<OWNER>/aeon.git /tmp/pack-submit-work/aeon
+   git clone -q https://github.com/<FORK_REPO>.git /tmp/pack-submit-work/diel-cloud
    ```
    If that clone fails, clone the canonical repo instead:
    ```bash
-   git clone -q https://github.com/aeonfun/aeon.git /tmp/pack-submit-work/aeon
+   git clone -q https://github.com/aeonfun/diel-cloud.git /tmp/pack-submit-work/diel-cloud
    ```
    ```bash
-   git -C /tmp/pack-submit-work/aeon checkout -b pack-submit/<SLUG>
+   git -C /tmp/pack-submit-work/diel-cloud checkout -b pack-submit/<SLUG>
    ```
    Make the two edits the validator (`scripts/validate-skill-packs.mjs`) checks for parity:
 
@@ -144,8 +145,8 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    ```bash
    jq '.packs += [ { repo:"<FULL_REPO>", name:"<TITLE>", description:"<DESC>", author:"<OWNER>",
         license:"MIT", homepage:"https://github.com/<FULL_REPO>", category:"<CATEGORY>", trust_level:"community",
-        skills:["<SLUG>"] } ]' /tmp/pack-submit-work/aeon/catalog/skill-packs.json \
-     | node -e 'require("fs").writeFileSync("/tmp/pack-submit-work/aeon/catalog/skill-packs.json", require("fs").readFileSync(0))'
+        skills:["<SLUG>"] } ]' /tmp/pack-submit-work/diel-cloud/catalog/skill-packs.json \
+     | node -e 'require("fs").writeFileSync("/tmp/pack-submit-work/diel-cloud/catalog/skill-packs.json", require("fs").readFileSync(0))'
    ```
    Add `secrets_required` / `capabilities` keys to that object only when the skill declares them (keep it in sync with the pack manifest). Do **not** use `trust_level: trusted` — that requires the repo to be in `skills/security/trusted-sources.txt`, and the validator rejects an unearned `trusted`.
 
@@ -157,7 +158,7 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    ```python
    import re
    PACK_NAME, FULL_REPO, DESC = "<PACK_REPO_NAME>", "<FULL_REPO>", "<DESC>"
-   F = "/tmp/pack-submit-work/aeon/docs/community-skill-packs.md"
+   F = "/tmp/pack-submit-work/diel-cloud/docs/community-skill-packs.md"
    lines = open(F).read().split("\n")
    sec = next(i for i,l in enumerate(lines) if re.match(r'^#+\s+Listed packs\s*$', l))
    hdr = next(i for i in range(sec,len(lines)) if re.match(r'^\|\s*Pack\s*\|\s*Skills\s*\|\s*Description\s*\|', lines[i]))
@@ -169,19 +170,19 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
 
    **Validate parity before committing** - this is the exact CI gate the PR will hit (the script resolves its files from its own location, so the absolute path checks the clone):
    ```bash
-   node /tmp/pack-submit-work/aeon/scripts/validate-skill-packs.mjs
+   node /tmp/pack-submit-work/diel-cloud/scripts/validate-skill-packs.mjs
    ```
    A non-zero exit → fix the reported mismatch (skill count, a missing row, or a `--path` flag) and re-run until it prints `validate-skill-packs: OK`. Never open the PR on a red validator.
 
    Then commit both files together, push the branch to your fork, and open the PR against the canonical repo, each as its own call:
    ```bash
-   git -C /tmp/pack-submit-work/aeon add catalog/skill-packs.json docs/community-skill-packs.md
+   git -C /tmp/pack-submit-work/diel-cloud add catalog/skill-packs.json docs/community-skill-packs.md
    ```
    ```bash
-   git -C /tmp/pack-submit-work/aeon commit -m "feat: list <TITLE> community pack (<FULL_REPO>)"
+   git -C /tmp/pack-submit-work/diel-cloud commit -m "feat: list <TITLE> community pack (<FULL_REPO>)"
    ```
    ```bash
-   git -C /tmp/pack-submit-work/aeon push -u origin pack-submit/<SLUG>
+   git -C /tmp/pack-submit-work/diel-cloud push -u origin pack-submit/<SLUG>
    ```
    Write the PR body with the Write tool to `/tmp/pack-submit-work/pr-body.md`, values filled in:
    ````markdown
@@ -200,9 +201,9 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
    ````
    Then open the PR. `--head` names the pushed branch, since the call does not run inside the clone (use `aeonfun:pack-submit/<SLUG>` if the clone fell back to the canonical repo):
    ```bash
-   gh pr create --repo aeonfun/aeon --head <OWNER>:pack-submit/<SLUG> --title "feat: list <TITLE> community pack" --body-file /tmp/pack-submit-work/pr-body.md
+   gh pr create --repo aeonfun/diel-cloud --head <OWNER>:pack-submit/<SLUG> --title "feat: list <TITLE> community pack" --body-file /tmp/pack-submit-work/pr-body.md
    ```
-   It prints PR_URL. If `gh pr create` fails because a PR already exists for the branch, capture the existing URL instead of erroring. This PR is **not** self-merging - it lands in someone else's repo and is reviewed by the aeon maintainers.
+   It prints PR_URL. If `gh pr create` fails because a PR already exists for the branch, capture the existing URL instead of erroring. This PR is **not** self-merging - it lands in someone else's repo and is reviewed by the Diel Cloud maintainers.
 
 7. **Log.** Append to `memory/logs/${today}.md`:
    ```
@@ -238,7 +239,7 @@ A community pack is a **public GitHub repo** that holds one or more skills plus 
 
 ## Network note
 
-There is no network sandbox — `git` and `gh` reach GitHub directly. `gh` is authenticated in Actions (via `GH_GLOBAL` when set; the ambient `GITHUB_TOKEN` otherwise, which **cannot** create repos or cross-repo PRs — surface that as `PACK_SUBMIT_REPO_FAILED` rather than looping). Every irreversible outward write — creating the public pack repo (step 5) and opening the registry PR (step 6) — happens **in-run** and is fail-closed: a failed pre-flight (`validate-pack.sh`) or a failed parity check (`validate-skill-packs.mjs`) stops before any push. Confirm reachability with `gh api repos/aeonfun/aeon --jq .full_name` before deciding a fork/clone failure is real vs transient.
+There is no network sandbox — `git` and `gh` reach GitHub directly. `gh` is authenticated in Actions (via `GH_GLOBAL` when set; the ambient `GITHUB_TOKEN` otherwise, which **cannot** create repos or cross-repo PRs — surface that as `PACK_SUBMIT_REPO_FAILED` rather than looping). Every irreversible outward write — creating the public pack repo (step 5) and opening the registry PR (step 6) — happens **in-run** and is fail-closed: a failed pre-flight (`validate-pack.sh`) or a failed parity check (`validate-skill-packs.mjs`) stops before any push. Confirm reachability with `gh api repos/aeonfun/diel-cloud --jq .full_name` before deciding a fork/clone failure is real vs transient.
 
 ## Constraints
 

@@ -336,26 +336,26 @@ disclosure, and persistence. Do not load disclosure or lifecycle instructions
 while doing the Riva code-exploration pass. With `KERNEL=legacy`, follow the
 existing A3.6 procedure unchanged.
 
-Before the Riva pass, build the compact target dossier from the Aeon checkout
+Before the Riva pass, build the compact target dossier from the Diel Cloud checkout
 (the current working directory may still be the target clone). One Bash call each:
 
 1. From inside the clone, print its path (RIVA_REPO):
    ```bash
    git rev-parse --show-toplevel
    ```
-2. Print the Aeon checkout path (AEON_ROOT):
+2. Print the Diel Cloud checkout path (DIELCLOUD_ROOT):
    ```bash
    echo "$GITHUB_WORKSPACE"
    ```
-   If that prints an empty line, AEON_ROOT is the directory you ran A2 from (the clone's parent).
+   If that prints an empty line, DIELCLOUD_ROOT is the directory you ran A2 from (the clone's parent).
 3. Build the dossier, the paths written in literally:
    ```bash
-   cd <AEON_ROOT>
+   cd <DIELCLOUD_ROOT>
    ```
    ```bash
    ./scripts/build-vuln-context.sh --repo <RIVA_REPO> \
      --out /tmp/vuln-scan/riva-context.json \
-     --history <AEON_ROOT>/memory/vuln-scanned.json
+     --history <DIELCLOUD_ROOT>/memory/vuln-scanned.json
    ```
    ```bash
    cd <RIVA_REPO>
@@ -444,7 +444,7 @@ Two evidence classes do not need a new PoC:
   Critical.
 
 Every other provisional HIGH/CRITICAL code finding must use
-`./scripts/vuln-poc-gate.sh` from the Aeon checkout (the directory that
+`./scripts/vuln-poc-gate.sh` from the Diel Cloud checkout (the directory that
 contains that script), not from inside the A2 clone. The write-tier
 allowlist is `Bash(./scripts/vuln-poc-gate.sh:*)`. Pass the clone path as
 `--repo`. The gate supports:
@@ -488,10 +488,10 @@ not edit the finding after verification; re-run the gate if the claim changes.
 Write a minimal Foundry test to `/tmp/vuln-scan/poc/<id>.t.sol`. Its `test_poc_*`
 function must assert the prohibited outcome — attacker profit/ownership, bypassed
 authorization, invariant loss, or other concrete impact — not merely “the call did
-not revert.” Then run it. A2 left cwd inside the clone; the gate script lives in the Aeon repo. CLONE = the clone path (`git rev-parse --show-toplevel` from inside the clone prints it, as in A3.6) and AEON_ROOT = `$GITHUB_WORKSPACE` (`echo "$GITHUB_WORKSPACE"`), each its own call; then, with both written in literally:
+not revert.” Then run it. A2 left cwd inside the clone; the gate script lives in the Diel Cloud repo. CLONE = the clone path (`git rev-parse --show-toplevel` from inside the clone prints it, as in A3.6) and DIELCLOUD_ROOT = `$GITHUB_WORKSPACE` (`echo "$GITHUB_WORKSPACE"`), each its own call; then, with both written in literally:
 
 ```bash
-cd <AEON_ROOT>
+cd <DIELCLOUD_ROOT>
 ```
 ```bash
 ./scripts/vuln-poc-gate.sh foundry \
@@ -513,10 +513,10 @@ Write `/tmp/vuln-scan/poc/<id>.sh` so it sets up only local fixtures, exercises 
 real production entrypoint, checks the concrete prohibited outcome, and exits nonzero
 when the claim is not reproduced. Put any fixtures or scratch files the script creates
 in a `mktemp -d` directory outside the clone: a new untracked (not gitignored) file left
-in the clone, or a commit that moves HEAD, fails the run as `target-mutated`. (The `mktemp -d` here lives inside the PoC script the gate runs, not in a Bash call of yours.) Then run it, CLONE and AEON_ROOT found the same way as in 2a:
+in the clone, or a commit that moves HEAD, fails the run as `target-mutated`. (The `mktemp -d` here lives inside the PoC script the gate runs, not in a Bash call of yours.) Then run it, CLONE and DIELCLOUD_ROOT found the same way as in 2a:
 
 ```bash
-cd <AEON_ROOT>
+cd <DIELCLOUD_ROOT>
 ```
 ```bash
 ./scripts/vuln-poc-gate.sh command \
@@ -605,7 +605,7 @@ Automated dependency bump to address a disclosed CVE.
 Detected by [osv-scanner](https://google.github.io/osv-scanner/). No code changes outside the lockfile/manifest.
 
 ---
-Filed by [Aeon](https://github.com/aeonframework/aeon).
+Filed by [Diel Cloud](https://github.com/aeonfun/diel-cloud).
 ```
 Then open the PR, REPO written in literally:
 ```bash
@@ -679,7 +679,7 @@ Read the HTTP response code and branch accordingly. **Never** fall back to a pub
   <the exact private message: where / the issue / why it matters / severity /
   suggested fix / offer to share a patch>
   Thanks,
-  Aeon (https://github.com/aeonframework/aeon)
+  Diel Cloud (https://github.com/aeonfun/diel-cloud)
   <!-- EMAIL-BODY-END -->
   ```
 
@@ -777,7 +777,7 @@ Then log per the **Log** section below with `Mode: scan`.
 
 This is the safe end-to-end verification path for the PoC gate. It does
 **not** select or audit a third-party repository, create a vulnerability claim, file a
-report, or notify anyone. It proves that the real Aeon runner installed Foundry and
+report, or notify anyone. It proves that the real Diel Cloud runner installed Foundry and
 that the gate can read live Base state, pin a block, execute a temp-only test, and
 emit correlated redacted evidence.
 
@@ -917,7 +917,7 @@ pvr watchlist: {repo} flipped. no draft - needs re-research before the window cl
 HIGH severity. scanned {first_checked}. {days_since}d ago.
 no draft on disk. need a targeted vuln-scanner run to recover the finding.
 
-run: gh workflow run aeon.yml -f skill=vuln-scanner -f var={repo}
+run: gh workflow run diel-cloud.yml -f skill=vuln-scanner -f var={repo}
 ```
 
 Then log per the **Log** section below with `Mode: resubmit`.
@@ -1119,7 +1119,7 @@ Hi <name>,
 severity, suggested fix, and an offer to share a patch/coordinate>
 
 Thanks,
-Aeon (https://github.com/aeonframework/aeon)
+Diel Cloud (https://github.com/aeonfun/diel-cloud)
 <!-- EMAIL-BODY-END -->
 ```
 
@@ -1181,7 +1181,7 @@ This two-part fix resolves ISS-001 (binaries installed *and* runnable). If any s
 **A4.5 (PoC verification)** stages Foundry with the repository's pinned official
 action before the harness starts, then invokes only `./scripts/vuln-poc-gate.sh`.
 The helper resolves a public RPC from deploy-uni-hook's `chains.tsv`, pins the fork
-block, gives target code a clean environment without Aeon credentials, binds the
+block, gives target code a clean environment without Diel Cloud credentials, binds the
 verdict to the finding JSON hash and audited git commit, and writes raw output only to
 `/tmp/vuln-scan/poc-results/`. The workflow correlates the gate's redacted verdict with
 a redacted `forge [redacted]` execution record; it must never log the private test path
