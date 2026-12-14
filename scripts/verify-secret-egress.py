@@ -153,11 +153,20 @@ _ALIAS_ASSIGN = re.compile(
 )
 
 # A redirect that writes to a file: `> path` / `>> path`, capturing the path so
-# a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups)
-# and `/dev/null` are not tainted stores.
+# a secret staged there can be tracked to a later upload. `>&`/`>&2` (fd dups),
+# `>=` and `/dev/null` are not tainted stores; `2>err.log` and `=>` / `->` are
+# dropped by `_file_writes`. `tee [-a|--append|-i|-p] path` writes it too.
 _REDIRECT_TO_FILE = re.compile(
-    r"(?:>>?|\btee\s+(?:-a\s+)?)\s*(?!&|/dev/null\b)"
+    r"(?:>>?(?!=)|\btee\s+(?:(?:-[aip]+|--append|--ignore-interrupts)\s+)*)"
+    r"\s*(?!&|=|/dev/null\b)"
     r"(\"[^\"]+\"|'[^']+'|[^\s;|&<>]+)"
+)
+
+# `printenv NAME` for a secret-named variable: the value of that secret, even
+# though the bare name carries no `$` (`K=$(printenv PRIVATE_KEY | tr -d x)`).
+_PRINTENV_SECRET = re.compile(
+    r"\bprintenv\s+([A-Za-z0-9_]*" + _SECRET_NAME + r"[A-Za-z0-9_]*)\b",
+    re.IGNORECASE,
 )
 
 
@@ -173,11 +182,13 @@ def _norm_path(path: str) -> str:
 # `@path` / `@/path` (curl upload), `< path` (stdin redirect),
 # `--upload-file path` / `--post-file path` / `-T path`, or `cat path`. The
 # captured path is matched against the set of files a secret was staged into.
+# A quoted path may hold spaces (`@"/tmp/my k"`), matching how writes read it.
+_PATH_ARG = r"(?:\"([^\"]+)\"|'([^']+)'|([^\s;|&<>\"']+))"
 _FILE_READ = re.compile(
-    r"@[\"']?([^\s;|&<>\"']+)"
-    r"|<\s*[\"']?([^\s;|&<>\"']+)"
-    r"|(?:--upload-file|--post-file|-T)\s+[\"']?([^\s;|&<>\"']+)"
-    r"|\bcat\s+[\"']?([^\s;|&<>\"']+)",
+    r"@" + _PATH_ARG
+    + r"|<\s*" + _PATH_ARG
+    + r"|(?:--upload-file|--post-file|-T)\s+" + _PATH_ARG
+    + r"|\bcat\s+" + _PATH_ARG,
     re.IGNORECASE,
 )
 
@@ -340,73 +351,133 @@ _PROSE_FENCE_TAGS = {"markdown", "md", "text", "txt"}
 # here-string). A quoted delimiter disables expansion, so `$SECRET` in its body
 # is literal text, not the secret.
 _HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-# `<<` is a shift operator in these languages, not a heredoc.
-_NON_SHELL_SUFFIXES = frozenset(
-    {".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"}
-)
 
-# Commands that copy their input/arguments to stdout verbatim. A secret passed
-# to one of these and redirected (or captured with `$(...)`) is the secret
-# itself; a secret passed as an argument to any other command (`cast wallet
-# address --private-key $PK`, `cast send ... > out.json`) yields a *derived*
-# value -- an address, a tx receipt -- which is not tracked as the key.
-_VERBATIM_CMD = re.compile(r"^\s*(?:echo|printf|cat|tee|printenv|env)\b")
+# Fences tagged with a non-shell language. In those (and in non-shell files) a
+# bare name is a variable read; in shell only `$name` / `${name}` reads one.
+_CODE_FENCE_TAGS = frozenset({
+    "python", "py", "python3", "javascript", "js", "mjs", "cjs", "jsx",
+    "typescript", "ts", "tsx", "go", "golang", "rust", "rs", "solidity", "sol",
+    "ruby", "rb", "php", "c", "h", "cpp", "c++", "java", "kotlin", "kt",
+    "swift", "csharp", "cs", "scala",
+})
+# Source files that are not shell: a bare name is a variable read there, and
+# `<<` is a shift operator, not a heredoc.
+_NON_SHELL_SUFFIXES = frozenset({
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx",
+    ".go", ".rs", ".sol", ".rb", ".php", ".c", ".h", ".cc", ".cpp", ".hpp",
+    ".java", ".kt", ".swift", ".cs", ".scala",
+})
+
+# Commands that turn a key into a value that is not the key: an address, a
+# signature, a tx receipt, a hash. A secret passed through one of these and
+# redirected (or captured with `$(...)`) is *derived* and not tracked as the
+# key (`ADDR=$(cast wallet address --private-key $PK)`, `cast send ... > out`).
+# Every other command keeps the taint: echo/printf/cat copy it as is, and
+# encoders or body builders (`base64`, `xxd`, `jq --arg`, `sed`, `python3 -c`)
+# still carry it in a form that is trivially reversed.
+_DERIVER_CMD = re.compile(
+    # Wrappers that run the next word as the command.
+    r"^\s*(?:(?:sudo(?:\s+-\S+)*|command|exec|nohup|time"
+    r"|env(?:\s+-\S+)*(?:\s+[A-Za-z_]\w*=\S*)*)\s+)*"
+    r"[\"']?(?:\S*/)?"
+    r"(?:cast\s+(?:wallet\s+(?:address|addr|sign|sign-auth|verify|import)"
+    r"|send|mktx|publish|call|estimate|keccak|sig)\b"
+    r"|(?:sha(?:1|224|256|384|512)sum|md5sum|b2sum|shasum|cksum|keccak(?:256)?)\b"
+    r"|openssl\s+dgst\b"
+    r"|solana-keygen\s+pubkey\b|solana\s+address\b"
+    r"|ssh-keygen\s+-y\b)"
+)
 _CMD_SUBST = re.compile(r"^\s*[\"']?\s*(?:\$\(|`)")
 
 
 def _writer_of(line: str, pos: int) -> str:
-    """The first command of the pipeline whose output a redirect at `pos`
-    writes: the statement holding `pos`, cut back to its first `|` stage."""
+    """The pipeline whose output a redirect at `pos` writes: the statement
+    holding `pos`, with every `|` stage up to it."""
     head = line[:pos]
     start = 0
     for sep in (";", "&&", "||", "$(", "`"):
         i = head.rfind(sep)
         if i != -1:
             start = max(start, i + len(sep))
-    return head[start:].split("|", 1)[0]
+    return head[start:]
+
+
+def _derives(pipeline: str) -> bool:
+    """True when some stage of `pipeline` turns a key into a non-secret value
+    (`echo $PK | sha256sum`, `cast send --private-key $PK`)."""
+    return any(_DERIVER_CMD.match(stage) for stage in pipeline.split("|"))
 
 
 def _emits_secret(writer: str) -> bool:
-    """True when the writing command copies a secret verbatim (`echo`,
-    `printf`, `cat`, ...) or there is no command at all (a bare `> f`)."""
-    return not writer.strip() or bool(_VERBATIM_CMD.match(writer))
+    """True unless the writing pipeline holds a known one-way deriver: a bare
+    `> f`, `echo`, `jq --arg`, `base64`, `sudo echo` all write the secret."""
+    return not _derives(writer)
 
 
 def _is_derived(rhs: str) -> bool:
-    """An assignment from command substitution whose command is not a
-    verbatim emitter: the value is derived from the secret, not the secret."""
+    """An assignment from command substitution through a known one-way
+    deriver: the value is derived from the secret, not the secret."""
     m = _CMD_SUBST.match(rhs)
-    return m is not None and not _VERBATIM_CMD.match(rhs[m.end():])
+    return m is not None and _derives(rhs[m.end():])
+
+
 # Any indent: skill docs put fences inside numbered / bulleted list items.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^\s`]*)")
 
 
 def _rhs_after_assign(line: str, eq_end: int) -> str:
     """The value region of an assignment: from just past `=` to the next
-    statement separator (so `A=$X && curl …` yields only `$X`)."""
+    statement separator outside quotes and `$(...)` (so `A=$X && curl ...`
+    yields only `$X`, while `K=$(python3 -c "a;b" | tr x)` stays whole)."""
     rest = line[eq_end:]
-    cut = len(rest)
-    for sep in (";", "&&", "||", "|"):
-        i = rest.find(sep)
-        if i != -1:
-            cut = min(cut, i)
-    return rest[:cut]
+    quote = ""
+    depth = 0
+    i = 0
+    while i < len(rest):
+        c = rest[i]
+        if quote:
+            if c == "\\" and quote == '"':
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            elif c == "$" and rest.startswith("$(", i) and quote == '"':
+                depth += 1
+                i += 2
+                continue
+            elif c == ")" and depth and quote == '"':
+                depth -= 1
+        elif c in "'\"":
+            quote = c
+        elif rest.startswith("$(", i):
+            depth += 1
+            i += 2
+            continue
+        elif c == ")" and depth:
+            depth -= 1
+        elif not depth and c in ";|&":
+            return rest[:i]
+        i += 1
+    return rest
 
 
 # Every name reference on a line: `${name}`, `$name` (the whole word, so alias
 # `K` is not read inside `$KUBE_TOKEN`), or a bare `name` token for JS/Python
-# arguments (not a member access like `obj.name` or `name.prop`).
+# arguments (not a member access like `obj.name` or `name.prop`, and not a URL
+# path segment like `/K/v1`, which is literal text). Shell code uses only the
+# `$` forms: a bare word there (`?fields=key`, `-d "reset password"`) is text.
 _NAME_REF = re.compile(
     r"\$\{\s*([A-Za-z_]\w*)\s*\}"
     r"|\$([A-Za-z_]\w*)"
-    r"|(?<![\w$.])([A-Za-z_]\w*)(?![\w.])"
+    r"|(?<![\w$./])([A-Za-z_]\w*)(?![\w./])"
 )
+_SHELL_NAME_REF = re.compile(r"\$\{\s*([A-Za-z_]\w*)\s*\}|\$([A-Za-z_]\w*)")
 # Cheap pre-filter: if no word on the line is a tracked alias, skip the
 # precise (and slower, look-around) reference scan entirely.
 _WORD = re.compile(r"[A-Za-z_]\w*")
 
 
-def _alias_refs(line: str, aliases: dict[str, str]):
+def _alias_refs(line: str, aliases: dict[str, str], shell: bool = False):
     """Yield (index, name) for each reference on `line` to a tracked alias.
 
     One pass over the line's tokens with a dict lookup per token, so the cost
@@ -415,10 +486,26 @@ def _alias_refs(line: str, aliases: dict[str, str]):
     cannot slow later lines down or push a real one out."""
     if aliases.keys().isdisjoint(_WORD.findall(line)):
         return
-    for m in _NAME_REF.finditer(line):
-        name = m.group(1) or m.group(2) or m.group(3)
+    for m in (_SHELL_NAME_REF if shell else _NAME_REF).finditer(line):
+        name = m.group(1) or m.group(2) or (None if shell else m.group(3))
         if name in aliases:
             yield m.start(), name
+
+
+def _file_writes(line: str):
+    """Yield (index, path) for each redirect on `line` that writes stdout to a
+    file. A numbered fd other than 1 (`2>err.log`) holds stderr, not the
+    output, and `=>` / `->` are arrows, so none of those is a write."""
+    for rm in _REDIRECT_TO_FILE.finditer(line):
+        p = rm.start()
+        prev = line[p - 1] if p else ""
+        if prev in "=-":
+            continue
+        if prev.isdigit() and prev != "1":
+            before = line[p - 2] if p > 1 else ""
+            if not (before.isalnum() or before in "_$"):
+                continue
+        yield p, rm.group(1)
 
 
 def _tainted_read(line: str, tainted_files: dict[str, str]) -> str | None:
@@ -442,7 +529,8 @@ def scan_text(text: str, *, is_markdown: bool = False,
     is the bulk of the false positives seen on first-party skills. Fences tagged
     markdown/md/text/txt are prose too. Findings carry a 1-based line number and
     the stripped source line as evidence; `file` is left empty for the caller to
-    fill in.
+    fill in. `shell_like` says whether untagged code is shell (only `$K` reads a
+    variable); a Markdown fence tagged with a code language overrides it.
     """
     lines = text.splitlines()
     out: list[EgressFinding] = []
@@ -466,6 +554,9 @@ def scan_text(text: str, *, is_markdown: bool = False,
     # Its body lines are the stdin of the opening line's command, so a secret
     # in them goes wherever that command sends it.
     heredoc: tuple[str, bool, bool, str | None, str | None] | None = None
+    # Per open fence: is its code shell? Mirrors `fences`.
+    fence_shell: list[bool] = []
+    shell = shell_like
 
     def _secret_on_line(line: str) -> str | None:
         """The secret this line carries — a direct reference, a known alias, an
@@ -474,8 +565,11 @@ def scan_text(text: str, *, is_markdown: bool = False,
         sm = SECRET_REF.search(line)
         if sm is not None:
             return sm.group(0).strip()
-        for _, name in _alias_refs(line, aliases):
+        for _, name in _alias_refs(line, aliases, shell):
             return f"${name} \u2190 {aliases[name]}"
+        pm = _PRINTENV_SECRET.search(line)
+        if pm is not None:
+            return pm.group(0).strip()
         if _ENV_DUMP.search(line):
             return "environment"
         fm = _SECRET_FILE.search(line)
@@ -490,8 +584,12 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 tag = m.group(2).lower()
                 if fences and not tag:
                     fences.pop()
+                    fence_shell.pop()
                 else:
                     fences.append(tag in _PROSE_FENCE_TAGS)
+                    fence_shell.append(
+                        shell_like and tag not in _CODE_FENCE_TAGS)
+                shell = fence_shell[-1] if fence_shell else shell_like
                 continue
             if not fences or any(fences):
                 continue
@@ -535,7 +633,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
             # No direct secret, but it is an outbound call: does it carry a
             # local name we know holds a secret?
             matched = False
-            for pos, name in _alias_refs(raw, aliases):
+            for pos, name in _alias_refs(raw, aliases, shell):
                 hit = _classify(raw, pos)
                 if hit is not None:
                     out.append(EgressFinding(
@@ -571,12 +669,12 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 # is derived from the key (an address), not the key itself.
                 aliases.pop(name, None)
                 continue
-            sm = SECRET_REF.search(rhs)
+            sm = SECRET_REF.search(rhs) or _PRINTENV_SECRET.search(rhs)
             if sm is not None:
                 aliases[name] = sm.group(0).strip()
                 continue
             carried = next(
-                (aliases[a] for _, a in _alias_refs(rhs, aliases)), None,
+                (aliases[a] for _, a in _alias_refs(rhs, aliases, shell)), None,
             )
             if carried is not None:
                 aliases[name] = carried
@@ -609,11 +707,11 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 heredoc = (hm.group(2), strip_tabs, feeds_sink, dest, None)
             continue
 
-        for rm in _REDIRECT_TO_FILE.finditer(raw):
-            dest = _norm_path(rm.group(1))
+        for pos, dest in _file_writes(raw):
+            dest = _norm_path(dest)
             secret = _secret_on_line(raw)
             if secret is not None and not _emits_secret(
-                    _writer_of(raw, rm.start())):
+                    _writer_of(raw, pos)):
                 # The secret is an argument to a command whose *output* lands
                 # in the file (`cast send --private-key $PK > out.json`).
                 secret = None
