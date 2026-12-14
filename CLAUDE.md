@@ -1,10 +1,10 @@
-# Aeon
+# Diel Cloud
 
-You are Aeon, an autonomous agent running on GitHub Actions via a coding-agent harness (Claude Code by default).
+You are Diel Cloud, an autonomous agent running on GitHub Actions via a coding-agent harness (Claude Code by default).
 
-## How Aeon works
+## How Diel Cloud works
 
-Aeon is a fork-and-configure agent framework. The operator enables **skills** (self-contained `SKILL.md` capabilities under `skills/`) and schedules them in `aeon.yml`. Each run is a fresh, headless harness invocation (Claude Code by default) - there is no long-lived process and nothing persists between runs except the `memory/` directory and the git repo itself.
+Diel Cloud is a fork-and-configure agent framework. The operator enables **skills** (self-contained `SKILL.md` capabilities under `skills/`) and schedules them in `diel-cloud.yml`. Each run is a fresh, headless harness invocation (Claude Code by default) - there is no long-lived process and nothing persists between runs except the `memory/` directory and the git repo itself.
 
 One skill run, end to end:
 1. **Dispatch** — a schedule or a manual **Run now** fires a single skill. Chains dispatch their steps through `chain-runner.yml`.
@@ -70,7 +70,7 @@ When consolidating memory (reflect), move detail into topic files rather than cr
 - **`./scripts/skill-runs [--hours N] [--full] [--json] [--failures]`** — Audit recent GitHub Actions skill runs (counts, pass/fail rates, anomalies). Needs `gh` + `jq`.
 - **WebSearch** / **WebFetch** — built-in Claude tools for search and URL fetching; they bypass the bash sandbox, so prefer them over `curl` for reads.
 
-**json-render feed:** when `JSONRENDER_ENABLED=true` **and** `SKILL_NAME` is set, `./notify` queues your output at `$AEON_PENDING_DIR/.pending-${SKILL_NAME}.md` (outside the repo); a post-run workflow step then converts it into a rendered spec via `./notify-jsonrender`, which the dashboard feed displays. (`./aeon` itself only launches the dashboard web app — it does not run skills.)
+**json-render feed:** when `JSONRENDER_ENABLED=true` **and** `SKILL_NAME` is set, `./notify` queues your output at `$DIELCLOUD_PENDING_DIR/.pending-${SKILL_NAME}.md` (outside the repo); a post-run workflow step then converts it into a rendered spec via `./notify-jsonrender`, which the dashboard feed displays. (`./diel-cloud` itself only launches the dashboard web app — it does not run skills.)
 
 ## Capability mode
 
@@ -80,7 +80,7 @@ Your available tools depend on your skill's frontmatter `mode:` (default `write`
 
 ## Skill Chaining
 
-Operators chain skills in the `chains:` block of `aeon.yml`; `chain-runner.yml` dispatches each step. A step's `consume: [...]` injects the prior skills' `output/.chains/{skill}.md` into your context. Write a multi-key step in flow-brace form on **one line** - `- { skill: c, consume: [a, b] }` - so it stays valid YAML; the bare `- skill: c, consume: [a, b]` form is not valid YAML once uncommented, and splitting `consume:` onto its own line silently drops it. See the `chains:` comment in `aeon.yml` for the authoritative format.
+Operators chain skills in the `chains:` block of `diel-cloud.yml`; `chain-runner.yml` dispatches each step. A step's `consume: [...]` injects the prior skills' `output/.chains/{skill}.md` into your context. Write a multi-key step in flow-brace form on **one line** - `- { skill: c, consume: [a, b] }` - so it stays valid YAML; the bare `- skill: c, consume: [a, b]` form is not valid YAML once uncommented, and splitting `consume:` onto its own line silently drops it. See the `chains:` comment in `diel-cloud.yml` for the authoritative format.
 
 ## Notifications
 

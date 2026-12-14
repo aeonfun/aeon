@@ -24,7 +24,7 @@ bin/new-from-template crypto-tracker my-token-watcher \
   --var ALERT_THRESHOLD_PCT=10
 ```
 
-That copies `templates/crypto-tracker/SKILL.md` → `skills/my-token-watcher/SKILL.md`, replaces every `[REPLACE: TOKEN_SYMBOL]` etc. with your value, and registers a disabled entry in `aeon.yml` so you can enable it from the dashboard or CLI when you're ready.
+That copies `templates/crypto-tracker/SKILL.md` → `skills/my-token-watcher/SKILL.md`, replaces every `[REPLACE: TOKEN_SYMBOL]` etc. with your value, and registers a disabled entry in `diel-cloud.yml` so you can enable it from the dashboard or CLI when you're ready.
 
 If you don't pass `--var` flags, the script copies the file verbatim and prints the list of tokens that still need replacement before the skill will run cleanly.
 

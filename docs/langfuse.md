@@ -5,7 +5,7 @@ title: Langfuse Observability
 
 # Langfuse Observability (optional)
 
-Aeon can stream every Claude Code run to a [Langfuse](https://langfuse.com) project
+Diel Cloud can stream every Claude Code run to a [Langfuse](https://langfuse.com) project
 as a **trace** — the LLM requests (model, tokens, cost, latency), the tool calls,
 and, when content logging is on, the prompts and each run's final reply. It is
 **opt-in and no-op**: set two secrets and traces start appearing; leave them unset
@@ -48,7 +48,7 @@ scorer, the json-render feed convert, and the conversational-reply poller
 
 For a claude run, run-harness also sends one **root span** per call itself
 (`harness-adapter/lib/otel-span.sh`, OTLP/JSON over curl, after the run, also
-when the run fails). It carries the trace name (`aeon:<component>:<skill>`), tags
+when the run fails). It carries the trace name (`diel-cloud:<component>:<skill>`), tags
 `skill:<name>` and `component:<name>`, and one `usage <model>` GENERATION per
 model with the run's real token counts from the envelope's `modelUsage`.
 Langfuse prices those from its own model table, so traces, sessions and the cost
@@ -74,7 +74,7 @@ values) become `REDACTED`. `LANGFUSE_LOG_CONTENT=0` sends no reply. The usage
 rows never carry it.
 
 The json-render feed convert (`scripts/notify-jsonrender.sh`) calls `claude -p`
-outside run-harness, but sends the same root span (`aeon:feed:<skill>`) and usage
+outside run-harness, but sends the same root span (`diel-cloud:feed:<skill>`) and usage
 rows through `harness-adapter/lib/otel-span.sh`. It runs with no tools
 (`--tools ""`) from an empty scratch directory, so it loads only its own system
 prompt and the note, not the tool schemas or the repo `CLAUDE.md`.
@@ -83,12 +83,12 @@ prompt and the note, not the tool schemas or the repo `CLAUDE.md`.
 subscription OAuth token, Claude Code starts its span exporter only after a
 remote managed settings fetch while its first turn does not wait, so the
 interaction span used to start on a no-op tracer and every span became its own
-one-span trace (seen on every aeon-agent run from Claude Code 2.1.287 on; an
+one-span trace (seen on every Diel Cloud agent run from Claude Code 2.1.287 on; an
 instance with an MCP server was spared because connecting it delays the first
 turn). The claude adapter therefore holds the first turn about 1s with a
-`SessionStart` hook while tracing is on. Set `AEON_OTEL_STARTUP_DELAY=0` to drop it.
+`SessionStart` hook while tracing is on. Set `DIELCLOUD_OTEL_STARTUP_DELAY=0` to drop it.
 
-The trace id comes from the run (`AEON_LF_TRACE_ID`, set by `langfuse-otel.sh`),
+The trace id comes from the run (`DIELCLOUD_LF_TRACE_ID`, set by `langfuse-otel.sh`),
 so the scorer step can post its 1-5 grade to the skill run's trace with
 `scripts/langfuse-score.sh`: a NUMERIC `quality` score (comment = the judge's
 assessment) plus one CATEGORICAL `quality_flag` per flag. Non-claude runs get the
@@ -107,8 +107,8 @@ something useful:
 | Handle | Value | Use |
 |---|---|---|
 | environment | `production` on the default branch, `branch` on any other branch (verify runs), `local` outside Actions; `LANGFUSE_TRACING_ENVIRONMENT` overrides | keep test runs out of the production view |
-| userId | the skill (`aeon:<component>` without one) | the Users page is a per-skill table of traces, tokens and cost |
-| release | `canon-<sha7>` of aeon-update's `baseline_sha`, else the short `GITHUB_SHA` | before and after a canon sync |
+| userId | the skill (`diel-cloud:<component>` without one) | the Users page is a per-skill table of traces, tokens and cost |
+| release | `canon-<sha7>` of diel-cloud-update's `baseline_sha`, else the short `GITHUB_SHA` | before and after a canon sync |
 | version | first 7 chars of the skill's `SKILL.md` blob hash (root span and usage rows) | a skill edit shows up as a new version |
 | tags | `skill:<name>`, `component:<name>`, `gateway:<provider>` for a claude run, `failover` on a failover attempt, `status:error` on a failed run | filter and group cost by skill or provider |
 
@@ -138,7 +138,7 @@ When the claude gateway cascade fails over, both attempts land in the same
 trace: each root span and its usage rows carry metadata `gateway` (the provider)
 and `gateway_attempt` (1 = first route), and a failover attempt's status message
 ends `(failover to <provider>)`. A failover attempt waits out 429s for at most
-`AEON_FAILOVER_MAX_WAIT_MS` (default 2 min) per request, so a dead fallback key
+`DIELCLOUD_FAILOVER_MAX_WAIT_MS` (default 2 min) per request, so a dead fallback key
 fails in minutes with its 429 in the trace instead of hanging to the 1800 s run
 timeout. The saved error (cron state, `run_ok` comment) names each attempt, e.g.
 `claude: You've hit your weekly limit ... | glm: API Error: 429 ...`.
@@ -193,7 +193,7 @@ additionally requires the `nodejs_compat` flag, already set in its `wrangler.tom
    gh variable set LANGFUSE_HOST --body 'https://langfuse.internal.example.com'
    ```
 
-That's it — the next run appears in Langfuse. Every `claude -p` in one Aeon run
+That's it — the next run appears in Langfuse. Every `claude -p` in one Diel Cloud run
 (the skill-run, the post-run scorer, the feed convert) is grouped into a single
 Langfuse **session** keyed by the GitHub run id (`langfuse.session.id`), so you
 see the whole run in one place rather than one session per process.

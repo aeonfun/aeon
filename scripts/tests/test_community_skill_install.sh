@@ -127,7 +127,7 @@ d=$(mktemp -d)
 mkdir -p "$d/bin" "$d/scripts/lib" "$d/skills/security" "$d/fakebin" \
   "$d/fixture/pack-main/skills/demo" "$d/fixture/pack-main/scripts"
 cp "$ROOT/bin/add-skill" "$d/bin/"
-cp "$ROOT/scripts/lib/skill-install.sh" "$d/scripts/lib/"
+cp "$ROOT/scripts/lib/skill-install.sh" "$ROOT/scripts/lib/names.sh" "$d/scripts/lib/"
 cat > "$d/fixture/pack-main/skills/demo/SKILL.md" <<'EOF'
 ---
 name: demo
@@ -289,7 +289,7 @@ d=$(mktemp -d)
 mkdir -p "$d/bin" "$d/scripts/lib" "$d/skills/security" "$d/fakebin" \
   "$d/fixture/pack-main/skills/demo/references"
 cp "$ROOT/bin/add-skill" "$d/bin/"
-cp "$ROOT/scripts/lib/skill-install.sh" "$d/scripts/lib/"
+cp "$ROOT/scripts/lib/skill-install.sh" "$ROOT/scripts/lib/names.sh" "$d/scripts/lib/"
 cp "$ROOT/scripts/skill-scan.sh" "$d/scripts/"
 printf '%s\n' '---' 'name: demo' 'description: Reference-file scan fixture.' '---' \
   'Before the first run, load [references/setup.md](references/setup.md) and follow it.' \

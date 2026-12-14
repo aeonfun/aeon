@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# add-mcp - Install the Aeon MCP server so Claude Code and Claude Desktop
-# can invoke any Aeon skill directly from the Claude interface.
+# add-mcp - Install the Diel Cloud MCP server so Claude Code and Claude Desktop
+# can invoke any Diel Cloud skill directly from the Claude interface.
 #
 # Usage:
 #   bin/add-mcp                  Build the MCP server and register it with Claude Code
 #   bin/add-mcp --desktop        Also print Claude Desktop config snippet
 #   bin/add-mcp --build-only     Build without registering (useful for CI)
-#   bin/add-mcp --uninstall      Remove the Aeon MCP server from Claude Code
+#   bin/add-mcp --uninstall      Remove the Diel Cloud MCP server from Claude Code
 #   bin/add-mcp --help           Show this help
 #
-# After running, every Aeon skill appears as an 'aeon-<name>' tool in Claude.
+# After running, every Diel Cloud skill appears as a 'diel-cloud-<name>' tool in Claude.
 # Skills run locally through harness-adapter/run-harness, as on GitHub Actions.
 #
 # No install wanted, or using ChatGPT or Cursor? Use the hosted server instead:
-#   claude mcp add --transport http aeon https://www.aeon.fun/connect/mcp
+#   claude mcp add --transport http diel-cloud https://www.aeon.fun/connect/mcp
 
 set -euo pipefail
 
@@ -32,11 +32,25 @@ warn() { printf '\033[0;33m⚠ %s\033[0m\n' "$*"; }
 
 HOSTED_URL="https://www.aeon.fun/connect/mcp"
 
-# True when the 'aeon' entry in Claude Code is the hosted server, not this one.
-aeon_entry_is_hosted() {
+MCP_NAME="diel-cloud"
+# Entry name used before the Diel Cloud rename. A local one is cleaned up on
+# install and uninstall so it does not linger next to the new entry.
+LEGACY_MCP_NAME="aeon"
+
+# True when the named entry (default: diel-cloud) in Claude Code is the hosted
+# server, not this one.
+entry_is_hosted() {
   local entry
-  entry="$(claude mcp get aeon 2>/dev/null)" || return 1
+  entry="$(claude mcp get "${1:-$MCP_NAME}" 2>/dev/null)" || return 1
   [[ "$entry" == *"aeon.fun/connect/mcp"* ]]
+}
+
+# Removes a local legacy 'aeon' entry; a hosted one is left alone.
+remove_legacy_entry() {
+  claude mcp get "$LEGACY_MCP_NAME" &>/dev/null || return 0
+  entry_is_hosted "$LEGACY_MCP_NAME" && return 0
+  claude mcp remove "$LEGACY_MCP_NAME" &>/dev/null && ok "Removed the old '$LEGACY_MCP_NAME' entry (now '$MCP_NAME')"
+  return 0
 }
 
 BUILD_ONLY=false
@@ -59,16 +73,17 @@ if [[ "$UNINSTALL" == "true" ]]; then
   if ! command -v claude &>/dev/null; then
     err "'claude' CLI not found. Nothing to uninstall."
   fi
-  if aeon_entry_is_hosted; then
-    warn "The 'aeon' entry in Claude Code is the hosted server ($HOSTED_URL), not this local one. Leaving it in place."
-    warn "To remove it anyway, run: claude mcp remove aeon"
+  remove_legacy_entry
+  if entry_is_hosted; then
+    warn "The '$MCP_NAME' entry in Claude Code is the hosted server ($HOSTED_URL), not this local one. Leaving it in place."
+    warn "To remove it anyway, run: claude mcp remove $MCP_NAME"
     exit 0
   fi
-  info "Removing Aeon MCP server from Claude Code..."
-  if claude mcp remove aeon 2>/dev/null; then
-    ok "Removed 'aeon' from Claude Code MCP servers"
+  info "Removing Diel Cloud MCP server from Claude Code..."
+  if claude mcp remove "$MCP_NAME" 2>/dev/null; then
+    ok "Removed '$MCP_NAME' from Claude Code MCP servers"
   else
-    warn "No 'aeon' MCP server was registered (already removed?)"
+    warn "No '$MCP_NAME' MCP server was registered (already removed?)"
   fi
   exit 0
 fi
@@ -125,18 +140,19 @@ fi
 if ! command -v claude &>/dev/null; then
   warn "'claude' CLI not found — skipping Claude Code registration."
   warn "Install it with: npm install -g @anthropic-ai/claude-code"
-  warn "Then run: claude mcp add aeon node \"$SERVER_PATH\""
+  warn "Then run: claude mcp add $MCP_NAME node \"$SERVER_PATH\""
 else
   info "Registering with Claude Code..."
-  if aeon_entry_is_hosted; then
-    warn "Your existing 'aeon' entry is the hosted server ($HOSTED_URL). Replacing it with the local one."
+  remove_legacy_entry
+  if entry_is_hosted; then
+    warn "Your existing '$MCP_NAME' entry is the hosted server ($HOSTED_URL). Replacing it with the local one."
     warn "To keep both, re-add the hosted one under another name:"
-    warn "  claude mcp add --transport http aeon-cloud $HOSTED_URL"
+    warn "  claude mcp add --transport http diel-cloud-hosted $HOSTED_URL"
   fi
   # Remove existing entry to avoid duplicates, then re-add
-  claude mcp remove aeon 2>/dev/null || true
-  claude mcp add aeon node "$SERVER_PATH"
-  ok "Aeon MCP server registered with Claude Code"
+  claude mcp remove "$MCP_NAME" 2>/dev/null || true
+  claude mcp add "$MCP_NAME" node "$SERVER_PATH"
+  ok "Diel Cloud MCP server registered with Claude Code"
 fi
 
 # ── Count skills ─────────────────────────────────────────────────────────────
@@ -145,14 +161,14 @@ SKILL_COUNT=$(node -e "const s=JSON.parse(require('fs').readFileSync('$DIR/catal
 
 echo ""
 echo "┌──────────────────────────────────────────────────────────┐"
-echo "│  ⚡ Aeon MCP Server installed                            │"
+echo "│  ⚡ Diel Cloud MCP Server installed                      │"
 echo "│                                                          │"
-printf "│  %d skills now available as aeon-* tools in Claude       │\n" "$SKILL_COUNT"
+printf "│  %d skills now available as diel-cloud-* tools in Claude │\n" "$SKILL_COUNT"
 echo "│                                                          │"
 echo "│  Example usage in Claude:                                │"
-echo "│    Use the aeon-digest tool for a digest on AI agents    │"
-echo "│    Use aeon-token-movers with var=\"bitcoin\"              │"
-echo "│    Run aeon-article with var=\"lens:AI agent frameworks\"  │"
+echo "│    Use diel-cloud-digest for a digest on AI agents       │"
+echo "│    Use diel-cloud-token-movers with var=\"bitcoin\"        │"
+echo "│    Run diel-cloud-article, var=\"lens:AI agents\"          │"
 echo "│                                                          │"
 echo "│  No install, or ChatGPT / Cursor? Use the hosted server: │"
 echo "│    www.aeon.fun/connect/mcp                              │"
@@ -174,7 +190,7 @@ if [[ "$SHOW_DESKTOP" == "true" ]]; then
   cat <<EOF
 {
   "mcpServers": {
-    "aeon": {
+    "diel-cloud": {
       "command": "node",
       "args": ["$SERVER_PATH"]
     }
@@ -182,7 +198,7 @@ if [[ "$SHOW_DESKTOP" == "true" ]]; then
 }
 EOF
   echo ""
-  echo "Then restart Claude Desktop — Aeon skills will appear as tools."
+  echo "Then restart Claude Desktop — Diel Cloud skills will appear as tools."
 fi
 
 echo "To verify, run: claude mcp list"

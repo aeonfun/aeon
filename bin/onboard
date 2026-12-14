@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# onboard - Validate that this Aeon instance is set up correctly (read-only).
+# onboard - Validate that this Diel Cloud instance is set up correctly (read-only).
 #
 # Runs a series of checks against the local repo and (when authenticated to gh)
 # the remote secrets/workflows. Prints a colored checklist with a one-line fix
-# instruction for every gap. Changes nothing; ./aeon init is the fixer.
+# instruction for every gap. Changes nothing; ./diel-cloud init is the fixer.
 #
 # Usage:
 #   bin/onboard                  Run every check, print summary, exit 0/1
@@ -20,6 +20,17 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/lib/names.sh
+. "$ROOT/scripts/lib/names.sh"
+# Config file: diel-cloud.yml, or a legacy aeon.yml while it is still there.
+CONFIG_YML="$(DIELCLOUD_NAMES_QUIET=1 dielcloud_config_path "$ROOT")"
+CONFIG_NAME="$(basename "$CONFIG_YML")"
+# Runner workflow: diel-cloud.yml; a fork that has not synced the rename yet
+# only has the old aeon.yml.
+RUNNER_WF="diel-cloud.yml"
+if [[ ! -f ".github/workflows/$RUNNER_WF" && -f ".github/workflows/aeon.yml" ]]; then
+  RUNNER_WF="aeon.yml"
+fi
 
 REMOTE=false
 QUIET=false
@@ -116,7 +127,7 @@ has_secret() {
 # --- header ----------------------------------------------------------------
 
 if [[ "$JSON" != "true" && "$QUIET" != "true" ]]; then
-  printf "\n${C_BOLD}Aeon onboarding check${C_RESET}"
+  printf "\n${C_BOLD}Diel Cloud onboarding check${C_RESET}"
   if [[ -n "$REPO_SLUG" ]]; then
     printf " ${C_DIM}— %s${C_RESET}" "$REPO_SLUG"
   fi
@@ -128,11 +139,11 @@ fi
 case "$(printf '%s' "$REPO_SLUG" | tr '[:upper:]' '[:lower:]')" in
   "")
     emit fail "instance repo" "no GitHub remote (origin)" \
-      "./aeon init  (creates your repo from the aeonfun/aeon template and points this folder at it), or set up in the browser: https://www.aeon.fun/connect"
+      "./diel-cloud init  (creates your repo from the aeonfun/diel-cloud template and points this folder at it), or set up in the browser: https://www.aeon.fun/connect"
     ;;
-  aeonfun/aeon|aaronjmars/aeon)
+  aeonfun/aeon|aeonfun/diel-cloud|aaronjmars/aeon)
     emit fail "instance repo" "origin is $REPO_SLUG, the shared template - not your own instance" \
-      "./aeon init  (creates your repo from the template; secrets and runs then land on yours), or set up in the browser: https://www.aeon.fun/connect"
+      "./diel-cloud init  (creates your repo from the template; secrets and runs then land on yours), or set up in the browser: https://www.aeon.fun/connect"
     ;;
   *)
     emit pass "instance repo" "$REPO_SLUG" ""
@@ -151,30 +162,30 @@ esac
 
 # --- 1. workflow files exist ----------------------------------------------
 
-for wf in aeon.yml messages.yml chain-runner.yml; do
+for wf in "$RUNNER_WF" messages.yml chain-runner.yml; do
   if [[ -f ".github/workflows/$wf" ]]; then
     emit pass "workflow .github/workflows/$wf" "present" ""
   else
     emit fail "workflow .github/workflows/$wf" "missing" \
-      "Re-sync from upstream: git remote add upstream https://github.com/aeonfun/aeon.git && git fetch upstream && git checkout upstream/main -- .github/workflows/$wf"
+      "Re-sync from upstream: git remote add upstream https://github.com/aeonfun/diel-cloud.git && git fetch upstream && git checkout upstream/main -- .github/workflows/$wf"
   fi
 done
 
-# --- 2. aeon.yml structure -------------------------------------------------
+# --- 2. config structure (diel-cloud.yml) ----------------------------------
 
-if [[ -f aeon.yml ]]; then
-  enabled_count=$(grep -cE '^\s*[a-z][a-z0-9_-]+: \{ *enabled: true' aeon.yml || true)
+if [[ -f "$CONFIG_YML" ]]; then
+  enabled_count=$(grep -cE '^\s*[a-z][a-z0-9_-]+: \{ *enabled: true' "$CONFIG_YML" || true)
   enabled_count=${enabled_count//[!0-9]/}
   : "${enabled_count:=0}"
   if [[ "$enabled_count" -ge 1 ]]; then
-    emit pass "aeon.yml" "$enabled_count skill(s) enabled" ""
+    emit pass "$CONFIG_NAME" "$enabled_count skill(s) enabled" ""
   else
-    emit warn "aeon.yml" "no skills enabled" \
-      "Open aeon.yml and flip 'enabled: false' → 'enabled: true' on at least one skill (heartbeat is enabled by default in the template)."
+    emit warn "$CONFIG_NAME" "no skills enabled" \
+      "Open $CONFIG_NAME and flip 'enabled: false' → 'enabled: true' on at least one skill (heartbeat is enabled by default in the template)."
   fi
 else
-  emit fail "aeon.yml" "missing" \
-    "Restore from upstream: git checkout upstream/main -- aeon.yml"
+  emit fail "$CONFIG_NAME" "missing" \
+    "Restore from upstream: git checkout upstream/main -- $CONFIG_NAME"
 fi
 
 # --- STRATEGY.md (north-star imported into every run) ----------------------
@@ -215,7 +226,7 @@ fi
 # harness-adapter/gateways.json - so a gateway-only setup (OpenRouter, Bankr, ...)
 # passes instead of being told it has no Anthropic key.
 
-HARNESS="$(grep -E '^harness:' aeon.yml 2>/dev/null | head -1 | sed 's/^harness:[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"' " || true)"
+HARNESS="$(grep -E '^harness:' "$CONFIG_YML" 2>/dev/null | head -1 | sed 's/^harness:[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"' " || true)"
 HARNESS="${HARNESS:-claude}"
 MANIFEST="harness-adapter/harnesses.json"
 GATEWAYS="harness-adapter/gateways.json"
@@ -226,8 +237,8 @@ if ! command -v jq >/dev/null 2>&1 || [[ ! -f "$MANIFEST" ]]; then
 else
   # resolve-harness.sh runs an unknown harness name as claude, so check claude.
   if ! jq -e --arg h "$HARNESS" '.harnesses[] | select(.id == $h)' "$MANIFEST" >/dev/null 2>&1; then
-    emit warn "harness" "aeon.yml harness '$HARNESS' is not a known harness, so runs fall back to claude" \
-      "Set harness: to one of $(jq -r '[.harnesses[].id] | join(", ")' "$MANIFEST") (./aeon config set harness <name>)."
+    emit warn "harness" "$CONFIG_NAME harness '$HARNESS' is not a known harness, so runs fall back to claude" \
+      "Set harness: to one of $(jq -r '[.harnesses[].id] | join(", ")' "$MANIFEST") (./diel-cloud config set harness <name>)."
     HARNESS=claude
   fi
   # "<SECRET>\t<label>" for every credential that can run this harness, in order.
@@ -252,13 +263,13 @@ else
       emit pass "model credential" "$HARNESS via $found" ""
     else
       first_cmd="$(jq -r --arg h "$HARNESS" '[.harnesses[] | select(.id == $h) | (.credentials // [])[] | select(.aeon_cmd != null)][0]
-        | if . == null then "./aeon auth --harness \($h)" else "\(.aeon_cmd)  (get one: \(.get_url))" end' "$MANIFEST")"
+        | if . == null then "./diel-cloud auth --harness \($h)" else "\(.aeon_cmd)  (get one: \(.get_url))" end' "$MANIFEST")"
       or_hint=""
       if grep -q "^OPENROUTER_API_KEY"$'\t' <<<"$cand"; then
-        or_hint="  One OpenRouter key also works: ./aeon secrets set OPENROUTER_API_KEY --stdin"
+        or_hint="  One OpenRouter key also works: ./diel-cloud secrets set OPENROUTER_API_KEY --stdin"
       fi
       emit fail "model credential" "no credential for the $HARNESS harness is set" \
-        "./aeon init  (guided), or: $first_cmd.$or_hint"
+        "./diel-cloud init  (guided), or: $first_cmd.$or_hint"
     fi
   fi
 fi
@@ -303,7 +314,7 @@ elif [[ "$channels_unverified" == "true" ]]; then
     "Authenticate with 'gh auth login' or check Settings → Secrets for one of: TELEGRAM_BOT_TOKEN+TELEGRAM_CHAT_ID, DISCORD_WEBHOOK_URL, SLACK_WEBHOOK_URL, RESEND_API_KEY+NOTIFY_EMAIL_TO."
 else
   emit fail "notification channel" "no channel configured" \
-    "Pick one - Telegram is fastest: ./aeon init walks you through the @BotFather token and links your chat. Or set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID with ./aeon secrets set <NAME> --stdin"
+    "Pick one - Telegram is fastest: ./diel-cloud init walks you through the @BotFather token and links your chat. Or set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID with ./diel-cloud secrets set <NAME> --stdin"
 fi
 
 # --- 6. GitHub Actions has actually run -----------------------------------
@@ -314,7 +325,7 @@ if [[ -n "$REPO_SLUG" && "$GH_READY" == "true" ]]; then
     emit pass "GitHub Actions" "messages.yml has run at least once" ""
   else
     emit warn "GitHub Actions" "no runs yet for messages.yml" \
-      "./aeon init (or Aeon Connect) enables Actions for you. Forks start with Actions off: open https://github.com/$REPO_SLUG/actions and enable workflows (or Settings -> Actions -> General)."
+      "./diel-cloud init (or Aeon Connect) enables Actions for you. Forks start with Actions off: open https://github.com/$REPO_SLUG/actions and enable workflows (or Settings -> Actions -> General)."
   fi
 else
   emit warn "GitHub Actions" "could not query run history" \
@@ -334,7 +345,7 @@ if [[ -n "$REPO_SLUG" && "$GH_READY" == "true" ]]; then
     emit pass "Actions can open PRs" "create-and-approve-PRs enabled" ""
   elif [[ "$pr_perm" == "false" ]]; then
     emit warn "Actions can open PRs" "disabled — install-skill can't open/merge its PR, so installs strand on a branch" \
-      "./aeon init turns it on (keeping your default token permission), or tick Settings -> Actions -> General -> Allow GitHub Actions to create and approve pull requests."
+      "./diel-cloud init turns it on (keeping your default token permission), or tick Settings -> Actions -> General -> Allow GitHub Actions to create and approve pull requests."
   else
     emit warn "Actions can open PRs" "could not query the setting" \
       "Check Settings → Actions → General → Workflow permissions → 'Allow GitHub Actions to create and approve pull requests'."
@@ -348,7 +359,7 @@ if compgen -G "memory/logs/*.md" > /dev/null 2>&1; then
   emit pass "skill activity log" "$log_count daily log file(s) under memory/logs/" ""
 else
   emit warn "skill activity log" "no entries under memory/logs/ yet" \
-    "Logs appear after the first scheduled skill run. Trigger one manually: gh workflow run aeon.yml -f skill=heartbeat -R $REPO_SLUG"
+    "Logs appear after the first scheduled skill run. Trigger one manually: gh workflow run $RUNNER_WF -f skill=heartbeat -R $REPO_SLUG"
 fi
 
 # --- 8. optional cross-repo PAT -------------------------------------------
@@ -359,7 +370,7 @@ else
   case "$?" in
     1)
       emit warn "GH_GLOBAL (cross-repo PAT)" "not configured (optional)" \
-        "Needed for skills that reach other repos (github-monitor, pr-review, feature) and to save refreshed logins (grok, MCP OAuth). ./aeon auth --github copies your gh token (needs scopes repo + workflow), or add a classic PAT with repo + workflow: ./aeon secrets set GH_GLOBAL --stdin"
+        "Needed for skills that reach other repos (github-monitor, pr-review, feature) and to save refreshed logins (grok, MCP OAuth). ./diel-cloud auth --github copies your gh token (needs scopes repo + workflow), or add a classic PAT with repo + workflow: ./diel-cloud secrets set GH_GLOBAL --stdin"
       ;;
     *)
       :  # gh unavailable — skip silently to avoid noise
@@ -381,9 +392,9 @@ else
   printf "\n${C_BOLD}Summary${C_RESET}: ${C_GREEN}%d pass${C_RESET}, ${C_YELLOW}%d warn${C_RESET}, ${C_RED}%d fail${C_RESET}\n" \
     "$PASS_COUNT" "$WARN_COUNT" "$FAIL_COUNT"
   if [[ "$FAIL_COUNT" -eq 0 && "$WARN_COUNT" -eq 0 ]]; then
-    printf "\nAll set. Aeon should run on its next cron tick.\n\n"
+    printf "\nAll set. Diel Cloud should run on its next cron tick.\n\n"
   elif [[ "$FAIL_COUNT" -eq 0 ]]; then
-    printf "\nAeon will run, but some optional pieces are missing (warnings above).\n\n"
+    printf "\nDiel Cloud will run, but some optional pieces are missing (warnings above).\n\n"
   else
     printf "\nFix the ${C_RED}✗${C_RESET} items above, then rerun ${C_BOLD}bin/onboard${C_RESET}.\n\n"
   fi
@@ -401,19 +412,19 @@ if [[ "$REMOTE" == "true" ]]; then
     exit 1
   fi
   case "$(printf '%s' "$REPO_SLUG" | tr '[:upper:]' '[:lower:]')" in
-    aeonfun/aeon|aaronjmars/aeon)
-      echo "Refusing to dispatch on $REPO_SLUG, the shared template. Run ./aeon init first (or set up in the browser: https://www.aeon.fun/connect)." >&2
+    aeonfun/aeon|aeonfun/diel-cloud|aaronjmars/aeon)
+      echo "Refusing to dispatch on $REPO_SLUG, the shared template. Run ./diel-cloud init first (or set up in the browser: https://www.aeon.fun/connect)." >&2
       exit 1 ;;
   esac
   # heartbeat is the template's always-on health skill: one run exercises
   # Actions, the model credential and notifications end to end.
   echo "Dispatching a heartbeat run on $REPO_SLUG ..."
-  if gh workflow run aeon.yml -R "$REPO_SLUG" -f skill=heartbeat >/dev/null 2>&1; then
-    echo "Dispatched. Watch it with: gh run list -R $REPO_SLUG --workflow=aeon.yml --limit 1"
+  if gh workflow run "$RUNNER_WF" -R "$REPO_SLUG" -f skill=heartbeat >/dev/null 2>&1; then
+    echo "Dispatched. Watch it with: gh run list -R $REPO_SLUG --workflow=$RUNNER_WF --limit 1"
     echo "A green run means Actions and the model credential work. heartbeat commits docs/status.md and"
     echo "only notifies when it finds something, so no message is normal on a fresh instance."
   else
-    echo "Failed to dispatch. Verify Actions are enabled and that aeon.yml workflow exists." >&2
+    echo "Failed to dispatch. Verify Actions are enabled and that the $RUNNER_WF workflow exists." >&2
     exit 1
   fi
 fi
