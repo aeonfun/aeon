@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "note": "Canonical per-skill icon glyphs. Each value is the inner SVG markup rendered inside <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>. Attributes use single quotes so the strings drop straight into JSX (dangerouslySetInnerHTML) and standalone .svg files without escaping. Filled marks override with fill='currentColor' stroke='none'. Edit here, then run bin/generate-skill-icons to regenerate docs/assets/skill-icons/*.svg + apps/dashboard/lib/skill-icons.data.ts. The aeon-website keeps a mirror at app/skill-icons.data.ts.",
+  "note": "Canonical per-skill icon glyphs. Each value is the inner SVG markup rendered inside <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>. Attributes use single quotes so the strings drop straight into JSX (dangerouslySetInnerHTML) and standalone .svg files without escaping. Filled marks override with fill='currentColor' stroke='none'. Edit here, then run bin/generate-skill-icons to regenerate docs/assets/skill-icons/*.svg + apps/dashboard/lib/skill-icons.data.ts. The aeon-website repo keeps a mirror at app/skill-icons.data.ts.",
   "icons": {
-    "aeon-update": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='M7 10l5 5 5-5'/><path d='M12 15V3'/>",
+    "diel-cloud-update": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='M7 10l5 5 5-5'/><path d='M12 15V3'/>",
     "canister-status": "<ellipse cx='12' cy='5' rx='6' ry='2.5'/><path d='M6 5v13c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5'/><path d='M3 13h3l2-3 2 5 2-3h4'/>",
     "icp-deploy-check": "<path d='M12 2 4 5v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5z'/><path d='M9 12l2 2 4-4'/>",
     "icp-mcp": "<circle cx='7.5' cy='12' r='4.5'/><circle cx='16.5' cy='12' r='4.5'/><path d='M12 9.2v5.6'/>",
@@ -21,7 +21,7 @@
     "soul-builder": "<path d='M9 10h.01'/><path d='M15 10h.01'/><path d='M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 21l2.5 1.5L17 20l3 3V10a8 8 0 0 0-8-8z'/>",
     "spawn-instance": "<path d='M15 12v6M12 15h6'/><rect x='8' y='8' width='14' height='14' rx='2'/><path d='M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2'/>",
     "strategy-builder": "<circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.4' fill='currentColor' stroke='none'/>",
-    "aeon-doctor": "<path d='M11 2v2M5 2v2'/><path d='M5 4H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V6a2 2 0 0 0-2-2h-1'/><path d='M8 16a6 6 0 0 0 12 0v-2'/><circle cx='20' cy='11' r='2'/>",
+    "diel-cloud-doctor": "<path d='M11 2v2M5 2v2'/><path d='M5 4H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V6a2 2 0 0 0-2-2h-1'/><path d='M8 16a6 6 0 0 0 12 0v-2'/><circle cx='20' cy='11' r='2'/>",
     "autoresearch": "<path d='M14 2v6a2 2 0 0 0 .2 1l5.5 10a2 2 0 0 1-1.7 3H6a2 2 0 0 1-1.8-3l5.6-10a2 2 0 0 0 .2-1V2'/><path d='M6.5 15h11'/><path d='M8.5 2h7'/>",
     "create-skill": "<path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/><path d='M9 15h6'/><path d='M12 18v-6'/>",
     "install-skill": "<path d='M16 16h6M19 13v6'/><path d='M21 10V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0'/><path d='M7.5 4.3l9 5.1'/><path d='M3.3 7 12 12l8.7-5'/><path d='M12 22V12'/>",
@@ -92,7 +92,7 @@
     "higgsfield": "<rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='8.5' cy='9.5' r='1.5'/><path d='M3 16l5-4 4 3 3-2 6 4'/><path d='M18 3v3M16.5 4.5h3'/>",
     "hunter-22": "<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/>",
     "remotion": "<rect x='2' y='3' width='20' height='18' rx='2'/><path d='M7 3v18M17 3v18'/><path d='M2 9h5M2 15h5M17 9h5M17 15h5'/><path d='M11 9.5l3 2.5-3 2.5z' fill='currentColor' stroke='none'/>",
-    "weekly-aeoncard": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M8 16v-3M12 16v-5M16 16v-2'/>",
+    "weekly-card": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M8 16v-3M12 16v-5M16 16v-2'/>",
     "submit-hook": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='M17 8l-5-5-5 5'/><path d='M12 3v12'/>",
     "anatomy": "<path d='M12 2l8 5v10l-8 5-8-5V7z'/><path d='M4 7l8 5 8-5M12 12v10'/><path d='M9 5l6 3.5'/>"
   }

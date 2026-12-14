@@ -62,7 +62,7 @@ CRITICAL RULES:
 # Use claude CLI - works with both API key and OAuth token.
 # Tracing: this call runs outside run-harness, so it borrows run-harness's
 # tracing (harness-adapter/lib/otel-span.sh): a root span named
-# aeon:feed:<skill> plus a priced `usage <model>` row from the JSON envelope.
+# diel-cloud:feed:<skill> plus a priced `usage <model>` row from the JSON envelope.
 # No-op unless the caller sourced scripts/langfuse-otel.sh.
 # Lean context: --tools "" drops the tool schemas, and running from an empty
 # scratch dir skips the repo CLAUDE.md, so the call carries only the system

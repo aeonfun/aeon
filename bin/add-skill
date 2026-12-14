@@ -247,7 +247,7 @@ for skill in "${SKILL_NAMES[@]}"; do
   echo "    -> provenance recorded in skills.lock (sha: ${COMMIT_SHA:0:7})"
 
   # Add to the config (diel-cloud.yml, or a legacy aeon.yml; disabled by default) if not already present
-  skill_add_to_aeon_yml "$CONFIG_YML" "$skill" false "0 12 * * *"
+  skill_add_to_config "$CONFIG_YML" "$skill" false "0 12 * * *"
 done
 
 echo ""
