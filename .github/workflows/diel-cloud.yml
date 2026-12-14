@@ -786,7 +786,8 @@ jobs:
         run: bash scripts/stage-remotion.sh "${{ steps.skill.outputs.name }}"
 
       - name: Stage weekly-card rasterizer
-        # weekly-card (old key weekly-aeoncard; legacy below is the old name) renders an SVG card and needs a rasterizer to also emit a PNG
+        # weekly-card (old key weekly-aeoncard; steps.skilldir.outputs.legacy is the
+        # old name for either key) renders an SVG card and needs a rasterizer to also emit a PNG
         # copy (committed next to the SVG; the notify is text + link). apt needs root and
         # the agent allowlist blocks in-run pip/apt, so install librsvg2-bin
         # (rsvg-convert) here - render_card.py's fallback picks it up. Best-effort: never

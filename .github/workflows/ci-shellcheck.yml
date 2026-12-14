@@ -1,8 +1,9 @@
 name: ci-shellcheck
 
-# The shell surface is the load-bearing half of every Aeon run: the root `aeon`
-# launcher, scripts/**, bin/**, the seven harness adapters + their sourced libs
-# under harness-adapter/**, and a couple of skill helpers. None of it was linted,
+# The shell surface is the load-bearing half of every Diel Cloud run: the root
+# `diel-cloud` launcher (and its `aeon` shim), scripts/**, bin/**, the seven
+# harness adapters + their sourced libs under harness-adapter/**, and a couple
+# of skill helpers. None of it was linted,
 # even though the read-only sandbox and the harness dispatch it implements are
 # security-relevant. This gates it with shellcheck.
 #
@@ -19,11 +20,12 @@ name: ci-shellcheck
 on:
   pull_request:
     paths:
+      - 'diel-cloud'
       - 'aeon'
       - 'scripts/**'
       - 'bin/**'
       - 'harness-adapter/**'
-      - 'apps/cli/aeon'
+      - 'apps/cli/diel-cloud'
       - 'skills/**/*.sh'
       - '.github/workflows/ci-shellcheck.yml'
       # scripts/lint-shell.sh lints *.sh and extension-less sh shebang files
@@ -36,11 +38,12 @@ on:
   push:
     branches: [main]
     paths:
+      - 'diel-cloud'
       - 'aeon'
       - 'scripts/**'
       - 'bin/**'
       - 'harness-adapter/**'
-      - 'apps/cli/aeon'
+      - 'apps/cli/diel-cloud'
       - 'skills/**/*.sh'
       - '!**/*.py'
       - '!**/*.json'

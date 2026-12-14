@@ -6,9 +6,9 @@ name: ci-skills-json
 # changes a generator input without committing the regenerated manifest, so
 # catalog drift can't ship silently (cf. #456, #445).
 #
-# Note: the catalog is deliberately decoupled from aeon.yml — schedules are
+# Note: the catalog is deliberately decoupled from the config (diel-cloud.yml) — schedules are
 # per-deployment operator config and are NOT mirrored into skills.json, so this
-# gate does not trigger on (and never false-fails over) aeon.yml schedule edits.
+# gate does not trigger on (and never false-fails over) config schedule edits.
 #
 # Same shape/permissions as ci-capabilities-parity.yml (Issue #301).
 #

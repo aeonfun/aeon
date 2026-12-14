@@ -1,6 +1,6 @@
 name: ci-readme-catalog
 
-# The README's "What Aeon can do" section hand-maintains two skill tables and
+# The README's "What Diel Cloud can do" section hand-maintains two skill tables and
 # two headline counts (the summary table's Skills column, the <details> "Full
 # catalog" table, "Six packs ship in the box", "all N skills by pack") that are
 # really just catalog/packs.json data copied in by hand. packs.json is already
@@ -18,7 +18,7 @@ name: ci-readme-catalog
 #
 # It also checks every whole-catalog "N skills" count (and "N+ skills", which
 # always fails) plus the "all-N-skills-by-pack" link anchor in the README and
-# the docs that repeat the total (docs/skill-packs.md, docs/aeon-setup.md,
+# the docs that repeat the total (docs/skill-packs.md, docs/setup.md,
 # docs/examples/README.md), and runs the table
 # checks over docs/skill-packs.md, where the full catalog table now lives.
 #
@@ -32,7 +32,7 @@ on:
       - 'catalog/skills.json'
       - 'scripts/validate-readme-catalog.mjs'
       - 'docs/skill-packs.md'
-      - 'docs/aeon-setup.md'
+      - 'docs/setup.md'
       - 'docs/examples/README.md'
       - '.github/workflows/ci-readme-catalog.yml'
   push:
@@ -43,7 +43,7 @@ on:
       - 'catalog/skills.json'
       - 'scripts/validate-readme-catalog.mjs'
       - 'docs/skill-packs.md'
-      - 'docs/aeon-setup.md'
+      - 'docs/setup.md'
       - 'docs/examples/README.md'
   workflow_dispatch:
 

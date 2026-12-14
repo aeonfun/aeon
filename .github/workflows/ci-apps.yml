@@ -123,9 +123,9 @@ jobs:
       - name: CLI lint (eslint, borrows the dashboard install)
         run: npm run lint
         working-directory: apps/cli
-      # `aeon init` end to end against a fake gh (a directory of bare repos):
+      # `diel-cloud init` end to end against a fake gh (a directory of bare repos):
       # template switch-over, re-run, resume, --dir, refusals. No network.
-      - name: CLI aeon init sandbox tests
+      - name: CLI diel-cloud init sandbox tests
         run: bash apps/cli/test/init-sandbox.sh
         working-directory: .
 
@@ -151,7 +151,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       # `npm run build` (tsc, emitting to dist/) rather than a bare --noEmit:
       # dist/index.js is this package's published `bin`, so a build that cannot
-      # emit is a broken install for anyone running `aeon-mcp`.
+      # emit is a broken install for anyone running `diel-cloud-mcp`.
       - name: Build
         run: npm run build
       # Hermetic (temp repo root, fake run-harness, no network): the var is

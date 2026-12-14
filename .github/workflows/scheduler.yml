@@ -3,7 +3,8 @@ run-name: "scheduler: cron"
 
 # The cron scheduler. Extracted from messages.yml so scheduling and message
 # polling are independent workflows: separate failure domains, timeouts, and
-# concurrency. This job parses the root config (diel-cloud.yml, or a legacy aeon.yml), cron-matches enabled skills /
+# concurrency. This job parses the root config (diel-cloud.yml, or a legacy
+# aeon.yml), cron-matches enabled skills /
 # chains / reactive triggers with a debt/catch-up model (scripts/cron-due.sh),
 # dispatches diel-cloud.yml + chain-runner.yml, and commits memory/cron-state.json.
 #

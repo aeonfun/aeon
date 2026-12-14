@@ -5,7 +5,7 @@ name: ci-harness-cli
 # real CLI here, instead of on the first scheduled run that happens to use it.
 #
 # One job per harness runs scripts/tests/harness_cli_smoke.sh, which reads the pin
-# from the install site the workflows use (aeon.yml, run-grok.sh,
+# from the install site the workflows use (diel-cloud.yml, run-grok.sh,
 # install-harness.sh, llm-gateway.sh), installs through that same site, then checks
 # `--version` == pin, that `--help` still lists every flag the adapter passes
 # (scraped from adapters/<h>.sh, so the list cannot drift), and runs a prompt
@@ -27,6 +27,7 @@ on:
       - 'scripts/llm-gateway.sh'
       - 'scripts/ccr-*.js'
       - 'harness-adapter/**'
+      - '.github/workflows/diel-cloud.yml'
       - '.github/workflows/aeon.yml'
       - '.github/workflows/messages.yml'
       - 'scripts/tests/harness_cli_smoke.sh'
@@ -41,6 +42,7 @@ on:
       - 'scripts/llm-gateway.sh'
       - 'scripts/ccr-*.js'
       - 'harness-adapter/**'
+      - '.github/workflows/diel-cloud.yml'
       - '.github/workflows/aeon.yml'
       - '.github/workflows/messages.yml'
       - 'scripts/tests/harness_cli_smoke.sh'
@@ -71,7 +73,7 @@ jobs:
         harness: [claude, grok, codex, pi, kimi, vibe, ccr]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Same Node major as aeon.yml / messages.yml, where these CLIs really run.
+      # Same Node major as diel-cloud.yml / messages.yml, where these CLIs really run.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
@@ -79,7 +81,7 @@ jobs:
       # sandbox (harness-adapter/lib/sandbox.sh) to prove each harness still
       # starts and writes its own state once the host fs is read-only by default.
       # Install bubblewrap and lift Ubuntu 24.04's AppArmor userns restriction the
-      # same way aeon.yml and ci-tests.yml do. Skipped for ccr (not a sandboxable
+      # same way diel-cloud.yml and ci-tests.yml do. Skipped for ccr (not a sandboxable
       # harness: it is claude in front of the gateway sidecar, exercised in write
       # mode). On a dev laptop the read-only leg self-skips when bwrap is absent.
       # Restore only: these 6 jobs run beside ci-tests' test job, which is the one

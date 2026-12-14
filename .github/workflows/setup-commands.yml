@@ -8,7 +8,8 @@ name: Setup Telegram Commands
 #     (apps/dashboard → POST /api/secrets dispatches this workflow), so first-time
 #     setup needs no manual step;
 #   • the dashboard's "Re-register commands" button (POST /api/telegram/commands);
-#   • whenever aeon.yml changes on main, so the menu never drifts from the enabled set;
+#   • whenever the config (diel-cloud.yml, or a legacy aeon.yml) changes on main,
+#     so the menu never drifts from the enabled set;
 #   • on demand from the Actions tab → Run workflow.
 # All paths read TELEGRAM_BOT_TOKEN server-side (no token pasting). No-ops silently on
 # forks without TELEGRAM_BOT_TOKEN configured.
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['aeon.yml']
+    paths: ['diel-cloud.yml', 'aeon.yml']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,9 +29,10 @@ permissions:
 
 jobs:
   setup:
-    # The canon repo has no TELEGRAM_BOT_TOKEN, so an aeon.yml push there is
-    # always a no-op; skip it unless someone runs it by hand.
-    if: github.repository != 'aeonfun/aeon' || github.event_name == 'workflow_dispatch'
+    # The canon repo has no TELEGRAM_BOT_TOKEN, so a config push there is
+    # always a no-op; skip it unless someone runs it by hand. Both canon names:
+    # aeonfun/aeon until the repo rename, aeonfun/diel-cloud after.
+    if: (github.repository != 'aeonfun/diel-cloud' && github.repository != 'aeonfun/aeon') || github.event_name == 'workflow_dispatch'
     runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
@@ -54,7 +56,13 @@ jobs:
               os.system("pip install --quiet pyyaml")
               import yaml
 
-          cfg = yaml.safe_load(open("aeon.yml")) or {}
+          # Config and skill dirs through the Diel Cloud name resolver: a legacy
+          # aeon.yml while it exists; an old skill key reads its renamed dir.
+          import sys
+          sys.path.insert(0, "scripts/lib")
+          import names
+
+          cfg = yaml.safe_load(open(names.config_path("."))) or {}
           skills = cfg.get("skills") or {}
 
           # Telegram command constraints: name is 1-32 chars, lowercase a-z, 0-9, _.
@@ -62,7 +70,7 @@ jobs:
               return re.sub(r"[^a-z0-9_]", "", skill.lower().replace("-", "_"))[:32]
 
           def skill_description(skill):
-              path = f"skills/{skill}/SKILL.md"
+              path = f"skills/{names.skill_name(skill, '.')}/SKILL.md"
               try:
                   text = open(path, encoding="utf-8").read()
               except OSError:
@@ -81,7 +89,7 @@ jobs:
           # Reserved built-ins first, then every enabled skill.
           commands = [
               {"command": "start",    "description": "Introduction and how to run skills"},
-              {"command": "help",     "description": "How to use Aeon over Telegram"},
+              {"command": "help",     "description": "How to use Diel Cloud over Telegram"},
               {"command": "settings", "description": "List currently enabled skills"},
           ]
           reserved = {"start", "help", "settings"}
