@@ -61,8 +61,13 @@ grep -Fq 'target:' "$RUNNER"
 grep -Fq '_INPUT_TARGET: ${{ inputs.target }}' "$RUNNER"
 grep -Fq 'var: "$chain_target"' "$CONFIG"
 grep -Fq 'var: "$feature_pr"' "$CONFIG"
-grep -Fq '${AEON_DISPATCH_ID:+<!-- aeon-dispatch:$AEON_DISPATCH_ID -->}' "$ROOT/skills/feature/SKILL.md"
-[ "$(grep -Fc '${AEON_DISPATCH_ID:+<!-- aeon-dispatch:$AEON_DISPATCH_ID -->}' "$ROOT/skills/feature/SKILL.md")" -eq 3 ]
+# The env name is DIELCLOUD_DISPATCH_ID after the rename (AEON_ before it); the
+# aeon-dispatch marker itself is a kept machine marker.
+DISPATCH_VAR=DIELCLOUD_DISPATCH_ID
+grep -Fq "\${$DISPATCH_VAR:+" "$ROOT/skills/feature/SKILL.md" || DISPATCH_VAR=AEON_DISPATCH_ID
+DISPATCH_MARK="\${$DISPATCH_VAR:+<!-- aeon-dispatch:\$$DISPATCH_VAR -->}"
+grep -Fq "$DISPATCH_MARK" "$ROOT/skills/feature/SKILL.md"
+[ "$(grep -Fc "$DISPATCH_MARK" "$ROOT/skills/feature/SKILL.md")" -eq 3 ]
 
 # A docs/lockfile/test-only early exit is still a completed review. Its GitHub
 # body must carry the same SHA-bound receipt the chain verifies; otherwise a
