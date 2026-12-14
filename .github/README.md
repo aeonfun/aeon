@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../docs/assets/readme-hero.jpg" alt="Aeon logo, an orange star inside a white ouroboros, over a sea of clouds. Aeon - Multiply yourself ⭐" width="100%" />
+  <img src="../docs/assets/readme-hero.jpg" alt="Aeon - Multiply yourself ⭐ Shown as the Diel mark, a dashed arc with an orange crescent, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
 <p align="center">
