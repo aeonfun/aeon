@@ -20,7 +20,8 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   points at the new `docs/setup.md`. The `docs/assets/*-aeon.*` images are renamed to `*-diel-cloud.*`.
   `bin/` scripts read the config through the names resolver, and `bin/add-mcp` registers the local MCP
   server as `diel-cloud` (cleaning up an old local `aeon` entry). Kept as they are: the `aeonfun` org,
-  `www.aeon.fun`, `@aeonframework`, Aeon Inc, Aeon Connect, the AeonFee hook contracts and `$AEON`.
+  `www.aeon.fun`, `@aeonframework`, Aeon Inc, the AeonFee hook contracts and `$AEON`. The hosted
+  dashboard (once Aeon Connect) is now called Diel Cloud too; its `www.aeon.fun/connect` URLs stay.
 
 - **`validate-pack` checks whether a skill ships a secret off-box.** A new advisory step answers the one
   question a correct capability declaration cannot: does a secret *value* leave the box? A skill can honestly
@@ -150,7 +151,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   exemption now checks the whole host, so `127.attacker.example` and `localhost.attacker.example` no longer
   slip through. First-party skills keep their verdicts. (#1400, #1403)
 - **The setup skill no longer clones Aeon for you.** Mode 1 runs `./aeon init` only from a checkout the user
-  already has and otherwise points to Aeon Connect or `docs/aeon-setup.md`, so the Claude plugin directory no
+  already has and otherwise points to the Diel Cloud dashboard or `docs/aeon-setup.md`, so the Claude plugin directory no
   longer flags an unpinned download. Both setup-skill copies and `plugin/README.md` changed. (#1401)
 
 - **Claude Code plugin renamed to `aeon-agent` ("Aeon Agent").** The Claude plugin directory refuses the name "aeon" (it matches a brand another listing owns), so the Claude manifest and marketplace entry now use `aeon-agent`, author `aeonfun`. Install with `/plugin install aeon-agent@aeon`; if you installed `aeon@aeon`, uninstall it and install the new name. The marketplace name (`aeon`) and the Codex plugin (`aeon@aeon`) are unchanged.
@@ -342,10 +343,10 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   servers, no training on your chats, open source), with the caveat that the claim needs a private
   instance. (#1166)
 
-- **Hosted MCP server: drive your agent from ChatGPT, Claude or Cursor.** Aeon Connect now serves
+- **Hosted MCP server: drive your agent from ChatGPT, Claude or Cursor.** Diel Cloud now serves
   a remote MCP server at [www.aeon.fun/connect/mcp](https://www.aeon.fun/connect/mcp) (Streamable
   HTTP, OAuth 2.1 with dynamic client registration and PKCE, GitHub sign-in). The consent screen
-  picks which agent repo a client can reach, and `switch_instance` moves between your Aeon repos
+  picks which agent repo a client can reach, and `switch_instance` moves between your Diel Cloud repos
   after a fresh GitHub check. About 20 tools list and run skills (runs dispatch on the repo's own
   GitHub Actions), read runs, output and memory, edit skills, strategy and soul, show setup status
   (key names only) and install packs. Secret values are never readable or writable over it. Claude
@@ -353,12 +354,12 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   skill, `apps/mcp-server` README, security policy, `llms.txt` and docs now point to it, and
   `bin/add-mcp` warns before its `claude mcp remove aeon` would delete a hosted `aeon` entry.
   (aeon-connect #66, #68)
-- **Aeon Connect: start an agent from the browser.** [www.aeon.fun/connect](https://www.aeon.fun/connect)
+- **Diel Cloud: start an agent from the browser.** [www.aeon.fun/connect](https://www.aeon.fun/connect)
   is the hosted, multi-tenant version of the dashboard (aaronjmars/aeon-connect). Sign in with GitHub,
-  **Create your aeon**: the repo is created first (public = a real fork of aeonfun/aeon that can pull
+  **Create your Diel Cloud agent**: the repo is created first (public = a real fork of aeonfun/aeon that can pull
   upstream; private = a copy generated from it, since GitHub forbids private forks; an account that
   already has a fork can reuse it or make a copy), then GitHub's install page opens with only that
-  repo pre-selected for the Aeon Connect GitHub App. Actions setup is enable-only (Actions, PR
+  repo pre-selected for the Diel Cloud GitHub App. Actions setup is enable-only (Actions, PR
   creation, a fork's disabled workflows and Issues), never widening permissions. Then connect a model
   (paste, or OpenRouter in one click), pick skills, and run; failed runs get the same **Why?**
   diagnosis as the local dashboard. Keys go straight into the repo's encrypted secrets, installation
@@ -1832,7 +1833,7 @@ from or pin to; the template keeps serving the latest `main` to new forks.
   moved to aeonfun (#1229).
 - Dependency bumps 2026-10-07: `sharp`, `@modelcontextprotocol/sdk`, `proxy-addr`,
   `source-map-js` and an npm_and_yarn group (#1171, #1172, #1173, #1174, #1175). PR numbers for
-  entries above that shipped without one: Aeon Connect onboarding docs (#1163), hosted MCP pointers
+  entries above that shipped without one: Diel Cloud dashboard onboarding docs (#1163), hosted MCP pointers
   (#1192), Haiku 5.5 (#1189), MiniMax and agent-plugins manifests dropped (#1182, #1187), Claude
   directory listing (#1184, #1188).
 
