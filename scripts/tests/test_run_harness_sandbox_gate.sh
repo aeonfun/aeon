@@ -3,7 +3,7 @@
 # ~line 141 that decides which harnesses get the wrapper sandbox applied.
 #
 # This exact gate is what silently missed `fx` when it was added as a 7th
-# harness (aeonfun/aeon#941 review): the adapter, resolve-harness.sh, and
+# harness (aeonfun/diel-cloud#941 review): the adapter, resolve-harness.sh, and
 # install-harness.sh were all wired correctly, but run-harness's own sandbox
 # case statement still only listed the original six — so a read-only fx skill
 # would have run completely unsandboxed, with not even the advisory warning,

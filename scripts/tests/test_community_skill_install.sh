@@ -242,7 +242,7 @@ rm -rf "$d"
 
 # ── 5. diel-cloud.yml schedules are rewritten to something cron-due.sh can fire ────
 # A pack skill declaring schedule "daily" used to be written verbatim; cron-due.sh
-# needs 5 fields, so the skill silently never ran (aeonfun/aeon#1085).
+# needs 5 fields, so the skill silently never ran (aeonfun/diel-cloud#1085).
 (
   # shellcheck source=scripts/lib/skill-install.sh
   . "$ROOT/scripts/lib/skill-install.sh"
