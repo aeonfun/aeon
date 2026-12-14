@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""aeon_update.py plans and applies an upstream sync without the model scripting it.
+"""diel_cloud_update.py plans and applies an upstream sync without the model scripting it.
 
 Builds a real upstream repo (BASELINE + HEAD commits) and an instance cloned
 from BASELINE with operator edits, then runs `plan` and `apply` against the
-local upstream (AEON_UPDATE_UPSTREAM_GIT) with no eyebrow binary, so the
+local upstream (DIELCLOUD_UPDATE_UPSTREAM_GIT) with no eyebrow binary, so the
 lock fail-safe path runs.
 """
 
@@ -16,7 +16,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "aeon_update.py"
+SCRIPT = ROOT / "scripts" / "diel_cloud_update.py"
 LINES = "".join(f"line {i}\n" for i in range(1, 11))
 OLD_STATE = "memory/topics/aeon-update-state.json"
 NEW_STATE = "memory/topics/diel-cloud-update-state.json"
@@ -29,7 +29,7 @@ def lock(*entries):
     ]}
 
 
-class AeonUpdateTest(unittest.TestCase):
+class DielCloudUpdateTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name).resolve()
@@ -39,12 +39,12 @@ class AeonUpdateTest(unittest.TestCase):
             "GIT_CONFIG_SYSTEM": os.devnull,
             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
-            "AEON_UPDATE_WORK": str(self.root / "work"),
-            "AEON_UPDATE_EYEBROW_BIN": "none",
+            "DIELCLOUD_UPDATE_WORK": str(self.root / "work"),
+            "DIELCLOUD_UPDATE_EYEBROW_BIN": "none",
         }
         self.up = self.root / "upstream"
         self.inst = self.root / "instance"
-        self.env["AEON_UPDATE_UPSTREAM_GIT"] = str(self.up)
+        self.env["DIELCLOUD_UPDATE_UPSTREAM_GIT"] = str(self.up)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -147,7 +147,7 @@ class AeonUpdateTest(unittest.TestCase):
         self.build()
         rc, plan, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", self.base, "--head", self.head)
         self.assertEqual(rc, 0, err)
-        self.assertEqual(plan["status"], "AEON_UPDATE_PLANNED")
+        self.assertEqual(plan["status"], "DIELCLOUD_UPDATE_PLANNED")
         self.assertEqual(plan["ahead"], 2)
         self.assertEqual(self.git(self.inst, "status", "--porcelain"), "", "plan must not touch the repo")
         clean = plan["clean"]
@@ -172,10 +172,10 @@ class AeonUpdateTest(unittest.TestCase):
 
         rc, out, err = self.tool("apply")
         self.assertEqual(rc, 2, "apply must refuse to run on main")
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{self.head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{self.head[:7]}")
         rc, res, err = self.tool("apply")
         self.assertEqual(rc, 0, err)
-        self.assertEqual(res["status"], "AEON_UPDATE_APPLIED")
+        self.assertEqual(res["status"], "DIELCLOUD_UPDATE_APPLIED")
         f = lambda p: (self.inst / p).read_text()  # noqa: E731
         self.assertEqual(f("scripts/a.sh"), "a2\n")
         self.assertTrue(os.access(self.inst / "scripts/a.sh", os.X_OK))
@@ -257,10 +257,10 @@ class AeonUpdateTest(unittest.TestCase):
         self.assertNotIn("CLEAN-MERGE", plan["clean"])
         self.assertEqual([p["path"] for p in plan["pending_conflicts"]], ["scripts/mine.sh"])
 
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{head[:7]}")
         rc, res, err = self.tool("apply")
         self.assertEqual(rc, 0, err)
-        self.assertEqual(res["status"], "AEON_UPDATE_APPLIED")
+        self.assertEqual(res["status"], "DIELCLOUD_UPDATE_APPLIED")
         self.assertEqual(sorted(res["stale_copies"]), ["scripts/held.sh", "scripts/stale.sh"])
         f = lambda p: (self.inst / p).read_text()  # noqa: E731
         self.assertEqual(f("scripts/stale.sh"), v3, "the v2 line must not be reverted")
@@ -314,26 +314,26 @@ class AeonUpdateTest(unittest.TestCase):
         self.assertEqual([p["path"] for p in plan["pending_conflicts"]], ["harness-adapter/harnesses.json", "AGENTS.md"])
         self.assertNotIn("KEEP-LOCAL", plan["clean"])
 
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{head[:7]}")
         rc, res, err = self.tool("apply")
         self.assertEqual(rc, 0, err)
-        self.assertEqual(res["status"], "AEON_UPDATE_MANUAL_ONLY")
+        self.assertEqual(res["status"], "DIELCLOUD_UPDATE_MANUAL_ONLY")
         self.assertEqual(self.git(self.inst, "status", "--porcelain"), "", "kept paths are never written")
         self.assertFalse((self.inst / "scripts/gone.sh").exists())
 
         # in sync: a kept path is dropped from the carried list too
         rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", head, "--head", head)
-        self.assertEqual((rc, out["status"]), (0, "AEON_UPDATE_IN_SYNC"), err)
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_IN_SYNC"), err)
         self.assertEqual(out["pending_conflicts"], [])
 
     def test_in_sync_and_unreachable(self):
         self.build()
         rc, out, _ = self.tool("plan", "--upstream", "acme/aeon", "--baseline", self.head, "--head", self.head)
-        self.assertEqual((rc, out["status"]), (0, "AEON_UPDATE_IN_SYNC"))
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_IN_SYNC"))
         # resolved.sh now matches HEAD, still.sh does not
         self.assertEqual([p["path"] for p in out["pending_conflicts"]], ["scripts/still.sh"])
         rc, out, _ = self.tool("plan", "--upstream", "acme/aeon", "--baseline", "deadbeef", "--head", self.head)
-        self.assertEqual((rc, out["status"]), (3, "AEON_UPDATE_BASELINE_UNREACHABLE"))
+        self.assertEqual((rc, out["status"]), (3, "DIELCLOUD_UPDATE_BASELINE_UNREACHABLE"))
         rc, out, _ = self.tool("plan", "--upstream", "acme/aeon", "--baseline", "x;y", "--head", self.head)
         self.assertEqual(rc, 2)
 
@@ -369,15 +369,15 @@ class AeonUpdateTest(unittest.TestCase):
         )
         rc, plan, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", base, "--head", head)
         self.assertEqual(rc, 0, err)
-        self.assertEqual(plan["status"], "AEON_UPDATE_PLANNED")
+        self.assertEqual(plan["status"], "DIELCLOUD_UPDATE_PLANNED")
         self.assertEqual(sorted(o["path"] for o in plan["operator"]),
                          [".claude/settings.json", "diel-cloud.db", "diel-cloud.yml"])
         self.assertEqual(plan["clean"]["CLEAN-ADD"], [".claude/skills/diel-cloud/SKILL.md"])
         self.assertEqual(plan["clean"]["CLEAN-UPDATE"], [".claude/skills/aeon/SKILL.md"])
         self.assertEqual(plan["workflow_scope"], "not-needed")
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{head[:7]}")
         rc, res, err = self.tool("apply")
-        self.assertEqual((rc, res["status"]), (0, "AEON_UPDATE_APPLIED"), err)
+        self.assertEqual((rc, res["status"]), (0, "DIELCLOUD_UPDATE_APPLIED"), err)
         self.assertFalse((self.inst / "diel-cloud.yml").exists(), "never written next to aeon.yml")
         self.assertFalse((self.inst / "diel-cloud.db").exists())
         self.assertFalse((self.inst / ".claude/settings.json").exists())
@@ -392,9 +392,9 @@ class AeonUpdateTest(unittest.TestCase):
         self.git(self.inst, "commit", "-qm", "legacy state")
         rc, plan, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", base, "--head", head)
         self.assertEqual(rc, 0, err)
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{head[:7]}")
         rc, res, err = self.tool("apply")
-        self.assertEqual((rc, res["status"]), (0, "AEON_UPDATE_APPLIED"), err)
+        self.assertEqual((rc, res["status"]), (0, "DIELCLOUD_UPDATE_APPLIED"), err)
         state = json.loads((self.inst / NEW_STATE).read_text())
         self.assertEqual((state["baseline_sha"], state["keep"]), (head, "me"))
         self.assertFalse((self.inst / OLD_STATE).exists())
@@ -403,7 +403,7 @@ class AeonUpdateTest(unittest.TestCase):
         self.git(self.inst, "add", "-A")
         self.git(self.inst, "commit", "-qm", "sync")
         rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", head, "--head", head)
-        self.assertEqual((rc, out["status"]), (0, "AEON_UPDATE_IN_SYNC"), err)
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_IN_SYNC"), err)
         # new path wins when both exist
         self.write(self.inst, {OLD_STATE: {"baseline_sha": "stale", "pending_conflicts": [
             {"path": "scripts/x.sh", "reason": "operator-customized"}]}})
@@ -420,12 +420,12 @@ class AeonUpdateTest(unittest.TestCase):
             self.assertEqual(rc, 0, err)
             self.git(self.inst, "checkout", "-qb", branch)
             rc, res, err = self.tool("apply")
-            self.assertEqual((rc, res["status"]), (0, "AEON_UPDATE_APPLIED"), f"{branch}: {err}")
+            self.assertEqual((rc, res["status"]), (0, "DIELCLOUD_UPDATE_APPLIED"), f"{branch}: {err}")
             self.assertEqual((self.inst / "scripts/x.sh").read_text(), "x2\n")
         self.git(self.inst, "checkout", "-q", "-f", "main")
         self.git(self.inst, "checkout", "-qb", "feature/other")
         rc, out, _ = self.tool("apply")
-        self.assertEqual((rc, out["status"]), (2, "AEON_UPDATE_ERROR"))
+        self.assertEqual((rc, out["status"]), (2, "DIELCLOUD_UPDATE_ERROR"))
 
     def test_bridge_workflow_scope_preflight(self):
         """A plan that writes .github/workflows/ with a token lacking the workflow
@@ -437,20 +437,20 @@ class AeonUpdateTest(unittest.TestCase):
         self.env["AEON_UPDATE_TOKEN_SCOPES"] = "repo, read:org"
         rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", base, "--head", head)
         self.assertEqual(rc, 0, err)
-        self.assertEqual(out["status"], "AEON_UPDATE_NEEDS_WORKFLOW_SCOPE")
+        self.assertEqual(out["status"], "DIELCLOUD_UPDATE_NEEDS_WORKFLOW_SCOPE")
         self.assertEqual(out["workflow_paths"], [".github/workflows/run.yml"])
         self.assertIn("workflow", out["fix"])
         self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
         self.assertFalse((self.root / "work" / "plan.json").exists())
-        self.git(self.inst, "checkout", "-qb", f"aeon-update/sync-{head[:7]}")
+        self.git(self.inst, "checkout", "-qb", f"diel-cloud-update/sync-{head[:7]}")
         rc, out, _ = self.tool("apply")
-        self.assertEqual((rc, out["status"]), (2, "AEON_UPDATE_ERROR"), "nothing to apply")
+        self.assertEqual((rc, out["status"]), (2, "DIELCLOUD_UPDATE_ERROR"), "nothing to apply")
         self.assertEqual(self.git(self.inst, "status", "--porcelain"), "")
         # the new env prefix is read first; the scope present, or no header, plans normally
         for scopes, want in (("repo, workflow", "ok"), ("none", "unknown")):
             self.env["DIELCLOUD_UPDATE_TOKEN_SCOPES"] = scopes
             rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", base, "--head", head)
-            self.assertEqual((rc, out["status"], out["workflow_scope"]), (0, "AEON_UPDATE_PLANNED", want), err)
+            self.assertEqual((rc, out["status"], out["workflow_scope"]), (0, "DIELCLOUD_UPDATE_PLANNED", want), err)
             self.assertIn(".github/workflows/run.yml", out["clean"]["CLEAN-UPDATE"])
 
 
