@@ -157,7 +157,7 @@ describe("detectPaste: keys by prefix (from the manifest)", () => {
 });
 
 describe("commands come from the manifest", () => {
-  it("captures exactly the manifest cred_paths and uses its login/aeon commands", () => {
+  it("captures exactly the manifest cred_paths and uses its login/CLI commands", () => {
     for (const spec of CAPTURE_SPECS) {
       const cred = credentialsFor(spec.harness).find(c => c.secret === spec.secret)!;
       assert.deepEqual(spec.paths, cred.cred_paths);
