@@ -97,7 +97,7 @@ Each scan entry has at minimum: `repo`, `scanned_at`, `findings`, `channel`, `se
 
 `gh search prs --json` does **not** expose `headRefName` - that field is only available via GraphQL. So run **both** passes below every time and union them on `repository + number`; neither alone is complete.
 
-The bot author is whoever the workflow uses (typically `github-actions[bot]` or a dedicated account configured in the workflow). Determine the author from `aeon.yml` or the workflow file; default to whatever account opened the most recent security-fix PR (any of the prefixes above) you can find.
+The bot author is whoever the workflow uses (typically `github-actions[bot]` or a dedicated account configured in the workflow). Determine the author from `diel-cloud.yml` or the workflow file; default to whatever account opened the most recent security-fix PR (any of the prefixes above) you can find.
 
 **Pass 1 (title prefixes, works everywhere)**, with the resolved bot author written in literally as `<BOT_AUTHOR>`:
 
@@ -314,8 +314,8 @@ Record Arm A status `VULN_TRACKER_OK` for the log.
 Source of truth: `memory/pending-disclosures/*.md` files with `channel: pvr` frontmatter. Each such file must have `ghsa`, `repo`, `state`, `submitted_at` fields (full schema below).
 
 **Configuration — optional tracking issue.** The arm can reference an optional **tracking issue** in the operator's own repo — useful for cross-linking advisory state with an internal issue board. Resolve from (priority order):
-1. `aeon.yml` top-level key `pvr_triage.tracking_issue:` (e.g. `pvr_triage: { tracking_issue: "owner/repo#123" }`)
-2. environment variable `AEON_PVR_TRACKING_ISSUE`
+1. `diel-cloud.yml` top-level key `pvr_triage.tracking_issue:` (e.g. `pvr_triage: { tracking_issue: "owner/repo#123" }`)
+2. environment variable `DIELCLOUD_PVR_TRACKING_ISSUE` (legacy `AEON_PVR_TRACKING_ISSUE` still read)
 3. unset → skip cross-linking entirely.
 
 If a tracking issue is configured, mention its URL in the notification and the per-advisory write-up so the operator can navigate to the canonical tracker.
@@ -617,7 +617,7 @@ Only include the Arm B / Arm C lines for arms that actually ran under the curren
 
 - `GH_TOKEN` / `GITHUB_TOKEN` — GitHub read token for Arm A's PR/comment/repo/advisory reads and the PVR-state endpoint. `repo` scope is enough. Present by default in GitHub Actions.
 - `GH_GLOBAL` — GitHub PAT with `public_repo` + `repository_advisories:write` scope, used by Arm B to read the triage state of **private/unpublished** advisories you submitted. Same token `vuln-scanner` uses (all arms). Without it, Arm B advisory reads may 403 (treated as still `triage`).
-- `AEON_PVR_TRACKING_ISSUE` (optional) — internal tracking-issue reference for Arm B cross-linking (else resolved from `aeon.yml` `pvr_triage.tracking_issue:`, else skipped).
+- `DIELCLOUD_PVR_TRACKING_ISSUE` (optional; legacy `AEON_PVR_TRACKING_ISSUE` still read) — internal tracking-issue reference for Arm B cross-linking (else resolved from `diel-cloud.yml` `pvr_triage.tracking_issue:`, else skipped).
 - Arm C requires no env vars — all its data comes from local files written by `vuln-scanner`.
 
 ## Pending-disclosure file schema (Arm B & Arm C)

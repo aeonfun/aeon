@@ -94,7 +94,7 @@ def already_listed(hooks_dir, address, slug):
 def file_issue_fallback(a, slug, reason):
     """No push access -> file the structured submit-hook issue instead."""
     body = (
-        f"Automated submission from an aeon instance ({reason}).\n\n"
+        f"Automated submission from a Diel Cloud instance ({reason}).\n\n"
         f"### Chain\n\n{a.chain}\n\n### Hook address\n\n{a.address}\n\n"
         f"### Hook name\n\n{a.name}\n\n### Category\n\n{a.category}\n\n"
         f"### One-line summary\n\n{a.mechanic}\n\n### Plain-language description\n\n{a.plain}\n\n"
@@ -170,12 +170,12 @@ def main():
         return 2
 
     branch = f"hook-submission/{slug}"
-    run(["git", "-C", repo, "config", "user.name", "aeon"], capture=True)
+    run(["git", "-C", repo, "config", "user.name", "diel-cloud"], capture=True)
     run(["git", "-C", repo, "config", "user.email",
-         "aeon@users.noreply.github.com"], capture=True)
+         "diel-cloud@users.noreply.github.com"], capture=True)
     run(["git", "-C", repo, "checkout", "-b", branch], capture=True)
     run(["git", "-C", repo, "add", "hooks/", "hooklist.json", "HOOKS.md"], capture=True)
-    msg = f"feat: list {a.name} ({a.chain} {a.address})\n\nAuto-submitted by an aeon instance after deploy."
+    msg = f"feat: list {a.name} ({a.chain} {a.address})\n\nAuto-submitted by a Diel Cloud instance after deploy."
     run(["git", "-C", repo, "commit", "-m", msg], capture=True)
 
     run(["gh", "auth", "setup-git"], check=False, capture=True)
@@ -186,7 +186,7 @@ def main():
     pr = run(["gh", "pr", "create", "--repo", REGISTRY, "--base", "main",
               "--head", branch, "--label", "hook-submission",
               "--title", f"hook: {slug}",
-              "--body", f"Auto-submitted by an aeon instance. {a.name} on {a.chain} "
+              "--body", f"Auto-submitted by a Diel Cloud instance. {a.name} on {a.chain} "
                         f"({a.address}), flags {entry['flags']}. Flags + callbacks are "
                         f"decoded from the address and validated by CI."],
              check=False, capture=True)

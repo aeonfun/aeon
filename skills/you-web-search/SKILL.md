@@ -234,12 +234,12 @@ Both modes go through `./secretcurl` so one code path covers them: keyed calls c
 
 ### Relationship to Built-in WebSearch
 
-This skill **complements** Aeon's built-in WebSearch, but it is a separate Search API path (keyless by default, keyed when `YDC_API_KEY` is set):
+This skill **complements** Diel Cloud's built-in WebSearch, but it is a separate Search API path (keyless by default, keyed when `YDC_API_KEY` is set):
 
 - **You.com advantages**: Higher quality results, real-time crawling, better relevance ranking
 - **WebSearch advantages**: No API dependency, always available, deeply integrated. It is also this skill's fallback whenever the You.com call fails
 - **Use You.com for**: Research tasks, fact-checking, current events, specific queries
-- **Use WebSearch for**: Built-in search flows elsewhere in Aeon
+- **Use WebSearch for**: Built-in search flows elsewhere in Diel Cloud
 
 ### Scheduling Recommendations
 

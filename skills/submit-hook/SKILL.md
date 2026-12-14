@@ -43,7 +43,7 @@ The mechanics (clone, write the entry, regenerate the registry, open the PR, fal
    - `plain`: 2-4 plain-language sentences a non-dev follows, for the modal.
    - `rules`: the exact rules the hook enforces, one per line (2-4).
 
-6. **Submit.** Run the helper (a live mainnet deploy that cleared this instance's deploy gates lists as an aeon, verified hook):
+6. **Submit.** Run the helper (a live mainnet deploy that cleared this instance's deploy gates lists as an aeon-sourced, verified hook):
    ```bash
    python3 skills/submit-hook/submit-univ4.py \
      --address "$HOOK_ADDRESS" --chain "$CHAIN" \

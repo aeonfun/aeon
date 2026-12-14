@@ -10,7 +10,7 @@ import {
 } from './schema';
 
 const defaultProps: VideoProps = {
-  title: 'Aeon Remotion Studio',
+  title: 'Diel Cloud Remotion Studio',
   subtitle: 'Turn any topic into a video',
   accent: '#7c5cff',
   theme: 'dark',

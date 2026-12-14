@@ -85,7 +85,7 @@ b. **Cron-state entry**: extract `last_error`, `last_failed`, `last_success`, `s
 c. **Regression hunter**: if `last_success` exists, run
 
    ```bash
-   git log --oneline --since="$LAST_SUCCESS" -- skills/{name}/SKILL.md aeon.yml scripts/
+   git log --oneline --since="$LAST_SUCCESS" -- skills/{name}/SKILL.md diel-cloud.yml scripts/
    ```
 
    Any commit listed is a candidate regression source. If exactly one commit touched the skill file in this window, it is the prime suspect — record its SHA + subject in the dossier.
@@ -93,9 +93,11 @@ c. **Regression hunter**: if `last_success` exists, run
 d. **Recent failed runs (last 5, not just 1)**:
 
    ```bash
-   gh run list --workflow=aeon.yml --limit 50 --json databaseId,name,conclusion,createdAt \
+   gh run list --workflow=diel-cloud.yml --limit 50 --json databaseId,name,conclusion,createdAt \
      | jq -r '[.[] | select(.name | contains("{name}")) | select(.conclusion=="failure")] | .[0:5]'
    ```
+
+   If that lists nothing, run it once more with `--workflow=aeon.yml` (runs from before the Diel Cloud rename are listed under the old workflow name).
 
    For each, prefer `gh run view "$RUN_ID" --log-failed` (already filtered to failed steps) over the full log; fall back to `gh run view "$RUN_ID" --log` only if `--log-failed` returns nothing. Then:
 
@@ -121,20 +123,20 @@ Categories follow `CLAUDE.md`. Pick the **most specific** category that fits the
 | Category | Playbook |
 |---|---|
 | **`api-change`** | WebFetch the live API spec / status page / release notes. Update endpoints, payload shape, headers, error codes in the skill. Cite the spec URL in the PR body. Never guess — if WebFetch fails, drop to `REPAIR_DIAGNOSED_NO_FIX`. |
-| **`rate-limit`** | Add backoff (`sleep`), reduce request count, or add a fallback endpoint. Never raise the limit from the skill side. If the skill's `schedule` is too aggressive, propose a less-frequent cron in the PR body but **don't edit `aeon.yml`** unless the issue file already authorizes it. |
+| **`rate-limit`** | Add backoff (`sleep`), reduce request count, or add a fallback endpoint. Never raise the limit from the skill side. If the skill's `schedule` is too aggressive, propose a less-frequent cron in the PR body but **don't edit `diel-cloud.yml`** unless the issue file already authorizes it. |
 | **`timeout`** | Split work into stages, add early-return on partial success, downgrade `model:` to `claude-haiku-5-5` for the skill that doesn't need Sonnet or Opus. |
 | **`sandbox-limitation`** | Usually the "sandbox blocks the network" myth — there is **no** network sandbox. The real cause is a bare `$SECRET` on the command line (refused by the Bash permission layer) or a non-allowlisted command. Fix: route auth-required calls through `./secretcurl` with a `{ENV_NAME}` placeholder, or `gh api` for GitHub (auth handled internally). **Irreversible side-effects** (email / spend / on-chain / deploy) run **in-run** via `./secretcurl` as the skill's final, fail-closed action — never for reads. Add/refresh a "Network note" section. (There are **no** `scripts/prefetch-*.sh` or `scripts/postprocess-*.sh` scripts — both patterns were retired; auth'd reads and irreversible sends alike happen in-run.) |
 | **`prompt-bug`** | Minimum-edit specificity insertion. Don't rewrite — add the missing constraint, a forbidden phrase, a required output structure, or a clarifying example. Diff should be < 30 added/removed lines. |
 | **`output-format`** / **`quality-regression`** | Re-read the target skill's own output spec in its `SKILL.md`. Edit the skill so the next run satisfies that spec. Cite the exact requirement (section / line) in the PR body. |
-| **`missing-secret`** | **Do not modify `aeon.yml` or the workflow.** File or update the issue with `status: open`, `category: missing-secret`, naming the secret. Notify operator with the env-var name. Exit `REPAIR_DIAGNOSED_NO_FIX`. |
-| **`config`** | Reversible aeon.yml edits only — `schedule`, `var`, `model`, `enabled: false`. **Never** add or remove top-level structure or chains. Keep diff < 5 lines in aeon.yml. |
+| **`missing-secret`** | **Do not modify `diel-cloud.yml` or the workflow.** File or update the issue with `status: open`, `category: missing-secret`, naming the secret. Notify operator with the env-var name. Exit `REPAIR_DIAGNOSED_NO_FIX`. |
+| **`config`** | Reversible diel-cloud.yml edits only — `schedule`, `var`, `model`, `enabled: false`. **Never** add or remove top-level structure or chains. Keep diff < 5 lines in diel-cloud.yml. |
 | **`permanent-limitation`** | Skip — should not have reached repair. Update issue, exit `REPAIR_DIAGNOSED_NO_FIX`. |
 | **`unknown`** | Do **not** edit blindly. Append the full diagnostic dossier (regression candidates, top error lines, source-status) to the issue file as a `## Diagnosis Notes` section, exit `REPAIR_DIAGNOSED_NO_FIX`. Operator triages. |
 
 **Risk classification** (pick one, gate the PR):
 - **LOW** — clarifying prompt, adding fallback, comment-only changes, single-section edit (< 30 lines diff).
 - **MED** — changes a data source, adds a new env-var reference (must already be in workflow), or modifies output format.
-- **HIGH** — touches `aeon.yml`, removes existing features, disables a skill, modifies a `scripts/*.sh` file. **HIGH risk PRs must add the label `manual-review` and must NOT be auto-mergeable** (skip `auto-merge`-friendly framing in the PR body).
+- **HIGH** — touches `diel-cloud.yml`, removes existing features, disables a skill, modifies a `scripts/*.sh` file. **HIGH risk PRs must add the label `manual-review` and must NOT be auto-mergeable** (skip `auto-merge`-friendly framing in the PR body).
 
 **Frontmatter integrity check**: after editing `skills/{name}/SKILL.md`, re-read it. Confirm the YAML frontmatter still has `name`, `description`, `var`, `tags`. If broken, abort the edit and exit `REPAIR_BLOCKED`.
 
@@ -145,7 +147,7 @@ Every PR (except `REPAIR_DIAGNOSED_NO_FIX`) must include a Verification section 
 ```markdown
 ## Verification
 
-**Manual trigger:** [Run skill](https://github.com/{owner}/{repo}/actions/workflows/aeon.yml) with `skill={name}` and `var={var}`.
+**Manual trigger:** [Run skill](https://github.com/{owner}/{repo}/actions/workflows/diel-cloud.yml) with `skill={name}` and `var={var}`.
 
 **Expected result:**
 - Workflow conclusion: `success`
@@ -188,7 +190,7 @@ Then one call per step, values written in literally (branch = `fix/skill-repair-
 
 ```bash
 git checkout -b fix/skill-repair-<name>-<today>
-git add skills/<name>/SKILL.md  # plus aeon.yml or scripts/* iff in playbook
+git add skills/<name>/SKILL.md  # plus diel-cloud.yml or scripts/* iff in playbook
 git commit -m "fix(<name>): <one-line root cause to fix>"
 git push -u origin fix/skill-repair-<name>-<today>
 gh pr create --title "fix(<name>): <short>" --body-file /tmp/skill-repair-pr.md
@@ -260,8 +262,8 @@ Append to `memory/logs/${today}.md`:
 
 - One target per run (or one systemic cluster). Never bundle unrelated repairs.
 - Minimum-edit principle: keep diffs as small as possible. The original failure mode is rarely "the skill needs a rewrite".
-- Never modify secrets or the workflow files (`.github/workflows/aeon.yml`, `messages.yml`, `scheduler.yml`, `chain-runner.yml`).
+- Never modify secrets or the workflow files (`.github/workflows/diel-cloud.yml`, its `aeon.yml` shim, `messages.yml`, `scheduler.yml`, `chain-runner.yml`).
 - Never push to `main`. Always branch + PR.
 - Never auto-merge HIGH-risk PRs. They carry the `manual-review` label.
-- If a skill has been failing > 7 days with no clear root cause and the category is `unknown`, recommend (in the issue and notify) `enabled: false` in `aeon.yml` — but **do not apply that change** without an explicit operator-approved issue.
+- If a skill has been failing > 7 days with no clear root cause and the category is `unknown`, recommend (in the issue and notify) `enabled: false` in `diel-cloud.yml` — but **do not apply that change** without an explicit operator-approved issue.
 - Skip when `${var}` matches a skill that has been repaired in the last 24h unless operator clears the cooldown entry. This prevents repair loops on fixes that didn't take.
