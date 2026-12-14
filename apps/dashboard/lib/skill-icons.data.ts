@@ -5,8 +5,6 @@
 // <svg viewBox='0 0 24 24'> with currentColor stroke (see components/ui/SkillGlyph).
 export const SKILL_ICONS: Record<string, string> = {
   "action-converter": "<rect x='3' y='5' width='6' height='6' rx='1'/><path d='M3 17l2 2 4-4'/><path d='M13 6h8M13 12h8M13 18h8'/>",
-  "aeon-doctor": "<path d='M11 2v2M5 2v2'/><path d='M5 4H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V6a2 2 0 0 0-2-2h-1'/><path d='M8 16a6 6 0 0 0 12 0v-2'/><circle cx='20' cy='11' r='2'/>",
-  "aeon-update": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='M7 10l5 5 5-5'/><path d='M12 15V3'/>",
   "anatomy": "<path d='M12 2l8 5v10l-8 5-8-5V7z'/><path d='M4 7l8 5 8-5M12 12v10'/><path d='M9 5l6 3.5'/>",
   "arc-studio": "<path d='M22 17a10 10 0 0 0-20 0'/><path d='M18 17a6 6 0 0 0-12 0'/><path d='M14 17a2 2 0 0 0-4 0'/>",
   "article": "<path d='M4 22a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2'/><path d='M6 22a2 2 0 0 0 2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2z'/><path d='M18 14h-8M15 18h-5'/><path d='M10 6h8v4h-8z'/>",
@@ -26,6 +24,8 @@ export const SKILL_ICONS: Record<string, string> = {
   "defi-overview": "<circle cx='8' cy='8' r='6'/><path d='M18.1 10.4A6 6 0 1 1 10.3 18'/><path d='M7 6h1v4'/><path d='M16.7 13.9l.7.7-2.8 2.8'/>",
   "deploy-prototype": "<path d='M12 13v8'/><path d='M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2'/><path d='M8 17l4-4 4 4'/>",
   "deploy-uni-hook": "<path d='M17 4h-3'/><path d='M14 4a1 1 0 0 0-2 0v8a4 4 0 0 1-8 0v-1'/><path d='M1 11l3 3 3-3'/>",
+  "diel-cloud-doctor": "<path d='M11 2v2M5 2v2'/><path d='M5 4H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V6a2 2 0 0 0-2-2h-1'/><path d='M8 16a6 6 0 0 0 12 0v-2'/><circle cx='20' cy='11' r='2'/>",
+  "diel-cloud-update": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='M7 10l5 5 5-5'/><path d='M12 15V3'/>",
   "digest": "<path d='M8 6h13M8 12h13M8 18h13'/><path d='M3 6h.01M3 12h.01M3 18h.01'/>",
   "distribute-tokens": "<circle cx='18' cy='5' r='3'/><circle cx='6' cy='12' r='3'/><circle cx='18' cy='19' r='3'/><path d='M8.6 13.5l6.8 4'/><path d='M15.4 6.5l-6.8 4'/>",
   "executor-mcp": "<path d='M12 19h8'/><path d='M4 17l6-6-6-6'/>",
@@ -94,7 +94,7 @@ export const SKILL_ICONS: Record<string, string> = {
   "video-script": "<path d='M22 8l-6 4 6 4V8z'/><rect x='2' y='6' width='14' height='12' rx='2'/><path d='M5 10h6M5 13h4'/>",
   "vuln-scanner": "<path d='M8 2l1.9 1.9M14.1 3.9 16 2'/><path d='M9 7.1v-1a3 3 0 1 1 6 0v1'/><path d='M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6'/><path d='M12 20v-9'/><path d='M6.5 9C4.6 8.8 3 7.1 3 5'/><path d='M6 13H2'/><path d='M3 21c0-2.1 1.7-3.9 3.8-4'/><path d='M21 5c0 2.1-1.6 3.8-3.5 4'/><path d='M22 13h-4'/><path d='M17.2 17c2.1.1 3.8 1.9 3.8 4'/>",
   "vuln-tracker": "<path d='M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.5 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z'/><path d='M9 12l2 2 4-4'/>",
-  "weekly-aeoncard": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M8 16v-3M12 16v-5M16 16v-2'/>",
+  "weekly-card": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M8 16v-3M12 16v-5M16 16v-2'/>",
   "write-tweet": "<path fill='currentColor' stroke='none' d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'/>",
   "you-web-search": "<circle cx='11' cy='11' r='8'/><path d='M3 11h16M11 3a13 13 0 0 1 0 16 13 13 0 0 1 0-16'/><path d='M21 21l-4.3-4.3'/>",
 }
