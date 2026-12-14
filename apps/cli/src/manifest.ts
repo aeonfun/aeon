@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // The manifests describe THIS checkout's code, so read them from beside the CLI
-// rather than from AEON_REPO_ROOT (which may point at another, older repo).
+// rather than from DIELCLOUD_REPO_ROOT / AEON_REPO_ROOT (which may point at another, older repo).
 const CLI_REPO = fileURLToPath(new URL('../../..', import.meta.url))
 
 export type CredentialKind = 'oauth_capture' | 'oauth_token' | 'api_key' | 'oidc'

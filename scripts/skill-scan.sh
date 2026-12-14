@@ -845,7 +845,7 @@ scan_file() {
 log() { if [[ "$SARIF_OUTPUT" == "true" ]]; then echo "$@" >&2; else echo "$@"; fi; }
 
 # Run scans
-log "Aeon Skill Security Scanner"
+log "Diel Cloud Skill Security Scanner"
 log "==========================="
 log "Scanning ${#FILES[@]} file(s)..."
 log ""
@@ -874,7 +874,7 @@ if [[ "$SARIF_OUTPUT" == "true" ]]; then
       tool: {
         driver: {
           name: "skill-scan",
-          informationUri: "https://github.com/aeonfun/aeon/blob/main/scripts/skill-scan.sh",
+          informationUri: "https://github.com/aeonfun/diel-cloud/blob/main/scripts/skill-scan.sh",
           rules: [
             { id: "skill-scan/high",   name: "HighSeverityFinding",   shortDescription: { text: "Operational sink or prompt injection (HIGH)" }, defaultConfiguration: { level: "error" } },
             { id: "skill-scan/medium", name: "MediumSeverityFinding", shortDescription: { text: "Suspicious pattern worth review (MEDIUM)" },   defaultConfiguration: { level: "warning" } },

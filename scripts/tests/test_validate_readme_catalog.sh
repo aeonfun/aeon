@@ -127,11 +127,11 @@ expect_fail "$d" "full-catalog parity has nothing to check" "a missing full-cata
 
 # ── Whole-catalog skill counts (prose, alt text, anchors, extra docs) ───────
 d=$(new_fixture rounded_count)
-echo 'Aeon ships **60+ skills** across harnesses.' >> "$d/README.md"
+echo 'Diel Cloud ships **60+ skills** across harnesses.' >> "$d/README.md"
 expect_fail "$d" "\"60+ skills\" is a rounded count" "a rounded 'N+ skills' claim is rejected"
 
 d=$(new_fixture stale_count)
-echo '<img alt="AEON - 50 skills across 9 harnesses">' >> "$d/README.md"
+echo '<img alt="Diel Cloud - 50 skills across 9 harnesses">' >> "$d/README.md"
 expect_fail "$d" "\"50 skills\" but the catalog has 3 skills" "a stale whole-catalog 'N skills' claim is rejected"
 
 d=$(new_fixture per_pack_count)
@@ -143,7 +143,7 @@ echo '[catalog](docs/skill-packs.md#full-catalog-all-9-skills-by-pack)' >> "$d/R
 expect_fail "$d" "link anchor \"all-9-skills-by-pack\" is stale" "a stale 'all-N-skills-by-pack' anchor is rejected"
 
 d=$(new_fixture extra_doc)
-printf '# Packs\n\nAeon ships **40 skills**.\n' > "$d/doc.md"
+printf '# Packs\n\nDiel Cloud ships **40 skills**.\n' > "$d/doc.md"
 out="$(node "$V" --packs "$d/packs.json" --readme "$d/README.md" --docs "$d/doc.md" 2>&1)"; rc=$?
 if [[ $rc -ne 0 && "$out" == *"doc.md:3"* ]]; then pass "a stale count in a --docs file is rejected with its location"
 else bad "a stale count in a --docs file is rejected with its location"; echo "$out" | sed 's/^/       /'; fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for scripts/resolve-harness.sh — the shared harness/provider/model
-# decision used by BOTH aeon.yml and messages.yml.
+# decision used by BOTH diel-cloud.yml and messages.yml.
 #
 # This logic was ~100 lines inside one workflow step, so it had never been tested:
 # the only way to exercise it was to dispatch a real run. That is also why
@@ -19,7 +19,7 @@ cleanup() { rm -rf "$WS"; }
 trap cleanup EXIT
 cd "$WS" || exit 1
 
-# A fixture aeon.yml in aeon's REAL shape: repo-global keys at column 0, and a
+# A fixture diel-cloud.yml in the REAL config shape: repo-global keys at column 0, and a
 # skills map whose entries are inline flow-mappings on ONE line, two spaces in —
 #   dash-name: { enabled: false, schedule: "...", harness: "vibe" }
 # Block-style entries (header line, flow map on the following lines) are covered
@@ -31,7 +31,7 @@ mkfixture() {  # mkfixture [global-harness] [global-model]
     echo "skills:"
     echo '  daily-brief: { enabled: true, schedule: "0 9 * * *" }'
     echo '  odd-one: { enabled: true, harness: "vibe", model: "openai/gpt-5-mini" }'
-  } > aeon.yml
+  } > diel-cloud.yml
 }
 
 # get KEY from a resolve run: `get <key> [skill] [env assignments...]`
@@ -163,10 +163,10 @@ mkfixture vibe openai/gpt-6-sol
 [ -z "$(get MODEL_ARG "" MISTRAL_API_KEY=xx)" ] \
   && pass "native vibe: still no --model" || bad "native vibe must not forward"
 # A per-skill claude pin is skipped on a non-claude harness: the config's
-# codex pick applies (live: heartbeat pinned to claude-opus-5-5 on aeon-test).
+# codex pick applies (live: heartbeat pinned to claude-opus-5-5 on a test instance).
 { echo "model: openai/gpt-6-luna"; echo "harness: codex"; echo "skills:"
   echo '  heartbeat: { enabled: true, model: "claude-opus-5-5" }'
-  echo '  pinned: { enabled: true, model: "openai/gpt-6.1-sol" }'; } > aeon.yml
+  echo '  pinned: { enabled: true, model: "openai/gpt-6.1-sol" }'; } > diel-cloud.yml
 [ "$(get MODEL_ARG heartbeat CODEX_AUTH=xx)" = "gpt-6-luna" ] \
   && pass "claude skill pin skipped: config codex pick applies" || bad "claude pin skip (got '$(get MODEL_ARG heartbeat CODEX_AUTH=xx)')"
 [ "$(get MODEL_ARG heartbeat)" = "openai/gpt-6-luna" ] \
@@ -177,7 +177,7 @@ mkfixture vibe openai/gpt-6-sol
   && pass "claude dispatch model skipped too" || bad "claude dispatch skip"
 
 # --- 5. model precedence ----------------------------------------------------
-# An aeon-native id is NOT an OpenRouter id: a repo that never touched the model
+# A Diel Cloud native id is NOT an OpenRouter id: a repo that never touched the model
 # picker still reads `model: claude-sonnet-5-5`, and forwarding that would pin the
 # run to a dead id while every downstream record named it.
 mkfixture codex claude-sonnet-5-5
@@ -208,7 +208,7 @@ mkfixture codex openai/gpt-5
   && pass "per-skill model still not forwarded to vibe" || bad "vibe must not receive --model"
 
 # --- 5b. block-style entries ------------------------------------------------
-# aeon.yml's comment documents the block shape for model:; harness:/model: on a
+# The config's comment documents the block shape for model:; harness:/model: on a
 # continuation line used to be invisible here (header-line grep), so the skill
 # silently ran on the defaults. Also: a comment is not a value, and a chain of the
 # same name further down is not the skill's entry.
@@ -222,7 +222,7 @@ mkfixture codex openai/gpt-5
   echo 'chains:'
   echo '  block-one:'
   echo '    harness: "kimi"'
-} > aeon.yml
+} > diel-cloud.yml
 [ "$(get HARNESS block-one)" = "vibe" ] \
   && pass "block entry: harness on a continuation line is honoured" || bad "block harness (got '$(get HARNESS block-one)')"
 [ "$(get HARNESS_MODEL block-one)" = "openai/gpt-5" ] \
@@ -234,7 +234,7 @@ mkfixture codex openai/gpt-5
 
 # --- 5c. claude: the resolve line names the auth + model that really run ----
 # claude never runs on the OpenRouter-CLI default: its provider is picked by
-# scripts/llm-gateway.sh and its model is aeon's own id. The line used to read
+# scripts/llm-gateway.sh and its model is Diel Cloud's own id. The line used to read
 # "auth: openrouter | model: openai/gpt-5-mini" on a subscription run.
 mkfixture
 NOKEYS=(CLAUDE_CODE_OAUTH_TOKEN= ANTHROPIC_API_KEY= OPENROUTER_API_KEY=)
@@ -260,13 +260,27 @@ case "$(line CLAUDE_CODE_OAUTH_TOKEN=x INPUT_MODEL=claude-opus-5-5)" in
   *"model: claude-opus-5-5"*) pass "claude line honours a dispatch model" ;; *) bad "claude dispatch model" ;; esac
 mkfixture "" claude-haiku-5
 case "$(line ANTHROPIC_API_KEY=x)" in
-  *"auth: native-key  |  gateway: anthropic  |  model: claude-haiku-5"*) pass "claude line uses aeon.yml model:" ;; *) bad "claude config model ($(line ANTHROPIC_API_KEY=x))" ;; esac
-{ echo "model: claude-sonnet-5-5"; echo "gateway:"; echo "  provider: openrouter"; echo "skills:"; } > aeon.yml
+  *"auth: native-key  |  gateway: anthropic  |  model: claude-haiku-5"*) pass "claude line uses the config model:" ;; *) bad "claude config model ($(line ANTHROPIC_API_KEY=x))" ;; esac
+{ echo "model: claude-sonnet-5-5"; echo "gateway:"; echo "  provider: openrouter"; echo "skills:"; } > diel-cloud.yml
 [ "$(get AUTH_MODE "" "${NOKEYS[@]}" CLAUDE_CODE_OAUTH_TOKEN=x)" = "gateway" ] \
   && pass "a pinned gateway.provider wins over a present subscription token" || bad "pinned gateway auth"
-{ echo "model: claude-sonnet-5-5"; echo "gateway:"; echo '  provider: "claude"'; echo "skills:"; } > aeon.yml
+{ echo "model: claude-sonnet-5-5"; echo "gateway:"; echo '  provider: "claude"'; echo "skills:"; } > diel-cloud.yml
 [ "$(get AUTH_MODE "" "${NOKEYS[@]}")" = "native-oauth" ] \
   && pass "gateway.provider: claude -> native-oauth" || bad "pinned claude auth"
+
+# --- 5c. config file name (Diel Cloud resolver) ------------------------------
+# A legacy aeon.yml wins while it exists; DIELCLOUD_CONFIG overrides both.
+mkfixture vibe
+echo "harness: codex" > aeon.yml
+[ "$(get HARNESS "" "${NOKEYS[@]}")" = "codex" ] \
+  && pass "legacy aeon.yml wins over diel-cloud.yml while present" || bad "legacy config wins"
+rm -f aeon.yml
+[ "$(get HARNESS "" "${NOKEYS[@]}")" = "vibe" ] \
+  && pass "diel-cloud.yml read when there is no aeon.yml" || bad "new config read"
+echo "harness: kimi" > other.yml
+[ "$(get HARNESS "" "${NOKEYS[@]}" DIELCLOUD_CONFIG=other.yml)" = "kimi" ] \
+  && pass "DIELCLOUD_CONFIG picks the config file" || bad "DIELCLOUD_CONFIG override"
+rm -f other.yml
 
 # --- 6. output contract -----------------------------------------------------
 # Callers append this straight to $GITHUB_OUTPUT, so stdout must be exactly the

@@ -33,10 +33,10 @@ and `references/ic-security-checklist.md`.
 
 ```bash
 # Audit a repo
-gh workflow run aeon.yml --ref main -f skill=canister-audit -f var=dfinity/examples
+gh workflow run diel-cloud.yml --ref main -f skill=canister-audit -f var=dfinity/examples
 
 # Regression-test against the bundled fixture (no fork, no disclosure)
-gh workflow run aeon.yml --ref main -f skill=canister-audit -f var=fixture:token_vault
+gh workflow run diel-cloud.yml --ref main -f skill=canister-audit -f var=fixture:token_vault
 ```
 
 ## Toolchain

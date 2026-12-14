@@ -3,15 +3,15 @@ import { getSecrets, setSecret, deleteSecret, VALID_SECRET_NAME } from '../../..
 import type { Secret } from '../../../dashboard/lib/types.ts'
 import { emit, table, c, fail, isDryRun, requireGh, truncate } from '../output.ts'
 
-const USAGE = `aeon secrets — the credential vault (names + set-state, never values)
+const USAGE = `diel-cloud secrets — the credential vault (names + set-state, never values)
 
 Read:
-  aeon secrets ls [--set] [--unset]    List every known secret, grouped
+  diel-cloud secrets ls [--set] [--unset]    List every known secret, grouped
 
 Write (uses gh; never prints values):
-  aeon secrets set <NAME> --stdin      Set from stdin (recommended)
-  aeon secrets set <NAME> <value>      Set from an argument (leaks in shell history)
-  aeon secrets rm <NAME>               Delete a secret
+  diel-cloud secrets set <NAME> --stdin      Set from stdin (recommended)
+  diel-cloud secrets set <NAME> <value>      Set from an argument (leaks in shell history)
+  diel-cloud secrets rm <NAME>               Delete a secret
 
 Options:
   --set / --unset   Filter \`ls\`

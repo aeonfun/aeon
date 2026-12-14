@@ -143,7 +143,7 @@ split their own signal; Google often drops one from results. Every page needs a
 title that names *that* page.
 ```html
 <!-- /docs and /docs/skills must not both say this -->
-<title>aeon — Documentation</title>
+<title>Diel Cloud - Documentation</title>
 ```
 
 ### canonical_targets

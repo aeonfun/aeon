@@ -39,7 +39,7 @@
 //
 //   4. SKILL COUNTS  - every "N skills" / "N+ skills" claim and every
 //      "all-N-skills-by-pack" link anchor, in the README and the docs/assets
-//      that repeat the total (docs/skill-packs.md, docs/aeon-setup.md,
+//      that repeat the total (docs/skill-packs.md, docs/setup.md,
 //      docs/examples/README.md), must equal total_skills. A
 //      rounded "60+ skills" always fails; that floor is how these drifted.
 //
@@ -76,7 +76,8 @@ const README = opt('--readme', resolve(ROOT, '.github/README.md'))
 // fixture run that passes --readme without --docs checks the README alone.
 const DEFAULT_DOCS = [
   'docs/skill-packs.md',
-  'docs/aeon-setup.md',
+  // docs/setup.md was docs/aeon-setup.md before the Diel Cloud rename
+  existsSync(resolve(ROOT, 'docs/setup.md')) ? 'docs/setup.md' : 'docs/aeon-setup.md',
   'docs/examples/README.md',
 ].map((p) => resolve(ROOT, p))
 const docsArg = opt('--docs', null)
@@ -242,7 +243,7 @@ function checkMarkdown(file) {
 }
 
 // ---- 4. whole-catalog skill counts in prose, alt text and images ----
-// "60+ skills across 9 harnesses", "Aeon ships **85 skills**", and the "#full-catalog-all-N-skills-by-pack" anchor all
+// "60+ skills across 9 harnesses", "Diel Cloud ships **85 skills**", and the "#full-catalog-all-N-skills-by-pack" anchor all
 // restate catalog.total_skills by hand. Rules:
 //   - "N+ skills" always fails: a rounded floor is exactly how these drifted
 //     (it said 60+ while the catalog was 85). Write the exact count.

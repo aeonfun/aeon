@@ -7,4 +7,5 @@
 #   owner/repo      — trusts only this specific repo
 
 aeonfun
+aeonfun/diel-cloud
 aeonfun/aeon

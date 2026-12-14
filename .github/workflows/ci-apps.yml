@@ -53,7 +53,7 @@ jobs:
   format:
     timeout-minutes: 2
     name: format - biome
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     steps:
@@ -71,7 +71,7 @@ jobs:
   dashboard:
     timeout-minutes: 3
     name: dashboard — typecheck, test, build
-    runs-on: ${{ vars.AEON_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.DIELCLOUD_RUNNER || vars.AEON_RUNNER || 'ubuntu-24.04' }}
     defaults:
       run:
         working-directory: apps/dashboard
@@ -123,16 +123,16 @@ jobs:
       - name: CLI lint (eslint, borrows the dashboard install)
         run: npm run lint
         working-directory: apps/cli
-      # `aeon init` end to end against a fake gh (a directory of bare repos):
+      # `diel-cloud init` end to end against a fake gh (a directory of bare repos):
       # template switch-over, re-run, resume, --dir, refusals. No network.
-      - name: CLI aeon init sandbox tests
+      - name: CLI diel-cloud init sandbox tests
         run: bash apps/cli/test/init-sandbox.sh
         working-directory: .
 
   mcp-server:
     timeout-minutes: 2
     name: mcp-server — build
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     defaults:
@@ -151,7 +151,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       # `npm run build` (tsc, emitting to dist/) rather than a bare --noEmit:
       # dist/index.js is this package's published `bin`, so a build that cannot
-      # emit is a broken install for anyone running `aeon-mcp`.
+      # emit is a broken install for anyone running `diel-cloud-mcp`.
       - name: Build
         run: npm run build
       # Hermetic (temp repo root, fake run-harness, no network): the var is
@@ -166,7 +166,7 @@ jobs:
   webhook:
     timeout-minutes: 2
     name: webhook — worker bundle
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     defaults:

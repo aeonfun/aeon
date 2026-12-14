@@ -16,8 +16,8 @@ PoC-verified audit, use that. Knowledge is reused from
 ## Run
 
 ```bash
-gh workflow run aeon.yml --ref main -f skill=icp-deploy-check -f var=.
-gh workflow run aeon.yml --ref main -f skill=icp-deploy-check -f var=fixture:token_vault
+gh workflow run diel-cloud.yml --ref main -f skill=icp-deploy-check -f var=.
+gh workflow run diel-cloud.yml --ref main -f skill=icp-deploy-check -f var=fixture:token_vault
 ```
 
 ## Reproducible demo

@@ -19,38 +19,38 @@ B64="$(printf '%s' "$SECRET" | base64 | tr -d '\n')"
 URI="$(printf '%s' "$SECRET" | jq -sRr @uri)"
 
 # --- no-op when disabled ---
-unset AEON_AUDIT_LOG
+unset DIELCLOUD_AUDIT_LOG AEON_AUDIT_LOG
 printf '' | : # noop
 if bash "$SCRIPT" notify.telegram "chat:x" 0 "FAKE_API_KEY" && [ ! -f "$TMP/should-not-exist" ]; then
   ok
 else
-  no "audit.sh should exit 0 and write nothing when AEON_AUDIT_LOG is unset"
+  no "audit.sh should exit 0 and write nothing when DIELCLOUD_AUDIT_LOG is unset"
 fi
 
 # --- enabled: one line per call ---
-export AEON_AUDIT_LOG="$TMP/audit.jsonl"
+export DIELCLOUD_AUDIT_LOG="$TMP/audit.jsonl"
 export GITHUB_RUN_ID=1234567890
-export AEON_SKILL=digest
+export DIELCLOUD_SKILL=digest
 
 bash "$SCRIPT" notify.telegram "chat:REDACTED" 0 "TELEGRAM_BOT_TOKEN"
 bash "$SCRIPT" git.push "aeonfun/aeon@main" 0 ""
-LINES=$(wc -l < "$AEON_AUDIT_LOG")
+LINES=$(wc -l < "$DIELCLOUD_AUDIT_LOG")
 [ "$LINES" -eq 2 ] && ok || no "expected 2 lines, got $LINES"
 
 # --- valid JSON with the required fields ---
 if jq -e '.ts and .run_id and .skill and .action and (.exit|type=="number") and (.secrets_used|type=="array")' \
-     "$AEON_AUDIT_LOG" >/dev/null; then ok; else no "records missing required fields / wrong types"; fi
+     "$DIELCLOUD_AUDIT_LOG" >/dev/null; then ok; else no "records missing required fields / wrong types"; fi
 
 # --- secrets_used carries NAMES ---
-NAME=$(head -1 "$AEON_AUDIT_LOG" | jq -r '.secrets_used[0]')
+NAME=$(head -1 "$DIELCLOUD_AUDIT_LOG" | jq -r '.secrets_used[0]')
 [ "$NAME" = "TELEGRAM_BOT_TOKEN" ] && ok || no "secrets_used should record the name, got '$NAME'"
 
 # --- ADVERSARIAL redaction: the secret must not survive in ANY encoding ---
 # Target embeds the secret four ways: URL, JSON body, error message, base64.
 TARGET="url=https://api.example.com/${SECRET}/x body={\"key\":\"${SECRET}\"} err=auth failed with ${SECRET} b64=${B64} enc=${URI}"
-: > "$AEON_AUDIT_LOG"
+: > "$DIELCLOUD_AUDIT_LOG"
 bash "$SCRIPT" secretcurl "$TARGET" 22 "FAKE_API_KEY"
-REC="$(cat "$AEON_AUDIT_LOG")"
+REC="$(cat "$DIELCLOUD_AUDIT_LOG")"
 
 grep -qF "$SECRET" <<<"$REC" && no "RAW secret value leaked into audit record" || ok
 grep -qF "$B64"    <<<"$REC" && no "BASE64 secret value leaked into audit record" || ok
@@ -63,10 +63,15 @@ jq -e . <<<"$REC" >/dev/null && ok || no "record is not valid JSON after redacti
 
 # --- short id values are not over-redacted (avoid nuking things like chat ids) ---
 export FAKE_CHAT_ID='42'
-: > "$AEON_AUDIT_LOG"
+: > "$DIELCLOUD_AUDIT_LOG"
 bash "$SCRIPT" notify.telegram "delivered to 42 recipients" 0 ""
-grep -qF "42 recipients" "$AEON_AUDIT_LOG" && ok || no "short value 42 should not be redacted"
+grep -qF "42 recipients" "$DIELCLOUD_AUDIT_LOG" && ok || no "short value 42 should not be redacted"
 unset FAKE_CHAT_ID
+
+# --- legacy name: an old workflow that still exports AEON_AUDIT_LOG keeps logging ---
+LEGACY_LOG="$TMP/legacy-audit.jsonl"
+( unset DIELCLOUD_AUDIT_LOG; AEON_AUDIT_LOG="$LEGACY_LOG" bash "$SCRIPT" git.push "x@main" 0 "" )
+[ "$(wc -l < "$LEGACY_LOG" 2>/dev/null || echo 0)" -eq 1 ] && ok || no "legacy AEON_AUDIT_LOG should still be honored"
 
 printf '\naudit: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -2,6 +2,7 @@ import { readFile, writeFile, readdir, mkdir, rm } from 'fs/promises'
 import { execFileSync } from 'child_process'
 import { dirname, join, resolve, sep } from 'path'
 import { REPO_ROOT } from './gh'
+import { CONFIG_LEGACY, CONFIG_NEW, configFileName } from './names'
 
 const GITHUB_API = 'https://api.github.com'
 
@@ -32,7 +33,8 @@ export function isLocal() {
 // Per-path in-process mutex. Five independent call sites (skills PATCH/DELETE,
 // upload, gateway.syncGatewayProvider, gateway.syncHarness) each do their own
 // unlocked getFileContent -> modify -> updateFile -> commitAndPush against
-// aeon.yml. Without serialization, two requests firing close together (e.g.
+// the operator config (diel-cloud.yml, or aeon.yml on an older repo). Without
+// serialization, two requests firing close together (e.g.
 // clicking the harness picker right after the model picker) can interleave:
 // both read the same starting content, and whichever writes last silently wins
 // the whole file — including carrying forward a field the losing request never
@@ -41,6 +43,10 @@ export function isLocal() {
 // queue instead of racing. Local-only (per-process); irrelevant in hosted mode,
 // where the Contents API's sha check already rejects a stale write.
 const fileLocks = new Map<string, Promise<unknown>>()
+
+// Lock key for the operator config. Fixed (not the file name) because the
+// name is only resolved inside the lock, via configFile().
+export const CONFIG_LOCK = 'operator-config'
 
 export function withFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> {
   const prior = fileLocks.get(path) ?? Promise.resolve()
@@ -52,19 +58,20 @@ export function withFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> 
   return run
 }
 
-// Is this git remote URL the shared Aeon template (aeonfun/aeon, or the
-// aaronjmars/aeon redirect) rather than an operator's instance?
+// Is this git remote URL the shared Diel Cloud template (aeonfun/diel-cloud,
+// its old name aeonfun/aeon, or the aaronjmars/aeon redirect) rather than an
+// operator's instance?
 export function isTemplateRemote(url: string): boolean {
-  return /github\.com[:/]+(aeonfun|aaronjmars)\/aeon(\.git)?\/?$/i.test(url.trim())
+  return /github\.com[:/]+(aeonfun\/(aeon|diel-cloud)|aaronjmars\/aeon)(\.git)?\/?$/i.test(url.trim())
 }
 
 type Git = (...args: string[]) => string
 
 // Where a local push may go: `origin` by name, never to whatever the branch
 // happens to track (a half-converted clone of the template can still track
-// aeonfun/aeon), and never to the template itself. Returns the reason to
+// aeonfun/diel-cloud), and never to the template itself. Returns the reason to
 // refuse, or null when origin is the operator's instance. Shared by
-// commitAndPush and `aeon sync` (lib/sync.ts).
+// commitAndPush and `diel-cloud sync` (lib/sync.ts).
 export function originRefusal(git: Git): string | null {
   let origin = ''
   try {
@@ -72,8 +79,9 @@ export function originRefusal(git: Git): string | null {
   } catch {
     /* no origin */
   }
-  if (!origin) return 'no origin remote - run ./aeon init'
-  if (isTemplateRemote(origin)) return `origin is the Aeon template (${origin}), not your instance - run ./aeon init`
+  if (!origin) return 'no origin remote - run ./diel-cloud init'
+  if (isTemplateRemote(origin))
+    return `origin is the Diel Cloud template (${origin}), not your instance - run ./diel-cloud init`
   return null
 }
 
@@ -238,6 +246,21 @@ export async function getFileContent(path: string): Promise<{ content: string; s
     content: Buffer.from(data.content, 'base64').toString('utf-8'),
     sha: data.sha,
   }
+}
+
+/**
+ * The repo path of the operator config: aeon.yml while it exists (legacy wins,
+ * same rule as names.ts configFileName), else diel-cloud.yml. Local mode checks
+ * the checkout on disk; hosted mode asks the Contents API whether aeon.yml is
+ * there. Every read-modify-write of the config goes through this, so a repo on
+ * either name keeps working.
+ */
+export async function configFile(): Promise<string> {
+  if (isLocal()) return configFileName(REPO_ROOT)
+  const res = await contentsGet(CONFIG_LEGACY)
+  if (res.ok) return CONFIG_LEGACY
+  if (res.status === 404) return CONFIG_NEW
+  throw new Error(`GitHub API ${res.status}: failed to read ${CONFIG_LEGACY}`)
 }
 
 /**

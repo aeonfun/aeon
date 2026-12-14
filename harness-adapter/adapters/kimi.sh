@@ -8,7 +8,7 @@
 #     {role:"meta",type:"system.version"} line; meta lines are never read as text.)
 #   * stream-json exposes no token usage -> counts normalize to 0.
 #   * model is an alias resolved from config.toml providers; install-harness.sh
-#     stages `or-cheap` (the OpenRouter model aeon resolved) or `kimi-native`
+#     stages `or-cheap` (the OpenRouter model Diel Cloud resolved) or `kimi-native`
 #     (Moonshot key / OAuth) as default_model. --model / -m passes through.
 #   * NO native FS sandbox and read-only is SANDBOX-ONLY (its -p mode executes
 #     tools with no permission-layer gate) -> read-only relies entirely on the
@@ -35,9 +35,9 @@
 #   "claude_md": "native",
 #   "default_model": "moonshotai/kimi-k2.7-code",
 #   "credentials": [
-#     { "secret": "KIMI_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "Kimi (Moonshot) login", "get_url": "https://www.kimi.com", "login_cmd": "kimi login", "aeon_cmd": "./aeon auth --harness kimi", "cred_paths": [".kimi-code/credentials", ".kimi-code/config.toml"], "refresh": "re-run ./aeon auth --harness kimi if a run reports a login error" },
-#     { "secret": "MOONSHOT_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Moonshot API key", "prefix": "sk-", "get_url": "https://platform.moonshot.ai/console/api-keys", "aeon_cmd": "./aeon auth --harness kimi --key <sk-...>" },
-#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin" }
+#     { "secret": "KIMI_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "Kimi (Moonshot) login", "get_url": "https://www.kimi.com", "login_cmd": "kimi login", "aeon_cmd": "./diel-cloud auth --harness kimi", "cred_paths": [".kimi-code/credentials", ".kimi-code/config.toml"], "refresh": "re-run ./diel-cloud auth --harness kimi if a run reports a login error" },
+#     { "secret": "MOONSHOT_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Moonshot API key", "prefix": "sk-", "get_url": "https://platform.moonshot.ai/console/api-keys", "aeon_cmd": "./diel-cloud auth --harness kimi --key <sk-...>" },
+#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin" }
 #   ],
 #   "native_control_path": "run-harness"
 # }

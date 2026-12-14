@@ -13,7 +13,7 @@ export interface SyncStatus {
 }
 
 // Working-tree status plus how far behind origin/main the local repo is. Shared by
-// GET /api/sync and `aeon sync --status`. A failed fetch (offline/no remote) leaves
+// GET /api/sync and `diel-cloud sync --status`. A failed fetch (offline/no remote) leaves
 // `behind` at 0 but is logged, not swallowed as "in sync".
 export function syncStatus(): SyncStatus {
   const status = git('git status --porcelain')
@@ -32,11 +32,11 @@ export function syncStatus(): SyncStatus {
 export type SyncPush = { ok: true; message: string } | { ok: false; error: string }
 
 // Stage everything, commit, and push to origin. Shared by POST /api/sync and
-// `aeon sync`. Distinguishes "nothing to commit" (ok) from a real commit failure,
+// `diel-cloud sync`. Distinguishes "nothing to commit" (ok) from a real commit failure,
 // and a local-commit-but-push-failed (surfaced), same semantics as the route.
 // Pushes exactly like commitAndPush: to `origin` by name (never whatever the
 // branch tracks), and refuses, before committing anything, when origin is the
-// Aeon template.
+// Diel Cloud template.
 export function syncPush(): SyncPush {
   const status = git('git status --porcelain')
   if (!status) return { ok: true, message: 'Already in sync' }

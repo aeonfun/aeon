@@ -10,5 +10,5 @@ audit.txt
 .scratch/
 tmp/
 
-# Aeon: example pages are built, never committed (see UPSTREAM.md)
+# Diel Cloud: example pages are built, never committed (see UPSTREAM.md)
 examples/**/*.html

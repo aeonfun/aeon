@@ -46,7 +46,7 @@ This skill provides two views over the same GitHub-Actions skill-run data. They 
 1. **`memory/cron-state.json`** — Per-skill quality metrics (as before).
 2. **`memory/skill-health/*.json`** — Per-skill quality analysis (Haiku post-run).
 3. **`memory/skill-health/last-report.json`** — Last run's classification snapshot (this skill writes it). Used to dedup notifications and detect flapping.
-4. **`aeon.yml`** — Enabled skills and schedules.
+4. **`diel-cloud.yml`** (or legacy `aeon.yml`) — Enabled skills and schedules.
 5. **`memory/issues/INDEX.md`** and `memory/issues/ISS-*.md` — Open issues tracker. Check before filing, update on recovery.
 6. **`./scripts/skill-runs --hours 168 --failures --json`** — Fallback source for failures that never wrote to cron-state (runs that crashed before writing, etc.). Run once, parse JSON.
 7. **`memory/logs/YYYY-MM-DD.md`** (last 3 days) — Grep for `SKILL_*_ERROR` or `EMPTY` signatures keyed to skills missing from skill-health/*.json.
@@ -55,7 +55,7 @@ This skill provides two views over the same GitHub-Actions skill-run data. They 
 
 ### 1. Gather state
 
-- Parse the instance config (the file `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (Diel Cloud name resolver, `scripts/lib/names.sh`: `aeon.yml` while it exists, else the renamed config)) → list of enabled skills with schedules. If `TARGET` is a single skill, filter to just that skill.
+- Parse the instance config (the file `node -p 'require("./scripts/validate-config.js").resolveConfigPath(".",process.env,[])'` prints (Diel Cloud name resolver, `scripts/lib/names.sh`: `aeon.yml` while it exists, else `diel-cloud.yml`)) → list of enabled skills with schedules. If `TARGET` is a single skill, filter to just that skill.
 - Load `memory/cron-state.json` (if missing or unparseable, treat as empty — first run, not failure).
 - Load every `memory/skill-health/*.json` (except `last-report.json`).
 - Load `memory/skill-health/last-report.json` if present → `prev_report`. If missing, `prev_report = {}`.
@@ -223,7 +223,7 @@ If all skills healthy, the body-only shortcut from step 6 still fires (once per 
 
 # Analytics view
 
-`VIEW=analytics`. Generate a fleet-level performance view of every Aeon skill that has run in the window. **The point of this view is to answer four questions in one report:** which skills run most, which fail most, which are silently skipping (new exit taxonomy from the autoresearch-evolution rewrites), and which scheduled skills haven't fired at all.
+`VIEW=analytics`. Generate a fleet-level performance view of every Diel Cloud skill that has run in the window. **The point of this view is to answer four questions in one report:** which skills run most, which fail most, which are silently skipping (new exit taxonomy from the autoresearch-evolution rewrites), and which scheduled skills haven't fired at all.
 
 ## Why this exists
 
@@ -346,7 +346,7 @@ Path: `output/articles/skill-analytics-${today}.md`. Overwrite if it exists (ide
 
 | Flag | Skill | Detail | Action |
 |------|-------|--------|--------|
-| 🔴 SILENT | name | scheduled `<cron>` but zero runs in window | run **aeon-doctor** - zero-runs-despite-schedule is usually a static config bug (unquoted `schedule:`, dup key) it can't be seen in run data |
+| 🔴 SILENT | name | scheduled `<cron>` but zero runs in window | run **diel-cloud-doctor** - zero-runs-despite-schedule is usually a static config bug (unquoted `schedule:`, dup key) it can't be seen in run data |
 | 🔴 ALL_FAIL | name | N/N failed | investigate root cause |
 | 🟠 CONSECUTIVE_FAILURES | name | N-run streak (last_error: "...") | see health view for filed issue |
 | 🟠 LOW_SUCCESS | name | N% over M runs | review failures |
@@ -390,13 +390,13 @@ Path: `output/articles/skill-analytics-${today}.md`. Overwrite if it exists (ide
 
 ${list of {skill, schedule} pairs OR "none - every enabled cron skill ran at least once."}
 
-> **Root-cause pointer:** an enabled cron skill with *zero* runs is most often a **static config** fault the run data can't reveal - an unquoted `schedule:` the scheduler regex silently skips, a duplicate `aeon.yml` key, or an entry pointing at a missing `SKILL.md`. That class is `aeon-doctor`'s job; dispatch it (`./aeon skills run aeon-doctor`) to pinpoint the cause instead of guessing at the scheduler.
+> **Root-cause pointer:** an enabled cron skill with *zero* runs is most often a **static config** fault the run data can't reveal - an unquoted `schedule:` the scheduler regex silently skips, a duplicate `diel-cloud.yml` key, or an entry pointing at a missing `SKILL.md`. That class is `diel-cloud-doctor`'s job; dispatch it (`./diel-cloud skills run diel-cloud-doctor`) to pinpoint the cause instead of guessing at the scheduler.
 
 ## Source status
 
 - skill-runs JSON: ${ok|empty|fetch_error}
 - Window: ${WINDOW_HOURS}h (${period.since} → ${period.until})
-- aeon.yml: ${ok|missing}
+- diel-cloud.yml: ${ok|missing}
 - cron-state.json: ${ok|missing - first run for this fork?}
 - Daily logs scanned: ${N_LOG_FILES}/${expected_log_files} for exit taxonomy
 

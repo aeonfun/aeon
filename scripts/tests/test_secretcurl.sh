@@ -172,11 +172,11 @@ else
 fi
 
 # --- only secrets the skill declared are substituted in a workflow run ------
-# Without AEON_SECRETCURL_ALLOW (above) every credential-shaped variable works.
+# Without DIELCLOUD_SECRETCURL_ALLOW (above) every credential-shaped variable works.
 # In a run the workflow sets it to the skill's requires: names.
 export TEST_UNDECLARED_API_KEY='undeclared-marker-do-not-send'
 REQLOG=$(mktemp)
-OUT=$(AEON_SECRETCURL_ALLOW="TEST_SECRETCURL_API_KEY" "$S" -s -H 'X-Key: {TEST_UNDECLARED_API_KEY}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
+OUT=$(DIELCLOUD_SECRETCURL_ALLOW="TEST_SECRETCURL_API_KEY" "$S" -s -H 'X-Key: {TEST_UNDECLARED_API_KEY}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
 if [ "$RC" -ne 0 ] && printf '%s' "$OUT" | grep -q "TEST_UNDECLARED_API_KEY} is not in this skill's requires" && ! printf '%s' "$OUT" | grep -q 'undeclared-marker'; then
   pass "a credential-shaped variable the skill did not declare is refused, and its value is not printed"
 else
@@ -188,13 +188,13 @@ if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q 'undeclared-marker-do-not-sen
 else
   bad "declared variable was not substituted (rc=$RC, out=$OUT)"
 fi
-OUT=$(AEON_SECRETCURL_ALLOW="" GH_TOKEN='gh-marker' "$S" -s -H 'Authorization: Bearer {GH_TOKEN}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
+OUT=$(DIELCLOUD_SECRETCURL_ALLOW="" GH_TOKEN='gh-marker' "$S" -s -H 'Authorization: Bearer {GH_TOKEN}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
 if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q 'gh-marker'; then
   pass "the repo token stays usable with nothing declared"
 else
   bad "GH_TOKEN was refused (rc=$RC, out=$OUT)"
 fi
-OUT=$(AEON_SECRETCURL_ALLOW="" "$S" -s -H 'X-Key: {TEST_NOT_SET_API_KEY}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
+OUT=$(DIELCLOUD_SECRETCURL_ALLOW="" "$S" -s -H 'X-Key: {TEST_NOT_SET_API_KEY}' "http://127.0.0.1:$PORT/" 2>&1); RC=$?
 if [ "$RC" -eq 0 ]; then
   pass "a placeholder naming an unset variable is still left alone"
 else
@@ -237,7 +237,7 @@ OUT=$("$S" -s -d '{"note":"see /proc/self/environ"}' "http://127.0.0.1:$PORT/" 2
 
 # --- a refused call leaves an audit record --------------------------------
 AUDIT_FILE=$(mktemp)
-AEON_AUDIT_LOG="$AUDIT_FILE" AEON_SECRETCURL_ALLOW="" "$S" -s -H 'X-Key: {TEST_UNDECLARED_API_KEY}' "http://127.0.0.1:$PORT/x?q=1" >/dev/null 2>&1
+DIELCLOUD_AUDIT_LOG="$AUDIT_FILE" DIELCLOUD_SECRETCURL_ALLOW="" "$S" -s -H 'X-Key: {TEST_UNDECLARED_API_KEY}' "http://127.0.0.1:$PORT/x?q=1" >/dev/null 2>&1
 if jq -e 'select(.action == "secretcurl" and .exit == 1)' "$AUDIT_FILE" >/dev/null 2>&1 && ! grep -q 'undeclared-marker' "$AUDIT_FILE"; then
   pass "a refused call is written to the audit log, without the value"
 else
@@ -247,15 +247,18 @@ rm -f "$AUDIT_FILE"
 
 rm -f "$REQLOG"
 # the workflow must hand the declared list to the run, or the check above never applies
-if grep -q 'export AEON_SECRETCURL_ALLOW=.*skill_requires.sh' .github/workflows/aeon.yml; then
-  pass "aeon.yml exports the skill's declared names as AEON_SECRETCURL_ALLOW"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. scripts/tests/lib/runner-paths.sh
+WF=$(runner_workflow .)
+if grep -qE 'export (DIELCLOUD|AEON)_SECRETCURL_ALLOW=.*skill_requires.sh' "$WF"; then
+  pass "runner workflow exports the skill's declared names as DIELCLOUD_SECRETCURL_ALLOW"
 else
-  bad "aeon.yml no longer exports AEON_SECRETCURL_ALLOW"
+  bad "runner workflow no longer exports DIELCLOUD_SECRETCURL_ALLOW"
 fi
-if grep -q 'export AEON_SECRETCURL_ALLOW="$(\[ "$SHADOW_MODE" = "1" \] ||' .github/workflows/aeon.yml; then
-  pass "aeon.yml leaves the declared list empty in shadow mode"
+if grep -qE 'export (DIELCLOUD|AEON)_SECRETCURL_ALLOW="\$\(\[ "\$SHADOW_MODE" = "1" \] \|\|' "$WF"; then
+  pass "runner workflow leaves the declared list empty in shadow mode"
 else
-  bad "aeon.yml hands the declared list to shadow runs"
+  bad "runner workflow hands the declared list to shadow runs"
 fi
 
 echo "---"

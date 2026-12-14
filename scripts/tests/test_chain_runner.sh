@@ -3,7 +3,15 @@
 # Two same-skill dispatches must resolve their own runs when GitHub lists both.
 set -uo pipefail
 
-WORKFLOW="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/chain-runner.yml"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORKFLOW="$ROOT/.github/workflows/chain-runner.yml"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+# The skill runner chain-runner dispatches: diel-cloud.yml, or legacy aeon.yml.
+RUNNER_WORKFLOW="$(runner_workflow "$ROOT")"
+# The extracted helper dispatches "$RUNNER_WF" (set earlier in the real step).
+export RUNNER_WF="${RUNNER_WORKFLOW##*/}"
+CFGNAME="$(config_file "$ROOT")"; CFGNAME="${CFGNAME##*/}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"
@@ -172,7 +180,7 @@ run_chain() {
   cp "$TMP/bin/gh-chain" "$dir/bin/gh"
   # The step reads the config through the Diel Cloud name resolver.
   cp "$(dirname "$WORKFLOW")/../../scripts/lib/names.sh" "$(dirname "$WORKFLOW")/../../scripts/lib/skill-aliases.json" "$dir/scripts/lib/"
-  printf 'chains:\n  t:\n    on_error: %s\n    steps:\n      - skill: broken\n      - skill: good\n' "$on_error" > "$dir/aeon.yml"
+  printf 'chains:\n  t:\n    on_error: %s\n    steps:\n      - skill: broken\n      - skill: good\n' "$on_error" > "$dir/$CFGNAME"
   : > "$dir/dispatches"
   : > "$dir/env"
   (cd "$dir" && PATH="$dir/bin:$PATH" FAKE_GH_STATE="$dir/dispatches" GITHUB_ENV="$dir/env" \
@@ -191,14 +199,13 @@ run_chain fail-fast
 grep -q '^good' "$CHAIN_DIR/dispatches" && no "on_error=fail-fast: dispatched a step after the failure" || ok
 grep -q '^CHAIN_STATUS=failed$' "$CHAIN_DIR/env" && ok || no "on_error=fail-fast: CHAIN_STATUS=failed not written (step died early)"
 
-# wait_for_runs must outlast one aeon.yml run, and the chain job must outlast
+# wait_for_runs must outlast one runner workflow run, and the chain job must outlast
 # that wait, or a long-but-healthy skill is reported as a chain failure.
-AEON_WORKFLOW="$(dirname "$WORKFLOW")/aeon.yml"
-skill_min=$(awk '/^  run:$/{f=1} f && /^    timeout-minutes:/{print $2; exit}' "$AEON_WORKFLOW")
+skill_min=$(awk '/^  run:$/{f=1} f && /^    timeout-minutes:/{print $2; exit}' "$RUNNER_WORKFLOW")
 wait_s=$(sed -n 's/^ *local timeout=\([0-9]*\).*/\1/p' "$WORKFLOW" | head -1)
 chain_min=$(awk '/^  run:$/{f=1} f && /^    timeout-minutes:/{print $2; exit}' "$WORKFLOW")
 [ -n "$skill_min" ] && [ -n "$wait_s" ] && [ "$wait_s" -gt $((skill_min * 60)) ] && ok \
-  || no "wait_for_runs timeout (${wait_s}s) must exceed aeon.yml job timeout (${skill_min} min)"
+  || no "wait_for_runs timeout (${wait_s}s) must exceed $RUNNER_WF job timeout (${skill_min} min)"
 [ -n "$chain_min" ] && [ $((chain_min * 60)) -gt "$wait_s" ] && ok \
   || no "chain job timeout (${chain_min} min) must exceed one wait_for_runs (${wait_s}s)"
 

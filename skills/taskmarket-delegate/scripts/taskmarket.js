@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // taskmarket.js — TaskMarket (api.taskmarket.dev) delegation client for the
-// taskmarket-delegate Aeon skill. Zero-dependency, standalone.
+// taskmarket-delegate Diel Cloud skill. Zero-dependency, standalone.
 //
 // Usage:
 //   node taskmarket.js browse [query]          # public, no key needed

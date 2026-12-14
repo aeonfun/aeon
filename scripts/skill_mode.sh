@@ -55,14 +55,14 @@ BASE_TOOLS="$BASE_TOOLS,Bash(cd:*)"
 BASE_TOOLS="$BASE_TOOLS,Bash(date:*),Bash(echo:*),Bash(node:*),Bash(npm:*),Bash(npx:*)"
 BASE_TOOLS="$BASE_TOOLS,Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(sort:*),Bash(grep:*)"
 # base64 is a pure stdin-to-stdout filter like head/tail. Six write-tier skills
-# (strategy-builder, article, fork-fleet, fleet-control, pr-review, aeon-update)
+# (strategy-builder, article, fork-fleet, fleet-control, pr-review, diel-cloud-update)
 # read GitHub file contents via `gh api ... --jq .content | base64 -d`; without
-# this grant the whole pipe is denied (live: strategy-builder on aeon-test lost
+# this grant the whole pipe is denied (live: strategy-builder on a test instance lost
 # the README and drafted from a partial read).
 BASE_TOOLS="$BASE_TOOLS,Bash(base64:*)"
 # The run-audit wrapper. skill-health documents ./scripts/skill-runs as a primary
 # data source (so did several since-retired skills), but no tier granted it, so every documented call was denied. That was
-# the trigger for ISS-001 on aeon-compute: skill-health, unable to reach its own
+# the trigger for ISS-001 on a compute instance: skill-health, unable to reach its own
 # data source, burned turns working around the denial and hit the 30m GH Actions
 # job timeout on two consecutive runs. Safe in the base tier: the script only
 # does `gh api` GET reads + jq + date (no repo/network mutation), and its inner
@@ -136,10 +136,10 @@ WRITE_TOOLS="$WRITE_TOOLS,Bash(solc-select:*),Bash(crytic-compile:*),Bash(echidn
 # not a permission one, so no Bash(cargo-audit)/Bash(pocket-ic) grant is required.
 
 resolve_mode() {
-  # var (the runtime selector, e.g. SKILL_VAR from aeon.yml/mcp-server) is
+  # var (the runtime selector, e.g. SKILL_VAR from diel-cloud.yml/mcp-server) is
   # optional and checked first: vuln-scanner's shadow/compare evaluation
   # forces read-only regardless of the skill's own mode: frontmatter. This is
-  # the one place that check lives - every dispatch surface (aeon.yml via
+  # the one place that check lives - every dispatch surface (diel-cloud.yml via
   # resolve-riva-capabilities.sh, apps/mcp-server/src/skill-executor.ts) must
   # call in here rather than keep its own copy of the selector pattern.
   local skill="$1" var="${2:-}"
@@ -177,7 +177,7 @@ is_shadow_selector() {
 write_tools() { echo "$BASE_TOOLS,$WRITE_TOOLS"; }
 
 # --- Standing notes for a read-only run --------------------------------------
-# Several read-only skills (aeon-doctor, github-trending's long slate, and every
+# Several read-only skills (diel-cloud-doctor, github-trending's long slate, and every
 # skill whose SKILL.md says `./notify -f <file>`) tell the model to write the
 # notify body to a scratch file first. On the claude harness that cannot work:
 # this tier has no Write tool and Claude Code refuses shell redirection into a
@@ -186,7 +186,7 @@ write_tools() { echo "$BASE_TOOLS,$WRITE_TOOLS"; }
 # keeps the tier exactly as narrow as it is: ./notify reads its body from stdin
 # (`-f -`), and a quoted heredoc into ./notify is a single Bash(./notify:*) call,
 # which the allowlist above already permits. This note tells the model so up
-# front, because the skills themselves still say "scratch file". aeon.yml (and
+# front, because the skills themselves still say "scratch file". diel-cloud.yml (and
 # scripts/dry-run.sh) pass it as --append-system-prompt on read-only runs.
 read_only_run_notes() {
   cat <<'NOTES'
@@ -281,7 +281,7 @@ NOTES
 #   verify: true            # was --check; grok 1.x removed it (adapter ignores, with a notice)
 #
 # Output is `export GROK_X=...` lines for exactly the fields present, so unset
-# fields fall through to the adapter's defaults. aeon.yml's grok branch evals this.
+# fields fall through to the adapter's defaults. diel-cloud.yml's grok branch evals this.
 # (This note used to reserve GROK_JSON_SCHEMA for the scorer. The scorer never
 # set it and now goes schema-less deliberately, so the knob is gone.)
 # read one frontmatter scalar (first '---' block), stripping inline # comment,

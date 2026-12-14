@@ -44,7 +44,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
    Record the chosen signal — its source file(s) and one-line rationale — you'll use it in steps 6 and 7.
 
 3. **Commit to a shape before writing code.** Before touching `.pending-deploy/`, write out (in your reasoning, not a file):
-   - **Slug**: `aeon-prototype-<descriptor>`, all lowercase, `[a-z0-9-]`, 3–50 chars after prefix (e.g. `aeon-prototype-market-heatmap`). If `${var}` supplied a typed slug, use it; otherwise derive one.
+   - **Slug**: `diel-cloud-prototype-<descriptor>`, all lowercase, `[a-z0-9-]`, 3–50 chars after prefix (e.g. `diel-cloud-prototype-market-heatmap`). If `${var}` supplied a typed slug, use it; otherwise derive one.
    - **Tagline** (≤90 chars) — the one-liner that appears in the page title and OG tags.
    - **Primary action** — what is the one thing a visitor does in the first 10 seconds? (read a number, click a filter, submit an input, compare two things). If you can't name it, go back to step 2.
    - **Shape**: static HTML+JS / static + `api/` function / Next.js. Default to static single-file HTML unless the idea genuinely needs a serverless function.
@@ -76,7 +76,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
 5. **Write deploy metadata.** Create `.pending-deploy/meta.json`:
    ```json
    {
-     "name": "aeon-prototype-<slug-from-step-3>",
+     "name": "diel-cloud-prototype-<slug-from-step-3>",
      "description": "One-sentence description, matches the OG description on the page",
      "framework": null,
      "tagline": "≤90 chars — matches <title> on the page",
@@ -90,7 +90,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
 6. **Build the Vercel deploy payload.** Write `.pending-deploy/payload.json`:
    ```json
    {
-     "name": "aeon-prototype-<slug>",
+     "name": "diel-cloud-prototype-<slug>",
      "files": [
        { "file": "index.html", "data": "<!DOCTYPE html>...", "encoding": "utf-8" }
      ],
@@ -107,7 +107,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
    **Pre-flight checks** (run before writing the notify):
    - File count ≤ 20. Reject if above.
    - Total payload JSON ≤ 4MB. Reject if above (Vercel inline deploy practical limit).
-   - Slug matches `^aeon-prototype-[a-z0-9][a-z0-9-]{2,49}$`.
+   - Slug matches `^diel-cloud-prototype-[a-z0-9][a-z0-9-]{2,49}$`.
    - Grep every file for: `VERCEL_TOKEN`, `GH_GLOBAL`, `ANTHROPIC_API_KEY`, `sk-ant-`, `sk-`, `ghp_`, `xoxb-`, `xai-`. Any hit → abort and rewrite the offending file without the value.
    - Grep every file for literal `TODO`, `FIXME`, `lorem ipsum`, `placeholder`. Any hit → fix in place before proceeding.
    - If `VERCEL_TOKEN` is unset, the build still completes but the live deploy in step 8 is skipped (you'll exit `DEPLOY_PROTOTYPE_NO_TOKEN` there) — the pre-flight itself doesn't fail on a missing token.
@@ -142,7 +142,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
    ```
    | date | slug | tagline | signal_source | live_url |
    |------|------|---------|---------------|----------|
-   | 2026-04-20 | aeon-prototype-foo | ... | output/articles/... | _pending_ |
+   | 2026-04-20 | diel-cloud-prototype-foo | ... | output/articles/... | _pending_ |
    ```
 
 8. **Deploy live (in-run).** The deploy is the skill's irreversible action, so it runs **in-run** as the final step — behind the step-6 pre-flight — not deferred to any post-run script.
@@ -169,7 +169,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
    git -C .pending-deploy/files add -A
    ```
    ```bash
-   git -C .pending-deploy/files -c user.name=aeon -c user.email=aeon@users.noreply.github.com commit -qm "prototype: <slug>"
+   git -C .pending-deploy/files -c user.name=diel-cloud -c user.email=diel-cloud@users.noreply.github.com commit -qm "prototype: <slug>"
    ```
    ```bash
    gh repo create <slug> --public --source=.pending-deploy/files --push
@@ -193,7 +193,7 @@ Today is ${today}. Your task is to ship a small, self-contained prototype that s
     ```
     ### deploy-prototype
     - Exit: DEPLOY_PROTOTYPE_<MODE>
-    - Slug: aeon-prototype-<slug> (or - if empty)
+    - Slug: diel-cloud-prototype-<slug> (or - if empty)
     - Live URL: <url or ->
     - Signal: <signal_source>
     - Notes: <anything the next run should know>
@@ -211,7 +211,7 @@ Both are declared optional (`?`) so the skill degrades gracefully: no `VERCEL_TO
 - A prototype is not a PoC. It's a page someone with zero context can load, understand in 10 seconds, and get value from. Hold that bar.
 - Single `index.html` is almost always the right answer. Resist the urge to add tooling.
 - Max ~5 files (enforced at 20 in pre-flight).
-- Descriptive slugs. `aeon-prototype-market-heatmap`, not `aeon-prototype-1`.
+- Descriptive slugs. `diel-cloud-prototype-market-heatmap`, not `diel-cloud-prototype-1`.
 - Never hardcode secrets. If a public-auth endpoint isn't enough for the idea, drop the idea.
 - The Vercel deploy (and the optional GitHub source mirror) happen **in-run** in step 8 via `./secretcurl` / `gh` — an irreversible side-effect run as the skill's final, fail-closed action. Build the files, metadata, and payload correctly in steps 4–6 so that final call goes clean.
 

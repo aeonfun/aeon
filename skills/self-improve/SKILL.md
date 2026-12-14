@@ -53,7 +53,7 @@ Improve the agent itself based on recent performance. **ONE change per run.**
 
 3. **Understand the area you're fixing.** Read the relevant files:
    - Skills: `skills/{name}/SKILL.md`
-   - Config: `aeon.yml`
+   - Config: `diel-cloud.yml`
    - Workflows: `.github/workflows/*.yml`
    - Agent instructions: `CLAUDE.md`
    - Dashboard: `apps/dashboard/` (if UI-related)
@@ -65,7 +65,7 @@ Improve the agent itself based on recent performance. **ONE change per run.**
    - If a skill is hitting rate limits → add backoff logic or reduce frequency
    - If output quality is low → tighten the prompt, add examples, clarify format
    - If a notification is broken → fix the formatting or truncation
-   - If a config is wrong → fix aeon.yml
+   - If a config is wrong → fix diel-cloud.yml
 
    Do NOT:
    - Rewrite entire skills from scratch
@@ -120,7 +120,7 @@ Improve the agent itself based on recent performance. **ONE change per run.**
 - ONE fix per run. Don't bundle unrelated changes.
 - Smallest viable fix. A one-line prompt tweak > a full rewrite.
 - If you can't find anything to improve, that's fine. Log "self-improve: everything looks healthy" and exit.
-- Never modify workflow files (.github/workflows/) — only skill files, CLAUDE.md, and aeon.yml.
+- Never modify workflow files (.github/workflows/) — only skill files, CLAUDE.md, and diel-cloud.yml.
 - Don't create circular improvements (e.g. don't improve self-improve).
 
 ---

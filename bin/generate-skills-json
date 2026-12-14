@@ -12,13 +12,22 @@ set -eo pipefail
 # required secrets, and install command.
 #
 # The catalog describes the *skill* (from skills/<slug>/SKILL.md + git), never
-# per-deployment operator config. Schedules live in aeon.yml — the source of
+# per-deployment operator config. Schedules live in diel-cloud.yml — the source of
 # truth the dashboard reads live — and are deliberately NOT mirrored here, so
 # editing a schedule (or an upstream sync) can't make this manifest go stale.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SKILLS_DIR="$ROOT/skills"
 OUTPUT="$ROOT/catalog/skills.json"
+
+# Rename bridge: an old skill dir kept as a byte copy of its renamed skill (an
+# old key in scripts/lib/skill-aliases.json whose skills/<new>/SKILL.md exists,
+# e.g. skills/aeon-update) is not a catalog skill of its own. Skip it.
+# shellcheck source=scripts/lib/names.sh
+. "$ROOT/scripts/lib/names.sh"
+is_alias_stub() {
+  [[ "$(dielcloud_skill_name "$1" "$ROOT")" != "$1" ]]
+}
 
 PRETTY=false
 if [[ "${1:-}" == "--pretty" ]]; then
@@ -100,7 +109,7 @@ fmeta() {
 # Start JSON output
 echo -n '{"version":"1.0","generated":"' > "$OUTPUT"
 echo -n "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUTPUT"
-echo -n '","repo":"aeonfun/aeon","total":0,"categories":{"core":"Core","evolution":"Evolution","basics":"Basics","dev":"Dev & Code","crypto":"Crypto & Markets","productivity":"Productivity"},"skills":[' >> "$OUTPUT"
+echo -n '","repo":"aeonfun/diel-cloud","total":0,"categories":{"core":"Core","evolution":"Evolution","basics":"Basics","dev":"Dev & Code","crypto":"Crypto & Markets","productivity":"Productivity"},"skills":[' >> "$OUTPUT"
 
 TOTAL=0
 FIRST=true
@@ -110,6 +119,7 @@ for skill_dir in "$SKILLS_DIR"/*/; do
   [[ -f "$skill_file" ]] || continue
 
   slug=$(basename "$skill_dir")
+  is_alias_stub "$slug" && continue
 
   # Parse frontmatter. Display fields prefer the `metadata:` block (Agent Skills
   # spec form) and fall back to the legacy top-level scalar. For a migrated skill
@@ -206,12 +216,12 @@ for skill_dir in "$SKILLS_DIR"/*/; do
     echo -n ',' >> "$OUTPUT"
   fi
 
-  echo -n "{\"slug\":\"$slug\",\"name\":\"$name\",\"description\":\"$description\",\"category\":\"$category\",\"var\":\"$var\",\"requires\":$requires_json,\"mcp\":$mcp_json,\"files\":$extra_files,\"sha\":\"$sha\",\"updated\":\"$updated\",\"install\":\"bin/add-skill aeonfun/aeon $slug\"}" >> "$OUTPUT"
+  echo -n "{\"slug\":\"$slug\",\"name\":\"$name\",\"description\":\"$description\",\"category\":\"$category\",\"var\":\"$var\",\"requires\":$requires_json,\"mcp\":$mcp_json,\"files\":$extra_files,\"sha\":\"$sha\",\"updated\":\"$updated\",\"install\":\"bin/add-skill aeonfun/diel-cloud $slug\"}" >> "$OUTPUT"
 
   TOTAL=$((TOTAL + 1))
 done
 
-echo -n '],"install_all":"bin/add-skill aeonfun/aeon --all","install_one":"bin/add-skill aeonfun/aeon <skill-name>"}' >> "$OUTPUT"
+echo -n '],"install_all":"bin/add-skill aeonfun/diel-cloud --all","install_one":"bin/add-skill aeonfun/diel-cloud <skill-name>"}' >> "$OUTPUT"
 
 # Patch total count (macOS-compatible sed)
 if [[ "$(uname)" == "Darwin" ]]; then

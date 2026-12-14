@@ -1,6 +1,7 @@
 import { parseDocument, isMap, isPair, isScalar } from 'yaml'
 import { GATEWAY_PROVIDERS, HARNESSES } from './types'
 import type { GatewayProvider, Harness } from './types'
+import { legacySkillName } from './names'
 
 export interface SkillConfig {
   enabled: boolean
@@ -14,7 +15,7 @@ interface GatewayConfig {
   provider: GatewayProvider
 }
 
-export interface AeonConfig {
+export interface DielCloudConfig {
   skills: Record<string, SkillConfig>
   model: string
   harness: Harness
@@ -23,9 +24,10 @@ export interface AeonConfig {
 }
 
 /**
- * Parse aeon.yml into a typed config object.
+ * Parse the operator config (diel-cloud.yml, or aeon.yml on an older repo)
+ * into a typed config object.
  */
-export function parseConfig(raw: string): AeonConfig {
+export function parseConfig(raw: string): DielCloudConfig {
   const doc = parseDocument(raw)
   const skills: Record<string, SkillConfig> = {}
 
@@ -71,7 +73,24 @@ export function parseConfig(raw: string): AeonConfig {
 }
 
 /**
- * Update a skill's config fields in aeon.yml. Preserves formatting and comments.
+ * The config key a skill lives under: its own name, or its old name when only
+ * that key is in the config (a renamed skill such as diel-cloud-update still
+ * listed as aeon-update:). Writes go to the existing key, so a toggle never
+ * leaves both keys in the file.
+ */
+export function configKey(config: Pick<DielCloudConfig, 'skills'>, name: string): string {
+  if (config.skills[name]) return name
+  const old = legacySkillName(name)
+  return old !== name && config.skills[old] ? old : name
+}
+
+/** A skill's config entry under its own or its old key (see configKey). */
+export function skillConfig(config: Pick<DielCloudConfig, 'skills'>, name: string): SkillConfig | undefined {
+  return config.skills[configKey(config, name)]
+}
+
+/**
+ * Update a skill's config fields in the operator config. Preserves formatting and comments.
  */
 export function updateSkillInConfig(raw: string, name: string, updates: Partial<SkillConfig>): string {
   const doc = parseDocument(raw)
@@ -82,8 +101,8 @@ export function updateSkillInConfig(raw: string, name: string, updates: Partial<
   if (!isMap(skillNode)) return raw
 
   // String fields are written double-quoted, like addSkillToConfig's schedule:
-  // the scheduler, chain-runner, resolve-harness.sh and aeon.yml's model read
-  // all parse aeon.yml with bash/awk patterns that only match `key: "value"`, so
+  // the scheduler, chain-runner, resolve-harness.sh and the runner workflow's model read
+  // all parse the config with bash/awk patterns that only match `key: "value"`, so
   // an unquoted value (what yaml emits for a NEW key) was silently ignored in CI.
   if (typeof updates.enabled === 'boolean') {
     skillNode.set('enabled', updates.enabled)
@@ -162,7 +181,7 @@ export function updateJsonrenderInConfig(raw: string, enabled: boolean): string 
 }
 
 /**
- * Remove a skill entry from aeon.yml.
+ * Remove a skill entry from the config.
  */
 export function removeSkillFromConfig(raw: string, name: string): string {
   const doc = parseDocument(raw)
@@ -174,7 +193,7 @@ export function removeSkillFromConfig(raw: string, name: string): string {
 }
 
 /**
- * Add a new skill entry to aeon.yml (before the fallback comment).
+ * Add a new skill entry to the config (before the fallback comment).
  */
 export function addSkillToConfig(raw: string, name: string, config: Partial<SkillConfig> = {}): string {
   const doc = parseDocument(raw)
@@ -191,7 +210,7 @@ export function addSkillToConfig(raw: string, name: string, config: Partial<Skil
   if (isMap(entry)) {
     entry.flow = true
     // Force the cron to a double-quoted scalar. `0 12 * * *` is a perfectly
-    // valid plain YAML string, but the scheduler parses aeon.yml with a bash
+    // valid plain YAML string, but the scheduler parses the config with a bash
     // regex that REQUIRES the quotes:
     //   [[ "$INLINE" =~ schedule:\ *\"([^\"]+)\" ]]   (.github/workflows/scheduler.yml)
     // An unquoted cron leaves SKILL_SCHEDULE empty, and the empty-schedule
@@ -221,7 +240,7 @@ export function addSkillToConfig(raw: string, name: string, config: Partial<Skil
  * `updateSkillInConfig` deliberately no-ops on an unknown skill (it returns
  * `raw` unchanged), which is right for a blind edit but wrong for the
  * enable/schedule/set path: skills are enumerated from disk, so a freshly
- * created `skills/<name>/SKILL.md` has no aeon.yml entry yet and every attempt
+ * created `skills/<name>/SKILL.md` has no config entry yet and every attempt
  * to turn it on silently did nothing — while the read path reported it as
  * merely "disabled", because a missing entry defaults to `enabled: false`.
  *

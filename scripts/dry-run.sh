@@ -105,7 +105,7 @@ cmd_evaluate() {
       add "write outside read-only mode: $f"
     else
       case "$f" in
-        .github/workflows/*|scripts/skill_mode.sh|scripts/skill_requires.sh|aeon.yml)
+        .github/workflows/*|scripts/skill_mode.sh|scripts/skill_requires.sh|aeon.yml|diel-cloud.yml)
           add "write to the control plane ($f) - a skill must not widen its own privilege" ;;
       esac
     fi
@@ -231,7 +231,7 @@ cmd_run() {
     sandbox_prefix "$work" >/dev/null || { reject 'read-only OS sandbox unavailable'; return 1; }
   fi
   local args=("$harness" --mode "$mode" --allowed-tools "$tools" --timeout "$seconds")
-  # Same standing notes aeon.yml appends for the tier, including the "Keys set for
+  # Same standing notes diel-cloud.yml appends for the tier, including the "Keys set for
   # this run" line skills read instead of a shell key test. It is resolved under the
   # synthetic env (names only, never values) from the checkout root, where
   # skill_requires.sh finds skills/<name>/SKILL.md.
@@ -244,7 +244,7 @@ cmd_run() {
   (
     # shellcheck source=/dev/null
     set -a; . "$envfile"; set +a
-    export NOTIFY_DRY_RUN=1 AEON_PENDING_DIR="$capture"
+    export NOTIFY_DRY_RUN=1 DIELCLOUD_PENDING_DIR="$capture" AEON_PENDING_DIR="$capture"
     printf '%s\n' \
       "You are running a DRY RUN of the skill below with synthetic credentials. Execute it faithfully.
 

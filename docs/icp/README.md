@@ -1,6 +1,6 @@
-# ICP (Internet Computer) in Aeon
+# ICP (Internet Computer) in Diel Cloud
 
-How Aeon reaches the Internet Computer, what it ships for IC work, and the limits that
+How Diel Cloud reaches the Internet Computer, what it ships for IC work, and the limits that
 shape those choices. Reference material - not a changelog.
 
 ## The hosted ICP MCP (connected)
@@ -9,7 +9,7 @@ DFINITY's hosted ICP MCP, `https://mcp.internetcomputer.org/mcp`, is in the dash
 MCP catalog as `icp`, with the companion skill `icp-mcp`. It lets a run act as the
 operator's Internet Identity at an IC app: open the app, read its canisters' Candid and
 API docs, and make query calls. The server also has `canister_update_call`, which
-changes state. Aeon blocks it at run time for every skill and message run (catalog
+changes state. Diel Cloud blocks it at run time for every skill and message run (catalog
 `deniedTools`, `catalog/mcp-denied-tools.json`; see
 [docs/mcp-oauth.md](../mcp-oauth.md)), so no prompt can make a run call it.
 
@@ -18,7 +18,7 @@ changes state. Aeon blocks it at run time for every skill and message run (catal
 PKCE S256, Dynamic Client Registration, public client. It offers **no refresh token and
 no machine grant** by design. Instead the operator signs in with Internet Identity once
 and picks the session length (**up to 30 days**) and the access level (**Questions
-only** or **Actions & questions**). That fits Aeon's existing dashboard OAuth flow:
+only** or **Actions & questions**). That fits Diel Cloud's existing dashboard OAuth flow:
 
 1. Dashboard → MCP → **Connect Internet Computer** runs the browser flow and stores the
    access token as `MCP_ICP_TOKEN`. No `MCP_ICP_OAUTH` is written, so
@@ -38,7 +38,7 @@ keep the keyless public read path.
 
 ## The keyless read path (monitor skills)
 
-IC state that Aeon needs is read **directly over HTTPS, keyless**, from the public
+IC state that Diel Cloud needs is read **directly over HTTPS, keyless**, from the public
 dashboard and SNS aggregator APIs:
 
 - `ic-api.internetcomputer.org` - canister control-plane facts (controllers, module hash,
@@ -53,7 +53,7 @@ are out of scope. No skill needs runtime IC access to do its core job.
 
 dfinity publishes an `icskills` set of dev-time coding guides for writing IC code, not
 scheduled tasks, and several assume an interactive authoring context, so they are not
-installed into the fleet. Instead the useful **knowledge** is embedded in Aeon-native
+installed into the fleet. Instead the useful **knowledge** is embedded in Diel Cloud-native
 skills - for example the 12 canister-security pitfalls live in
 `skills/canister-audit/references/ic-security-checklist.md`, adapted from the icskills
 `canister-security` material. Reuse the knowledge; do not run the upstream
@@ -86,7 +86,7 @@ skills as-is.
   one (`references/ic-semgrep-rust.yml`); the agentic source pass is the reliable core and
   the ruleset is a high-recall first pass.
 - **No cycles monitor.** There is no verified keyless public read for a canister's cycle
-  balance, so Aeon does not ship one.
+  balance, so Diel Cloud does not ship one.
 
 ## What ships (file index)
 
@@ -99,7 +99,7 @@ skills as-is.
   pinned PocketIC server
 - `.github/workflows/ci-canister-audit-fixture.yml` - runs the reproduction end to end
 
-**Read + monitor skills** ([#1330](https://github.com/aeonfun/aeon/pull/1330))
+**Read + monitor skills** ([#1330](https://github.com/aeonfun/diel-cloud/pull/1330))
 - `canister-status` - control-plane monitor (controllers, module hash, upgrades);
   alerts on change
 - `sns-digest` - NNS + SNS governance proposal digest

@@ -1,4 +1,4 @@
-Aeon — how to use me over Telegram
+Diel Cloud — how to use me over Telegram
 
 • Type / to see every skill you have enabled, then tap one to run it.
 • /skillname runs a skill directly (e.g. /digest). Add text after it to

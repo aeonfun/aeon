@@ -25,7 +25,7 @@
 //    froze about 0.32 USD to spend about 0.014.
 //
 // ccr 3.x dropped custom transformer classes, so this is a plain module now:
-// scripts/ccr-aeon-gateway.mjs calls prepareRequest() on the final upstream
+// scripts/ccr-diel-cloud-gateway.mjs calls prepareRequest() on the final upstream
 // (OpenAI-shaped) request when llm-gateway.sh starts the hivemindos arm.
 
 const { randomUUID } = require('node:crypto')

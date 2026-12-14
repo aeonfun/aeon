@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Usage: gh run view <ci-tests run id> --log -R aeonfun/aeon | python3 .github/scripts/ci-tests-lanes.py [--lanes 10]
+# Usage: gh run view <ci-tests run id> --log -R aeonfun/diel-cloud | python3 .github/scripts/ci-tests-lanes.py [--lanes 10]
 """Rebalance scripts/tests/ci-lanes.txt from a ci-tests run's suite timings.
 
 Reads the `suite-time: <secs>s <name>` lines that scripts/tests/run_ci_lane.sh

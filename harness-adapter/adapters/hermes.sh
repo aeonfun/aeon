@@ -16,8 +16,8 @@
 #   "claude_md": "native",
 #   "default_model": "default",
 #   "credentials": [
-#     { "secret": "HERMES_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "Nous Portal login", "get_url": "https://portal.nousresearch.com", "login_cmd": "hermes auth add nous --type oauth", "aeon_cmd": "./aeon auth --harness hermes", "cred_paths": [".hermes/auth.json", ".hermes/config.yaml"], "refresh": "re-run ./aeon auth --harness hermes if a run reports a login error" },
-#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./aeon secrets set OPENROUTER_API_KEY --stdin" }
+#     { "secret": "HERMES_AUTH", "kind": "oauth_capture", "auth_mode": "native-oauth", "label": "Nous Portal login", "get_url": "https://portal.nousresearch.com", "login_cmd": "hermes auth add nous --type oauth", "aeon_cmd": "./diel-cloud auth --harness hermes", "cred_paths": [".hermes/auth.json", ".hermes/config.yaml"], "refresh": "re-run ./diel-cloud auth --harness hermes if a run reports a login error" },
+#     { "secret": "OPENROUTER_API_KEY", "kind": "api_key", "auth_mode": "openrouter", "label": "OpenRouter key (one key covers most harnesses)", "prefix": "sk-or-", "get_url": "https://openrouter.ai/settings/keys", "aeon_cmd": "./diel-cloud secrets set OPENROUTER_API_KEY --stdin" }
 #   ],
 #   "native_control_path": "run-harness"
 # }
@@ -33,7 +33,7 @@ if [ -n "${HERMES_AUTH:-}" ]; then
 elif [ -n "${OPENROUTER_API_KEY:-}" ]; then
   # OpenRouter: hermes sends its own app attribution unless config.yaml's
   # model.default_headers overrides it (user headers win on the OpenAI wire), so
-  # stage aeon's (lib/openrouter-attribution.sh) in the scratch HOME.
+  # stage Diel Cloud's (lib/openrouter-attribution.sh) in the scratch HOME.
   . "$RH_LIB/openrouter-attribution.sh"
   { echo "model:"; echo "  default_headers:"; or_attr_yaml "    "; } > "$HOME/.hermes/config.yaml"
 fi

@@ -15,7 +15,7 @@ interface TelegramCommandsCardProps {
 
 // A row inside the Telegram credentials list. Slash commands register automatically
 // the moment the bot token is saved (POST /api/secrets dispatches the workflow), and
-// again whenever aeon.yml changes on main - so this is just a manual "re-sync after
+// again whenever diel-cloud.yml changes on main - so this is just a manual "re-sync after
 // toggling skills" button. It POSTs to /api/telegram/commands, which dispatches the
 // Setup Telegram Commands workflow (reads the stored TELEGRAM_BOT_TOKEN server-side and
 // calls setMyCommands + setChatMenuButton). No token pasting.

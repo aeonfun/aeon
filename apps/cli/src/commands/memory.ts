@@ -10,13 +10,13 @@ import {
 } from '../../../dashboard/lib/memory.ts'
 import { emit, table, c, fail } from '../output.ts'
 
-const USAGE = `aeon memory — browse the agent's persistent memory
+const USAGE = `diel-cloud memory — browse the agent's persistent memory
 
-  aeon memory                     Index (MEMORY.md excerpt + counts)
-  aeon memory logs [<date>]       List daily logs, or print one (YYYY-MM-DD)
-  aeon memory topics [<slug>]     List topic files, or print one
-  aeon memory issues [<id>]       List issue tracker, or print one (ISS-001)
-  aeon memory search <query>      Full-text search across all of the above
+  diel-cloud memory                     Index (MEMORY.md excerpt + counts)
+  diel-cloud memory logs [<date>]       List daily logs, or print one (YYYY-MM-DD)
+  diel-cloud memory topics [<slug>]     List topic files, or print one
+  diel-cloud memory issues [<id>]       List issue tracker, or print one (ISS-001)
+  diel-cloud memory search <query>      Full-text search across all of the above
 
 Options:
   --json     Machine-readable output`
@@ -140,7 +140,7 @@ async function issues(id?: string) {
 }
 
 async function search(query: string) {
-  if (!query) fail('usage: aeon memory search <query>')
+  if (!query) fail('usage: diel-cloud memory search <query>')
   const hits = await searchMemory(query, { limit: 20 })
   emit(hits, () => {
     if (!hits.length) {

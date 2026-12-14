@@ -7,28 +7,28 @@ import { driveTtyLogin, captureHarnessCreds, setHarnessApiKey } from '../../../d
 import { grokLogin, storeGrokKey } from '../grok.ts'
 import { emit, c, fail, isDryRun, requireGh, requireInstanceRepo } from '../output.ts'
 
-const USAGE = `aeon auth — set how the agent authenticates in CI
+const USAGE = `diel-cloud auth — set how the agent authenticates in CI
 
 Claude harness (default):
-  aeon auth --harness claude-code   Mint a Claude OAuth token via \`claude setup-token\` (alias: --oauth)
-  aeon auth --key <sk-ant-…|bk_…|…>  Set an Anthropic / gateway key (provider auto-detected)
-  aeon auth <token>                 Same as --key (positional)
-  aeon auth --github                Copy this machine's gh token into GH_GLOBAL
+  diel-cloud auth --harness claude-code   Mint a Claude OAuth token via \`claude setup-token\` (alias: --oauth)
+  diel-cloud auth --key <sk-ant-…|bk_…|…>  Set an Anthropic / gateway key (provider auto-detected)
+  diel-cloud auth <token>                 Same as --key (positional)
+  diel-cloud auth --github                Copy this machine's gh token into GH_GLOBAL
                                     (needs the repo + workflow scopes:
                                     gh auth refresh -h github.com -s repo,workflow)
 
 Other harnesses (--harness grok|codex|kimi|pi|vibe|fx|cursor|hermes|droid):
-  aeon auth --harness grok          Log in with your X account, store as GROK_CREDENTIALS
-  aeon auth --harness grok --key <xai-…>          Store an xAI API key instead
-  aeon auth --harness codex         Log in with ChatGPT (browser), store as CODEX_AUTH
-  aeon auth --harness kimi          Log in with Moonshot (device code), store as KIMI_AUTH
-  aeon auth --harness codex --key <sk-…>          Store an OpenAI key instead of the ChatGPT login
-  aeon auth --harness pi   --key <sk-ant-…|sk-…>  Native provider key for pi
-  aeon auth --harness vibe --key <key>            Mistral key for vibe
-  aeon auth --harness fx --key <key>              Vercel AI Gateway key for fx
-  aeon auth --harness cursor --key <key>          Cursor API key
-  aeon auth --harness droid --key <key>           Factory API key
-  aeon auth --harness hermes        Log in with Nous Portal, store as HERMES_AUTH
+  diel-cloud auth --harness grok          Log in with your X account, store as GROK_CREDENTIALS
+  diel-cloud auth --harness grok --key <xai-…>          Store an xAI API key instead
+  diel-cloud auth --harness codex         Log in with ChatGPT (browser), store as CODEX_AUTH
+  diel-cloud auth --harness kimi          Log in with Moonshot (device code), store as KIMI_AUTH
+  diel-cloud auth --harness codex --key <sk-…>          Store an OpenAI key instead of the ChatGPT login
+  diel-cloud auth --harness pi   --key <sk-ant-…|sk-…>  Native provider key for pi
+  diel-cloud auth --harness vibe --key <key>            Mistral key for vibe
+  diel-cloud auth --harness fx --key <key>              Vercel AI Gateway key for fx
+  diel-cloud auth --harness cursor --key <key>          Cursor API key
+  diel-cloud auth --harness droid --key <key>           Factory API key
+  diel-cloud auth --harness hermes        Log in with Nous Portal, store as HERMES_AUTH
   (codex, kimi, pi, vibe and hermes also run on the shared OPENROUTER_API_KEY - set that in the dashboard's Keys.)
 
 Options:
@@ -116,10 +116,10 @@ export async function authCommand(argv: string[]) {
     return emit({ ok: true, harness: 'grok', method: key ? 'api-key' : 'oauth', secret: res.secret }, () =>
       console.log(
         c.green('✓ ') +
-          `grok: stored as ${res.secret}. Select the harness with \`aeon config set harness grok\`.` +
+          `grok: stored as ${res.secret}. Select the harness with \`diel-cloud config set harness grok\`.` +
           (key
             ? ''
-            : '\n  The X login rotates its refresh token; set GH_GLOBAL (aeon auth --github) so each run can save the new one.'),
+            : '\n  The X login rotates its refresh token; set GH_GLOBAL (diel-cloud auth --github) so each run can save the new one.'),
       ),
     )
   }
@@ -138,8 +138,8 @@ export async function authCommand(argv: string[]) {
     // A key was given (or the harness only supports keys) → store it.
     if (key || !spec.oauth) {
       if (!spec.apiKey)
-        fail(`${harness} has no API-key path — run \`aeon auth --harness ${harness}\` for its login flow`)
-      if (!key) fail(`${harness} takes a provider API key: aeon auth --harness ${harness} --key <…>`)
+        fail(`${harness} has no API-key path — run \`diel-cloud auth --harness ${harness}\` for its login flow`)
+      if (!key) fail(`${harness} takes a provider API key: diel-cloud auth --harness ${harness} --key <…>`)
       const target = spec.apiKey.detect ? spec.apiKey.detect(key) : spec.apiKey.secret
       if (isDryRun())
         return emit({ dryRun: true, harness, method: 'api-key', secret: target }, () =>
@@ -154,7 +154,7 @@ export async function authCommand(argv: string[]) {
       return emit({ ok: true, harness, method: 'api-key', secret: res.secret }, () =>
         console.log(
           c.green('✓ ') +
-            `${harness}: key stored as ${res.secret}. Select the harness with \`aeon config set harness ${harness}\`.`,
+            `${harness}: key stored as ${res.secret}. Select the harness with \`diel-cloud config set harness ${harness}\`.`,
         ),
       )
     }
@@ -178,7 +178,7 @@ export async function authCommand(argv: string[]) {
     return emit({ ok: true, harness, method: 'oauth', secret: res.secret }, () =>
       console.log(
         c.green('✓ ') +
-          `${harness}: login captured as ${res.secret}. Select the harness with \`aeon config set harness ${harness}\`.`,
+          `${harness}: login captured as ${res.secret}. Select the harness with \`diel-cloud config set harness ${harness}\`.`,
       ),
     )
   }

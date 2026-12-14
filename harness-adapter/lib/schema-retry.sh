@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # schema-retry.sh — structured output for harnesses without a --json-schema flag
 # (opencode, pi). Prompt-with-schema + pragmatic validation + one retry — the
-# same pattern aeon's post-run scorer uses.
+# same pattern Diel Cloud's post-run scorer uses.
 #
 # "Pragmatic" validation: full JSON Schema validation in bash is unrealistic;
 # we check (a) the text parses as a single JSON value, (b) top-level `type`
@@ -34,7 +34,7 @@ schema_extract_json() {
   #    to — opencode prefaces with "I'll read the skill definition and execute
   #    it." and only then emits the object. Take the widest {...} / [...] span
   #    and let schema_validate be the judge. Newlines are swapped for \036 so
-  #    grep's `.` spans lines, then restored. Same flatten-and-grab aeon's own
+  #    grep's `.` spans lines, then restored. Same flatten-and-grab Diel Cloud's own
   #    post-run scorer uses on model JSON.
   for pat in '{.*}' '\[.*\]'; do
     cand=$(printf '%s' "$text" | tr '\n' '\036' | grep -o "$pat" | head -1 | tr '\036' '\n')

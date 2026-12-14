@@ -1,14 +1,27 @@
 {
-  "name": "aeon",
-  "description": "Aeon plugins - install the operator console for setting up and running an Aeon agent instance.",
+  "name": "diel-cloud",
+  "description": "Diel Cloud plugins - install the operator console for setting up and running a Diel Cloud agent instance.",
   "owner": {
     "name": "Aeon Inc",
     "url": "https://github.com/aeonfun"
   },
   "interface": {
-    "displayName": "Aeon"
+    "displayName": "Diel Cloud"
   },
   "plugins": [
+    {
+      "name": "diel-cloud",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity",
+      "description": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company."
+    },
     {
       "name": "aeon",
       "source": {
@@ -20,7 +33,7 @@
         "authentication": "ON_USE"
       },
       "category": "Productivity",
-      "description": "Multiply yourself ⭐ Give every idea its own swarm, 24/7. Outwork any company."
+      "description": "Legacy name of the diel-cloud plugin, kept until 2027-03-14 so existing installs still update. New installs: codex plugin add diel-cloud@diel-cloud."
     }
   ]
 }

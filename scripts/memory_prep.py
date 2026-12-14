@@ -448,7 +448,7 @@ def do_source(root, ref):
 
 
 def main(argv):
-    root = os.environ.get("AEON_REPO_ROOT", ".")
+    root = os.environ.get("DIELCLOUD_REPO_ROOT") or os.environ.get("AEON_REPO_ROOT") or "."
     if "--root" in argv:
         i = argv.index("--root")
         root = argv[i + 1]

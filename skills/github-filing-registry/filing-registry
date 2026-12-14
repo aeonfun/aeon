@@ -3,11 +3,12 @@
 # Usage: ./filing-registry {add|status|triage|sync|log|check-duplicate} [args]
 set -euo pipefail
 
-AEON_ROOT="${AEON_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-REGISTRY="${REGISTRY:-$AEON_ROOT/memory/filing-registry.json}"
+# DIELCLOUD_ROOT overrides the repo root; the legacy AEON_ROOT is still read.
+DIELCLOUD_ROOT="${DIELCLOUD_ROOT:-${AEON_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}}"
+REGISTRY="${REGISTRY:-$DIELCLOUD_ROOT/memory/filing-registry.json}"
 LOCKFILE="${LOCKFILE:-$REGISTRY.lock}"
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-mkdir -p "$AEON_ROOT/memory"
+mkdir -p "$DIELCLOUD_ROOT/memory"
 
 # ─── Init ────────────────────────────────────────────────────────────────────
 

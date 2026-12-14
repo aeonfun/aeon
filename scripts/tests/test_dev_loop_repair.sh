@@ -5,7 +5,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CHECK="$ROOT/scripts/dev-loop-repair.sh"
 WORKFLOW="$ROOT/.github/workflows/chain-runner.yml"
 FEATURE="$ROOT/skills/feature/SKILL.md"
-CONFIG="$ROOT/aeon.yml"
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+CONFIG="$(config_file "$ROOT")"
 TMP=$(mktemp -d)
 OLD=0123456789abcdef0123456789abcdef01234567
 NEW=89abcdef0123456789abcdef0123456789abcdef

@@ -4,7 +4,7 @@ import type { Harness } from './types'
 
 // First entry is the default: it's the top of the model picker AND the fallback the
 // harness-switch snap uses (modelsForHarness(...)[0] in app/page.tsx). Keep it in
-// sync with the config default in lib/config.ts and aeon.yml `model:`.
+// sync with the config default in lib/config.ts and diel-cloud.yml `model:`.
 // Just the current three. A repo or per-skill pin that still names an older id
 // (claude-sonnet-5, claude-opus-4-8, claude-haiku-4-5-20251001) keeps a visible
 // entry via pickerOptions.
@@ -28,7 +28,7 @@ export const MODELS = [
 // the GROK_MODEL repo var), so listing any here would be a dead click.
 // First entry is the default (modelsForHarness(...)[0] on harness switch). Keep this
 // list in sync with the workflow_dispatch `model` choice options in
-// .github/workflows/aeon.yml — a mismatch 422s at dispatch time.
+// .github/workflows/diel-cloud.yml — a mismatch 422s at dispatch time.
 export const GROK_MODELS = [
   { id: 'grok-4.7', label: 'Grok 4.7' },
   { id: 'grok-4.6', label: 'Grok 4.6' },
@@ -44,7 +44,7 @@ export const GROK_MODELS = [
 // K2.6 and K2.5 are no longer offered but stay workflow_dispatch choices, so an
 // existing pin still dispatches and renders via RETIRED_MODEL_LABELS. First
 // entry is the default (modelsForHarness('kimi')[0] on harness switch)
-// — matched by aeon.yml's DEFAULT_HM. Any id here must also appear in the
+// — matched by the runner workflow's DEFAULT_HM. Any id here must also appear in the
 // workflow_dispatch `model` choice, or a dashboard dispatch of it 422s.
 export const KIMI_MODELS = [
   { id: 'moonshotai/kimi-k2.7-code', label: 'Kimi K2.7 Code' },
@@ -54,7 +54,7 @@ export const KIMI_MODELS = [
 // codex needs its own list. It fails DETERMINISTICALLY on gpt-5-nano (it emits a
 // shell tool call with a duplicated `cmd` field, its strict parser rejects it,
 // and with no --max-turns it spins to the run guard), so nano is never offered.
-// The default (first entry, matched by aeon.yml's DEFAULT_HM) is gpt-6-luna,
+// The default (first entry, matched by the runner workflow's DEFAULT_HM) is gpt-6-luna,
 // newer and cheaper than the prior default gpt-5.1-codex-mini ($0.10/$0.50 vs
 // $0.25/$2 per 1M on OpenRouter). gpt-6.1-sol is the quality option.
 // The older ids (gpt-6-sol, gpt-5.1-codex-mini, gpt-5-mini, gpt-5.3-codex, the
@@ -69,7 +69,7 @@ export const CODEX_MODELS = [
 // not just openai/*, so it defaults to Mistral Medium 3.5 (vibe's native family, run
 // here through OpenRouter, still Mistral's newest) and also offers DeepSeek V4.1
 // Flash. First entry is the default (modelsForHarness('vibe')[0]) and the runtime
-// default is set to match in aeon.yml's DEFAULT_HM. Any id here must also appear in
+// default is set to match in the runner workflow's DEFAULT_HM. Any id here must also appear in
 // the workflow_dispatch `model` choice, or a dashboard dispatch 422s.
 export const VIBE_MODELS = [
   { id: 'mistralai/mistral-medium-3-5', label: 'Mistral Medium 3.5' },
@@ -81,7 +81,7 @@ export const VIBE_MODELS = [
 // V4.1 Flash (default, cheap/fast) and V4 Pro (stronger; there is no V4.1 Pro).
 // V4 Flash is no longer offered but stays a workflow_dispatch choice, so an
 // existing pin still dispatches and renders via RETIRED_MODEL_LABELS. First entry
-// is the default (modelsForHarness('pi')[0]), matched by aeon.yml's DEFAULT_HM.
+// is the default (modelsForHarness('pi')[0]), matched by the runner workflow's DEFAULT_HM.
 // Any id here must also appear in the workflow_dispatch `model` choice, or a
 // dashboard dispatch 422s.
 export const PI_MODELS = [
@@ -98,12 +98,12 @@ export const CURSOR_MODELS = [{ id: 'auto', label: 'Auto' }]
 // hermes defaults to `default`: the model and provider Hermes restores from
 // HERMES_AUTH / its config.yaml (the Nous Portal subscription). resolve-harness.sh
 // treats `default` as "no override" and the hermes adapter omits --model for it,
-// whereas a concrete id here would be written into aeon.yml on harness switch
+// whereas a concrete id here would be written into diel-cloud.yml on harness switch
 // (modelsForHarness(...)[0]) and forwarded as --model, which can move Hermes to
 // a different provider and bypass the Portal subscription. The rest are opt-in
 // overrides; older overrides (claude-sonnet-4.6, gpt-6-sol, gpt-5.4,
 // gemini-2.5-pro) stay workflow_dispatch choices and render via
-// RETIRED_MODEL_LABELS. Every id must also appear in aeon.yml's workflow_dispatch
+// RETIRED_MODEL_LABELS. Every id must also appear in the runner workflow's workflow_dispatch
 // `model` choice (scripts/tests/test_dashboard_model_choices.sh enforces it).
 export const HERMES_MODELS = [
   { id: 'default', label: 'Hermes default' },
@@ -115,7 +115,7 @@ export const HERMES_MODELS = [
 // model (claude-opus-5-5 by default). resolve-harness.sh treats `default` as
 // "no override" and the droid adapter omits -m for it, so Droid uses its built-in
 // default. Droid runs Claude Code under the hood and can take any model id via
-// -m, but aeon-native claude-* ids are skipped by the model resolver for
+// -m, but Diel Cloud native claude-* ids are skipped by the model resolver for
 // non-claude harnesses, so `default` is the only dashboard choice (the operator
 // can still override per-skill with a non-claude-* id or vars.HARNESS_MODEL).
 export const DROID_MODELS = [{ id: 'default', label: 'Droid default' }]
@@ -126,7 +126,7 @@ export const DROID_MODELS = [{ id: 'default', label: 'Droid default' }]
 // single OPENROUTER_API_KEY. `fx` also runs through run-harness but has no
 // OpenRouter fallback at all — Vercel AI Gateway key or VERCEL_OIDC_TOKEN only
 // (see lib/harness-auth.ts and resolve-harness.sh's fx case). The `id`s are the
-// on-disk harness values (aeon.yml `harness:`) and never change — only the
+// on-disk harness values (diel-cloud.yml `harness:`) and never change — only the
 // labels do. `satisfies` (not an annotation) keeps each `id` a literal for the
 // select options while making a typo'd or dropped harness a compile error
 // against the Harness union in ./types.
@@ -297,7 +297,7 @@ export const PACK_BY_KEY: Record<string, { label: string; color: string }> = Obj
 export const FIRST_PARTY_KEYS = new Set(PACKS.map(p => p.key))
 
 // Packs shown by default on the dashboard and locked always-on (not hideable):
-// `core` (Aeon's differentiators — fleet, autonomous action), `evolution` (the
+// `core` (Diel Cloud's differentiators — fleet, autonomous action), `evolution` (the
 // self-improvement loop), and `basics` (simple, immediately-runnable skills).
 // Every other first-party pack is hidden until the operator reveals it. Purely a
 // view preference — no effect on what runs.

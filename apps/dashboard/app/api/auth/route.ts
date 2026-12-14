@@ -3,7 +3,7 @@ import { requireGh } from '@/lib/http'
 import { configureAuth } from '@/lib/auth'
 
 // The auth normalization, gh secret/variable writes, and `claude setup-token`
-// OAuth flow live in lib/auth.ts so `aeon auth` and this route configure auth
+// OAuth flow live in lib/auth.ts so `diel-cloud auth` and this route configure auth
 // identically.
 export async function POST(request: Request) {
   try {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # deterministic tests for the generic verify-run proof kind that scripts/epoch-evidence.sh
 # adds to scripts/dev-loop-proof.sh (ported from the Epoch Pack's own gate test matrix,
-# https://github.com/Svector-anu/epoch, trimmed to the dev-loop-proof.sh half: aeon has no
+# https://github.com/Svector-anu/epoch, trimmed to the dev-loop-proof.sh half: Diel Cloud has no
 # epoch-check.sh of its own to cross-check against). A stub gh on PATH, no network.
 set -euo pipefail
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared rebase + conflict-resolve + push retry loop for the post-run git steps
-# in aeon.yml ("Commit results", "Commit read-only failure log") and
+# in diel-cloud.yml ("Commit results", "Commit read-only failure log") and
 # messages.yml ("Commit results"), so every writer uses the same fleet-safe
 # push path instead of drifting copies.
 #
@@ -196,7 +196,7 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   push_status=$?
   if [ "$push_status" -eq 0 ]; then
     echo "Pushed successfully on attempt $i"
-    bash "${AEON_AUDIT_SCRIPT:-scripts/audit.sh}" "git.push" "${GITHUB_REPOSITORY:-}@$(git rev-parse --abbrev-ref HEAD)" 0 "GH_GLOBAL" || true
+    bash "${DIELCLOUD_AUDIT_SCRIPT:-${AEON_AUDIT_SCRIPT:-scripts/audit.sh}}" "git.push" "${GITHUB_REPOSITORY:-}@$(git rev-parse --abbrev-ref HEAD)" 0 "GH_GLOBAL" || true
     exit 0
   fi
   report_push_error "$push_output"

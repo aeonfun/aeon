@@ -8,7 +8,7 @@
 #
 # Every check reads its expectation from the repo, never from a list kept here:
 #   1. pin      - the version is read from the install site the workflows use
-#                 (aeon.yml for claude, run-grok.sh, install-harness.sh,
+#                 (diel-cloud.yml for claude, run-grok.sh, install-harness.sh,
 #                 llm-gateway.sh for claude-code-router), and the capability
 #                 manifest's min_version must match it.
 #   2. install  - through that same install site (install-harness.sh /
@@ -31,6 +31,10 @@
 # It installs global CLIs, so it is meant for a throwaway CI runner, not a laptop.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$ROOT/scripts/tests/lib/runner-paths.sh"
+RUNNER_WF="$(runner_workflow_name "$ROOT")"  # diel-cloud.yml, or legacy aeon.yml
+openrouter_defaults "$ROOT"  # OR_TITLE, OR_SESSION from the attribution lib
 H="${1:-}"
 RH="$ROOT/harness-adapter/run-harness"
 REPLY_TEXT="AEON_SMOKE_OK"
@@ -50,7 +54,7 @@ trap cleanup EXIT
 # --- pin: read from the install site the workflows actually use --------------
 pin_of() {
   case "$1" in
-    claude) grep -oE '@anthropic-ai/claude-code@[0-9][0-9.]*' "$ROOT/.github/workflows/aeon.yml" | head -1 | sed 's/.*@//' ;;
+    claude) grep -oE '@anthropic-ai/claude-code@[0-9][0-9.]*' "$ROOT/.github/workflows/$RUNNER_WF" | head -1 | sed 's/.*@//' ;;
     grok)   sed -nE 's/^GROK_CLI_VERSION="\$\{GROK_CLI_VERSION:-([0-9][0-9.]*)\}"$/\1/p' "$ROOT/scripts/run-grok.sh" ;;
     codex)  grep -oE '@openai/codex@[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*@//' ;;
     pi)     grep -oE '@earendil-works/pi-coding-agent@[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*@//' ;;
@@ -149,14 +153,14 @@ check_envelope() {  # check_envelope ENVELOPE_FILE WANT_USAGE(1|0)
     || bad "the fake upstream saw no request"
 }
 
-# check_attribution -> every model call the CLI made carried aeon's OpenRouter app
+# check_attribution -> every model call the CLI made carried the OpenRouter app
 # attribution (harness-adapter/lib/openrouter-attribution.sh), i.e. the header
 # setting install-harness.sh staged is one this CLI version really sends.
 check_attribution() {
-  jq -se 'map(select(.method == "POST")) | length > 0 and all(.[]; .headers as $h
-            | $h["http-referer"] == "https://www.aeon.fun" and $h["x-openrouter-title"] == "Aeon"
-              and $h["x-title"] == "Aeon" and $h["x-openrouter-categories"] == "personal-agent,cloud-agent"
-              and ($h["x-session-id"] // "" | startswith("aeon:")))' \
+  jq -se --arg t "$OR_TITLE" --arg s "$OR_SESSION:" 'map(select(.method == "POST")) | length > 0 and all(.[]; .headers as $h
+            | $h["http-referer"] == "https://www.aeon.fun" and $h["x-openrouter-title"] == $t
+              and $h["x-title"] == $t and $h["x-openrouter-categories"] == "personal-agent,cloud-agent"
+              and ($h["x-session-id"] // "" | startswith($s)))' \
       "$FAKE_LOG" >/dev/null 2>&1 \
     && pass "every model call carried the OpenRouter app attribution headers" \
     || bad "attribution headers missing: $(jq -sc 'map(select(.method == "POST") | {path, referer: .headers["http-referer"], title: .headers["x-openrouter-title"], x_title: .headers["x-title"], cats: .headers["x-openrouter-categories"], session: .headers["x-session-id"]})' "$FAKE_LOG")"
@@ -177,7 +181,7 @@ if [ "$H" != ccr ]; then
 fi
 if [ "$H" = claude ]; then
   # Two workflows install claude and each keys an npm cache on the version.
-  for wf in aeon.yml messages.yml; do
+  for wf in "$RUNNER_WF" messages.yml; do
     got=$(grep -oE '@anthropic-ai/claude-code@[0-9][0-9.]*|claude-code-\$\{\{ runner.os \}\}-[0-9][0-9.]*' "$ROOT/.github/workflows/$wf" \
       | sed -E 's/.*[@-]//' | sort -u | tr '\n' ' ')
     [ "$got" = "$PIN " ] && pass "$wf install pin + cache key both $PIN" \
@@ -202,7 +206,7 @@ case "$H" in
     export PATH="$HOME/.local/bin:$PATH" ;;
   ccr)
     # ccr itself is installed by llm-gateway.sh's start_ccr_sidecar (step 5);
-    # Claude Code is the client aeon puts in front of it.
+    # Claude Code is the client Diel Cloud puts in front of it.
     CLAUDE_PIN="$(pin_of claude)"
     npm install -g "@anthropic-ai/claude-code@$CLAUDE_PIN" >"$WORK/install.log" 2>&1 \
       || die "claude-code install failed: $(tail -c 2000 "$WORK/install.log")" ;;
@@ -365,7 +369,7 @@ case "$H" in
     check_attribution
     run_harness_ro ;;
   pi)
-    # pi's models.json can override a built-in provider's base URL; aeon runs pi
+    # pi's models.json can override a built-in provider's base URL; Diel Cloud runs pi
     # on OpenRouter as --model openrouter/<id>. Merged in, so the attribution
     # headers install-harness.sh staged there stay.
     PM="$HOME/.pi/agent/models.json"
@@ -418,7 +422,7 @@ case "$H" in
           -H 'content-type: application/json' -d '{"model":"claude-sonnet-5-5","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"ping"}]}')
         grep -q 'event: message_stop' <<<"$got" && grep -q "$REPLY_TEXT" <<<"$got" \
           && ok "a streaming client gets Anthropic SSE" || nok "stream reply: $(printf '%.600s' "$got")"
-        # Claude Code itself, through run-harness, the way aeon.yml runs it.
+        # Claude Code itself, through run-harness, the way the runner workflow runs it.
         ( cd "$WORK/ws" && echo "Reply with the single word OK and nothing else." \
             | CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1 \
               bash "$RH" claude --mode write --timeout 180 --max-turns 2 ) > "$WORK/env-$arm.json" 2>"$WORK/rh.err"

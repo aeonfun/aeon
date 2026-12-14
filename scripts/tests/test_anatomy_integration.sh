@@ -3,6 +3,11 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
+# shellcheck source=scripts/tests/lib/runner-paths.sh
+. "$root/scripts/tests/lib/runner-paths.sh"
+# The operator config under either name (diel-cloud.yml, legacy aeon.yml).
+CONFIG_FILE="$(config_file "$root")"
+export CONFIG_FILE
 
 for path in \
   skills/anatomy/SKILL.md \
@@ -39,15 +44,16 @@ const fs = require('fs');
 const evals = JSON.parse(fs.readFileSync('skills/anatomy/evals/evals.json', 'utf8'));
 if (!Array.isArray(evals.evals) || evals.evals.length < 5) throw new Error('anatomy eval corpus is incomplete');
 const skill = fs.readFileSync('skills/anatomy/SKILL.md', 'utf8');
-for (const needle of ['title: Anatomy', 'category: dev', 'Aeon runtime integration']) {
-  if (!skill.includes(needle)) throw new Error(`Aeon metadata missing: ${needle}`);
+const section = 'Diel Cloud runtime integration';
+for (const needle of ['title: Anatomy', 'category: dev', section]) {
+  if (!skill.includes(needle)) throw new Error(`Diel Cloud metadata missing: ${needle}`);
 }
-const start = skill.indexOf('## Aeon runtime integration');
+const start = skill.indexOf(`## ${section}`);
 const end = skill.indexOf('\n# Anatomy\n');
-if (start < 0 || end < start) throw new Error('Aeon runtime integration section must come before the upstream body');
-const aeon = skill.slice(start, end);
+if (start < 0 || end < start) throw new Error(`${section} section must come before the upstream body`);
+const integration = skill.slice(start, end);
 for (const needle of [
-  'override', // Aeon rules win over the vendored text
+  'override', // Diel Cloud rules win over the vendored text
   'ANATOMY_NO_VAR', // empty var exits clean
   'never ask', // headless
   'Figure', // size cap for the 50-minute job
@@ -56,9 +62,9 @@ for (const needle of [
   'output/anatomy/', // committed deliverable
   './notify', // operator notify
 ]) {
-  if (!aeon.includes(needle)) throw new Error(`Aeon runtime integration lacks: ${needle}`);
+  if (!integration.includes(needle)) throw new Error(`${section} lacks: ${needle}`);
 }
-const config = fs.readFileSync('aeon.yml', 'utf8');
+const config = fs.readFileSync(process.env.CONFIG_FILE, 'utf8');
 if (!config.includes('anatomy: { enabled: false')) throw new Error('anatomy must remain disabled by default');
 const catalog = JSON.parse(fs.readFileSync('catalog/skills.json', 'utf8'));
 const entry = catalog.skills.find((item) => item.slug === 'anatomy');

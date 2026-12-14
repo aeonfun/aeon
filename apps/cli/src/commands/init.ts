@@ -1,13 +1,13 @@
-// `aeon init` - one command from "I have the code" to "my agent runs on a
+// `diel-cloud init` - one command from "I have the code" to "my agent runs on a
 // schedule". Every step CHECKS first and only fixes what is missing, so it is
 // safe to re-run at any point (a half-finished init just picks up where it
 // stopped). Steps:
 //   1. GitHub CLI: installed, signed in, token carries repo + workflow
-//   2. Your instance repo: created from the aeonfun/aeon TEMPLATE (a template
+//   2. Your instance repo: created from the aeonfun/diel-cloud TEMPLATE (a template
 //      copy starts with Actions on and is not limited to one fork per account;
 //      Aeon Connect forks public instances and turns Actions on itself), and
 //      this folder pointed at it
-//   3. gh default repo = your instance (secrets never land on aeonfun/aeon)
+//   3. gh default repo = your instance (secrets never land on aeonfun/diel-cloud)
 //   4. Actions enabled + Actions may open PRs (the default token is left as is)
 //   5. GH_GLOBAL from your gh token (only when it has repo + workflow)
 //   6. Model: pick a harness and connect one of its credentials (manifest-driven)
@@ -42,14 +42,15 @@ import {
   type HarnessManifest,
 } from '../manifest.ts'
 import { grokLogin, storeGrokKey } from '../grok.ts'
-import { c, fail, isDryRun, isUpstreamRepo } from '../output.ts'
+import { c, fail, isDryRun, isUpstreamRepo, configFile } from '../output.ts'
+import { CONFIG_LEGACY, CONFIG_NEW, configPath } from '../../../dashboard/lib/names.ts'
 
-const USAGE = `aeon init - set up your own Aeon instance, end to end (safe to re-run)
+const USAGE = `diel-cloud init - set up your own Diel Cloud instance, end to end (safe to re-run)
 
-Usage: ./aeon init [options]
+Usage: ./diel-cloud init [options]
 
 Options:
-  --name <repo>      Name of your instance repo (default: aeon)
+  --name <repo>      Name of your instance repo (default: diel-cloud)
   --private          Create it private (default: public - public repos get
                      free GitHub Actions minutes; private ones spend your plan's)
   --dir <path>       Clone your instance into <path> and continue there,
@@ -66,7 +67,10 @@ read-only health check.
 No terminal setup wanted? Aeon Connect does the same in the browser:
 https://www.aeon.fun/connect`
 
-const TEMPLATE = 'aeonfun/aeon'
+const TEMPLATE = 'aeonfun/diel-cloud'
+
+// A checkout or repo is an instance when it has either config name at its root.
+const hasConfig = (dir: string) => existsSync(join(dir, CONFIG_LEGACY)) || existsSync(join(dir, CONFIG_NEW))
 
 type Status = 'ok' | 'fixed' | 'warn' | 'fail' | 'skip'
 interface Row {
@@ -206,7 +210,7 @@ async function stepGh(): Promise<string> {
       'gh',
       'fail',
       'GitHub CLI (gh) is not installed',
-      'macOS: brew install gh  |  Linux/Windows: https://github.com/cli/cli#installation  - then re-run ./aeon init  (no terminal? https://www.aeon.fun/connect)',
+      'macOS: brew install gh  |  Linux/Windows: https://github.com/cli/cli#installation  - then re-run ./diel-cloud init  (no terminal? https://www.aeon.fun/connect)',
     )
     finish(false)
   }
@@ -231,13 +235,13 @@ async function stepGh(): Promise<string> {
         'gh auth',
         'fail',
         'not signed in to GitHub (the browser sign-in needs a terminal)',
-        'gh auth login --web -s workflow, then re-run ./aeon init',
+        'gh auth login --web -s workflow, then re-run ./diel-cloud init',
       )
       finish(false)
     }
     console.log(
       c.dim(
-        '     Signing in to GitHub (a browser window opens; the workflow scope lets Aeon update its own workflows).',
+        '     Signing in to GitHub (a browser window opens; the workflow scope lets Diel Cloud update its own workflows).',
       ),
     )
     if (!interactiveRun('gh', ['auth', 'login', '--web', '-s', 'workflow'])) {
@@ -260,7 +264,7 @@ async function stepGh(): Promise<string> {
         'gh scopes',
         'warn',
         `signed in as ${login}, but the GH_TOKEN in your shell lacks ${missing.join(' + ')}`,
-        'unset GH_TOKEN GITHUB_TOKEN, then re-run ./aeon init',
+        'unset GH_TOKEN GITHUB_TOKEN, then re-run ./diel-cloud init',
       )
       return login
     }
@@ -283,7 +287,7 @@ async function stepGh(): Promise<string> {
       'gh scopes',
       'warn',
       `signed in as ${login}; token scopes cannot be read (fine-grained token?)`,
-      'gh auth login --web -s workflow  (a gh login token works everywhere Aeon needs one)',
+      'gh auth login --web -s workflow  (a gh login token works everywhere Diel Cloud needs one)',
     )
   } else if (missing.length) {
     report(
@@ -298,23 +302,28 @@ async function stepGh(): Promise<string> {
   return login
 }
 
-// Is `slug` an Aeon repo (has aeon.yml at its root)?
-function isAeonRepo(slug: string): boolean {
-  return gh('api', `repos/${slug}/contents/aeon.yml`, '--silent').ok
+// Is `slug` a Diel Cloud repo (has diel-cloud.yml or aeon.yml at its root)?
+function isInstanceRepo(slug: string): boolean {
+  return [CONFIG_NEW, CONFIG_LEGACY].some(f => gh('api', `repos/${slug}/contents/${f}`, '--silent').ok)
 }
 
 async function stepRepo(opts: Opts, login: string): Promise<string> {
   heading(2, 'Your instance repo')
   const here = originSlug()
-  if (here && !isUpstreamRepo(here) && existsSync(join(REPO_ROOT, 'aeon.yml'))) {
+  if (here && !isUpstreamRepo(here) && hasConfig(REPO_ROOT)) {
     report('repo', 'ok', `this folder is your instance: ${here}`)
-    if (opts.name !== 'aeon' && !here.endsWith(`/${opts.name}`))
+    if (opts.name !== 'diel-cloud' && !here.endsWith(`/${opts.name}`))
       note(`--name ${opts.name} ignored: already inside ${here}`)
     await ensureTracksOrigin(here)
     return here
   }
   if (!login) {
-    report('repo', 'fail', 'cannot pick a repo owner without a GitHub login', 'finish step 1, then re-run ./aeon init')
+    report(
+      'repo',
+      'fail',
+      'cannot pick a repo owner without a GitHub login',
+      'finish step 1, then re-run ./diel-cloud init',
+    )
     finish(false)
   }
 
@@ -335,8 +344,8 @@ async function stepRepo(opts: Opts, login: string): Promise<string> {
     report(
       'repo',
       'fail',
-      `${target} is ${view.ok && view.out.toLowerCase() !== target.toLowerCase() ? `a redirect to ${view.out}` : 'the Aeon template itself'}, not a new instance`,
-      './aeon init --name <another-name>  (e.g. --name my-aeon)',
+      `${target} is ${view.ok && view.out.toLowerCase() !== target.toLowerCase() ? `a redirect to ${view.out}` : 'the Diel Cloud template itself'}, not a new instance`,
+      './diel-cloud init --name <another-name>  (e.g. --name my-diel-cloud)',
     )
     finish(false)
   }
@@ -346,12 +355,12 @@ async function stepRepo(opts: Opts, login: string): Promise<string> {
   else preflightFolder(opts)
 
   if (view.ok) {
-    if (!isAeonRepo(target)) {
+    if (!isInstanceRepo(target)) {
       report(
         'repo',
         'fail',
-        `${target} already exists and is not an Aeon repo (no aeon.yml)`,
-        './aeon init --name <another-name>',
+        `${target} already exists and is not a Diel Cloud repo (no diel-cloud.yml or aeon.yml)`,
+        './diel-cloud init --name <another-name>',
       )
       finish(false)
     }
@@ -368,7 +377,7 @@ async function stepRepo(opts: Opts, login: string): Promise<string> {
         'repo',
         'fail',
         interactive ? 'no instance repo' : 'no instance repo (no terminal to confirm; pass --yes to create it)',
-        `./aeon init --yes  (or gh repo create ${target} --template ${TEMPLATE} --${vis})`,
+        `./diel-cloud init --yes  (or gh repo create ${target} --template ${TEMPLATE} --${vis})`,
       )
       finish(false)
     }
@@ -385,7 +394,16 @@ async function stepRepo(opts: Opts, login: string): Promise<string> {
     }
     // A template copy, not a fork: forks start with Actions disabled and
     // inherit nothing useful, which is the #1 "my agent never ran" cause.
-    const created = gh('repo', 'create', target, '--template', TEMPLATE, `--${vis}`, '--description', 'My Aeon agent')
+    const created = gh(
+      'repo',
+      'create',
+      target,
+      '--template',
+      TEMPLATE,
+      `--${vis}`,
+      '--description',
+      'My Diel Cloud agent',
+    )
     if (!created.ok) {
       report(
         'repo',
@@ -403,24 +421,24 @@ async function stepRepo(opts: Opts, login: string): Promise<string> {
 }
 
 // GitHub fills a template copy in asynchronously: the repo exists (and clones
-// "successfully", empty) a few seconds before its files do. Wait for aeon.yml.
+// "successfully", empty) a few seconds before its files do. Wait for the config file.
 async function waitForContent(target: string): Promise<boolean> {
   for (let i = 0; i < 20; i++) {
     if (i) await sleep(3000)
-    if (isAeonRepo(target)) return true
+    if (isInstanceRepo(target)) return true
   }
   return false
 }
 
 // Clone the instance into --dir and hand over to that checkout's own
-// `./aeon init`, which finds itself inside an instance and carries on.
+// `./diel-cloud init`, which finds itself inside an instance and carries on.
 async function cloneElsewhere(opts: Opts, target: string): Promise<never> {
   const dir = resolve(opts.dir!)
   if (isDryRun()) {
     report('clone', 'skip', `would clone ${target} into ${dir} and continue there`)
     finish(true)
   }
-  if (!existsSync(join(dir, 'aeon.yml'))) {
+  if (!hasConfig(dir)) {
     preflightDir(dir)
     const preExisted = existsSync(dir)
     if (!(await waitForContent(target))) {
@@ -428,7 +446,7 @@ async function cloneElsewhere(opts: Opts, target: string): Promise<never> {
         'clone',
         'fail',
         `${target} is still empty (GitHub has not finished copying the template)`,
-        'wait a minute, then re-run the same ./aeon init command',
+        'wait a minute, then re-run the same ./diel-cloud init command',
       )
       finish(false)
     }
@@ -437,8 +455,8 @@ async function cloneElsewhere(opts: Opts, target: string): Promise<never> {
     for (let i = 0; i < 5 && !cloned; i++) {
       if (i) await sleep(3000)
       const r = run('gh', ['repo', 'clone', target, dir], process.cwd())
-      cloned = r.ok && existsSync(join(dir, 'aeon.yml'))
-      err = r.err.split('\n')[0] || (r.ok ? 'the clone had no aeon.yml' : '')
+      cloned = r.ok && hasConfig(dir)
+      err = r.err.split('\n')[0] || (r.ok ? 'the clone had no diel-cloud.yml or aeon.yml' : '')
       // Undo only what this run created: a folder that already existed (empty,
       // per preflightDir) is emptied again, never removed.
       if (!cloned) {
@@ -451,9 +469,10 @@ async function cloneElsewhere(opts: Opts, target: string): Promise<never> {
       finish(false)
     }
   }
-  const launcher = join(dir, 'aeon')
+  // An instance made before the rename only has the old ./aeon launcher.
+  const launcher = [join(dir, 'diel-cloud'), join(dir, 'aeon')].find(p => existsSync(p)) ?? join(dir, 'diel-cloud')
   if (!existsSync(launcher)) {
-    report('clone', 'fail', `${dir} has no ./aeon launcher`, `cd ${dir} && git pull, then ./aeon init`)
+    report('clone', 'fail', `${dir} has no ./diel-cloud launcher`, `cd ${dir} && git pull, then ./diel-cloud init`)
     finish(false)
   }
   report('clone', 'fixed', `cloned ${target} into ${dir}; continuing there`)
@@ -465,32 +484,38 @@ async function cloneElsewhere(opts: Opts, target: string): Promise<never> {
     ...(opts.telegram ? [] : ['--no-telegram']),
     ...(opts.dashboard ? [] : ['--no-dashboard']),
   ]
-  const env = { ...process.env, AEON_REPO_ROOT: dir }
+  const env = { ...process.env, DIELCLOUD_REPO_ROOT: dir, AEON_REPO_ROOT: dir }
   const r = spawnSync(launcher, args, { cwd: dir, stdio: 'inherit', env })
   if (r.error) {
     console.error(
-      c.red('error: ') + `could not start ${launcher}: ${r.error.message}. Run it yourself: cd ${dir} && ./aeon init`,
+      c.red('error: ') +
+        `could not start ${launcher}: ${r.error.message}. Run it yourself: cd ${dir} && ./diel-cloud init`,
     )
     process.exit(1)
   }
   process.exit(r.status ?? 1)
 }
 
-// --dir must be a new folder, an empty folder, or an existing Aeon checkout.
+// --dir must be a new folder, an empty folder, or an existing Diel Cloud checkout.
 // Checked before anything is created on GitHub.
 function preflightDir(path: string) {
   const dir = resolve(path)
   if (!existsSync(dir)) return
   if (!statSync(dir).isDirectory()) {
-    report('clone', 'fail', `${dir} exists and is not a folder`, 'pick a new or empty folder: ./aeon init --dir <path>')
-    finish(false)
-  }
-  if (!existsSync(join(dir, 'aeon.yml')) && readdirSync(dir).length) {
     report(
       'clone',
       'fail',
-      `${dir} exists, is not empty and is not an Aeon checkout`,
-      'pick a new or empty folder: ./aeon init --dir <path>',
+      `${dir} exists and is not a folder`,
+      'pick a new or empty folder: ./diel-cloud init --dir <path>',
+    )
+    finish(false)
+  }
+  if (!hasConfig(dir) && readdirSync(dir).length) {
+    report(
+      'clone',
+      'fail',
+      `${dir} exists, is not empty and is not a Diel Cloud checkout`,
+      'pick a new or empty folder: ./diel-cloud init --dir <path>',
     )
     finish(false)
   }
@@ -505,7 +530,7 @@ function preflightFolder(opts: Opts) {
       'folder',
       'fail',
       'this folder has uncommitted changes, so it was not switched over',
-      `commit or stash them and re-run, or: ./aeon init --dir ../${opts.name}`,
+      `commit or stash them and re-run, or: ./diel-cloud init --dir ../${opts.name}`,
     )
     finish(false)
   }
@@ -515,13 +540,13 @@ function preflightFolder(opts: Opts) {
       'folder',
       'fail',
       `this folder has ${local.out} local commit(s) not on any remote, so it was not switched over`,
-      `push them somewhere first, or: ./aeon init --dir ../${opts.name}`,
+      `push them somewhere first, or: ./diel-cloud init --dir ../${opts.name}`,
     )
     finish(false)
   }
 }
 
-const TEMP_REMOTE = 'aeon-instance'
+const TEMP_REMOTE = 'diel-cloud-instance'
 
 // Turn this checkout of the template into the operator's instance. Ordered so
 // an interruption at any point is safe and resumable: the instance is fetched
@@ -546,7 +571,7 @@ async function adoptThisFolder(here: string | null, target: string): Promise<str
       'folder',
       'fail',
       `could not add the ${TEMP_REMOTE} remote for ${target}: ${add.err.split('\n')[0]}`,
-      `git remote remove ${TEMP_REMOTE}, then re-run ./aeon init`,
+      `git remote remove ${TEMP_REMOTE}, then re-run ./diel-cloud init`,
     )
     finish(false)
   }
@@ -555,7 +580,7 @@ async function adoptThisFolder(here: string | null, target: string): Promise<str
       'folder',
       'fail',
       `${target} is still empty (GitHub has not finished copying the template)`,
-      'wait a minute, then re-run ./aeon init',
+      'wait a minute, then re-run ./diel-cloud init',
     )
     finish(false)
   }
@@ -568,24 +593,29 @@ async function adoptThisFolder(here: string | null, target: string): Promise<str
       git('rev-parse', '--verify', '--quiet', `refs/remotes/${TEMP_REMOTE}/${branch}`).ok
   }
   if (!fetched) {
-    report('folder', 'fail', `could not fetch ${target} (${branch})`, 'check your network, then re-run ./aeon init')
+    report(
+      'folder',
+      'fail',
+      `could not fetch ${target} (${branch})`,
+      'check your network, then re-run ./diel-cloud init',
+    )
     finish(false)
   }
   const co = git('checkout', '-B', branch, `${TEMP_REMOTE}/${branch}`)
   if (!co.ok) {
-    report('folder', 'fail', `could not check out ${target}: ${co.err.split('\n')[0]}`, 're-run ./aeon init')
+    report('folder', 'fail', `could not check out ${target}: ${co.err.split('\n')[0]}`, 're-run ./diel-cloud init')
     finish(false)
   }
   // Only now move the remotes. The old origin (the template) becomes upstream;
   // if an upstream already exists it is kept and the template origin dropped.
   if (remotes().includes('origin')) {
     let moved: Run
-    let hint = 're-run ./aeon init'
+    let hint = 're-run ./diel-cloud init'
     if (!remotes().includes('upstream')) moved = git('remote', 'rename', 'origin', 'upstream')
     else if (here && isUpstreamRepo(here)) moved = git('remote', 'remove', 'origin')
     else if (remotes().includes('origin-previous')) {
       moved = { ok: false, out: '', err: 'an origin-previous remote already exists' }
-      hint = `this folder already has upstream and origin-previous remotes; remove the one you no longer need (git remote remove origin-previous), then re-run ./aeon init`
+      hint = `this folder already has upstream and origin-previous remotes; remove the one you no longer need (git remote remove origin-previous), then re-run ./diel-cloud init`
     } else moved = git('remote', 'rename', 'origin', 'origin-previous')
     if (!moved.ok) {
       report('folder', 'fail', `could not move the old origin remote out of the way: ${moved.err.split('\n')[0]}`, hint)
@@ -594,7 +624,12 @@ async function adoptThisFolder(here: string | null, target: string): Promise<str
   }
   const ren = git('remote', 'rename', TEMP_REMOTE, 'origin')
   if (!ren.ok) {
-    report('folder', 'fail', `could not rename the ${TEMP_REMOTE} remote to origin: ${ren.err}`, 're-run ./aeon init')
+    report(
+      'folder',
+      'fail',
+      `could not rename the ${TEMP_REMOTE} remote to origin: ${ren.err}`,
+      're-run ./diel-cloud init',
+    )
     finish(false)
   }
   git('branch', `--set-upstream-to=origin/${branch}`, branch)
@@ -659,7 +694,7 @@ async function ensureTracksOrigin(slug: string) {
         'folder',
         'fail',
         `${branch} has no history in common with ${slug}, and this folder has ${dirty ? 'uncommitted changes' : 'local commits on no remote'}`,
-        `save them elsewhere, then: git checkout -B ${branch} origin/${branch}  (or start fresh: ./aeon init --dir ../${slug.split('/')[1]})`,
+        `save them elsewhere, then: git checkout -B ${branch} origin/${branch}  (or start fresh: ./diel-cloud init --dir ../${slug.split('/')[1]})`,
       )
       finish(false)
     }
@@ -688,7 +723,7 @@ function stepDefaultRepo(slug: string) {
       'set-default',
       'fail',
       `refusing to target ${slug}, the shared template`,
-      './aeon init from your own instance',
+      './diel-cloud init from your own instance',
     )
     finish(false)
   }
@@ -735,7 +770,7 @@ function stepActions(slug: string) {
   } catch {
     /* unreadable: treat as unset */
   }
-  // Every aeon workflow declares its own `permissions:`, so the repo's default
+  // Every diel-cloud workflow declares its own `permissions:`, so the repo's default
   // token (read or write) is left exactly as it is. What a run needs from the
   // repo settings is only: Actions on, and "Allow GitHub Actions to create and
   // approve pull requests" (install-skill ships installs as auto-merged PRs).
@@ -821,7 +856,7 @@ function stepActions(slug: string) {
 }
 
 // Secret names on the instance itself (`-R slug`), never on whatever gh would
-// infer: in a dry run from a template clone that would be aeonfun/aeon. A repo
+// infer: in a dry run from a template clone that would be aeonfun/diel-cloud. A repo
 // that does not exist yet (dry run before create) simply has none.
 function secretNames(slug: string): Set<string> | null {
   const r = gh('secret', 'list', '-R', slug, '--json', 'name', '-q', '.[].name')
@@ -843,7 +878,7 @@ async function stepGhGlobal(opts: Opts, secrets: Set<string> | null) {
       'GH_GLOBAL',
       'warn',
       `not set; your gh token lacks ${missing.join(' + ')}, so it was not copied`,
-      `gh auth refresh -h github.com -s ${GH_GLOBAL_SCOPES.join(',')} && ./aeon auth --github  (or a classic PAT with repo + workflow: ./aeon secrets set GH_GLOBAL --stdin)`,
+      `gh auth refresh -h github.com -s ${GH_GLOBAL_SCOPES.join(',')} && ./diel-cloud auth --github  (or a classic PAT with repo + workflow: ./diel-cloud secrets set GH_GLOBAL --stdin)`,
     )
     return
   }
@@ -854,7 +889,7 @@ async function stepGhGlobal(opts: Opts, secrets: Set<string> | null) {
     'same app and scopes, so for an instance that runs for a long time use a dedicated classic PAT (repo + workflow).',
   )
   if (!(await confirm(opts, 'Store your gh token as GH_GLOBAL now? (scopes: repo, workflow)'))) {
-    report('GH_GLOBAL', 'skip', 'GH_GLOBAL not set (optional)', './aeon auth --github')
+    report('GH_GLOBAL', 'skip', 'GH_GLOBAL not set (optional)', './diel-cloud auth --github')
     return
   }
   if (isDryRun()) {
@@ -865,13 +900,18 @@ async function stepGhGlobal(opts: Opts, secrets: Set<string> | null) {
     captureGithubToken()
     report('GH_GLOBAL', 'fixed', 'stored your gh token as GH_GLOBAL')
   } catch (e) {
-    report('GH_GLOBAL', 'fail', e instanceof Error ? e.message : 'could not store GH_GLOBAL', './aeon auth --github')
+    report(
+      'GH_GLOBAL',
+      'fail',
+      e instanceof Error ? e.message : 'could not store GH_GLOBAL',
+      './diel-cloud auth --github',
+    )
   }
 }
 
 function currentHarness(): Harness {
   try {
-    const h = parseConfig(readFileSync(join(REPO_ROOT, 'aeon.yml'), 'utf8')).harness
+    const h = parseConfig(readFileSync(configPath(REPO_ROOT), 'utf8')).harness
     return (HARNESSES as string[]).includes(h) ? (h as Harness) : 'claude'
   } catch {
     return 'claude'
@@ -914,10 +954,10 @@ async function runLogin(h: HarnessManifest, cred: Credential): Promise<string> {
   return captureHarnessCreds(h.id).secret
 }
 
-// Point aeon.yml's harness: at `id` (commit + push to origin via the lib).
+// Point the config's harness: at `id` (commit + push to origin via the lib).
 async function switchHarness(id: string) {
   if (isDryRun()) {
-    report('harness', 'skip', `would set harness: ${id} in aeon.yml`)
+    report('harness', 'skip', `would set harness: ${id} in ${configFile()}`)
     return
   }
   try {
@@ -925,15 +965,15 @@ async function switchHarness(id: string) {
     report(
       'harness',
       sync.synced ? 'fixed' : 'warn',
-      `aeon.yml now runs ${id}${sync.synced ? ' (pushed)' : ` (saved locally, not pushed: ${sync.reason ?? 'unknown'})`}`,
-      sync.synced ? undefined : './aeon sync',
+      `${configFile()} now runs ${id}${sync.synced ? ' (pushed)' : ` (saved locally, not pushed: ${sync.reason ?? 'unknown'})`}`,
+      sync.synced ? undefined : './diel-cloud sync',
     )
   } catch (e) {
     report(
       'harness',
       'fail',
       `could not set harness: ${e instanceof Error ? e.message : String(e)}`,
-      `./aeon config set harness ${id}`,
+      `./diel-cloud config set harness ${id}`,
     )
   }
 }
@@ -951,7 +991,7 @@ async function stepModel(opts: Opts, secrets: Set<string> | null) {
 
   // Already connected? Then do not run a login again: some captures rotate on
   // every login (grok), so a needless re-login can break a working setup.
-  // --harness <h> that is connected only switches aeon.yml to it.
+  // --harness <h> that is connected only switches the config to it.
   const ready = asked ?? byId.get(configured)
   const usedBy = ready && have(ready)
   if (ready && usedBy) {
@@ -981,7 +1021,7 @@ async function stepModel(opts: Opts, secrets: Set<string> | null) {
       'model',
       'warn',
       'no model connected (choosing one needs a terminal)',
-      './aeon init (in a terminal), or ./aeon init --harness <name>',
+      './diel-cloud init (in a terminal), or ./diel-cloud init --harness <name>',
     )
     return
   }
@@ -991,7 +1031,7 @@ async function stepModel(opts: Opts, secrets: Set<string> | null) {
     pick = harnesses[Number(ans) - 1] ?? byId.get(ans)
   }
   if (!pick) {
-    report('model', 'warn', 'no agent picked', './aeon init --harness <name>')
+    report('model', 'warn', 'no agent picked', './diel-cloud init --harness <name>')
     return
   }
   const h = pick
@@ -1003,7 +1043,7 @@ async function stepModel(opts: Opts, secrets: Set<string> | null) {
       cred: cr,
       gw: null,
       label: cr.label,
-      how: cr.aeon_cmd ?? `./aeon secrets set ${cr.secret} --stdin`,
+      how: cr.aeon_cmd ?? `./diel-cloud secrets set ${cr.secret} --stdin`,
       url: cr.get_url,
     })),
     ...(h.gateways
@@ -1013,7 +1053,7 @@ async function stepModel(opts: Opts, secrets: Set<string> | null) {
             cred: null,
             gw: g,
             label: `${g.label} gateway key`,
-            how: `./aeon auth --key <key> --provider ${g.id}`,
+            how: `./diel-cloud auth --key <key> --provider ${g.id}`,
             url: g.get_url,
           }))
       : []),
@@ -1126,12 +1166,12 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
       'telegram',
       'skip',
       'not set (needs a terminal)',
-      './aeon init (interactive), or set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID with ./aeon secrets set',
+      './diel-cloud init (interactive), or set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID with ./diel-cloud secrets set',
     )
     return
   }
   if (!(await confirm(opts, "Get your agent's reports on Telegram?", true))) {
-    report('telegram', 'skip', 'Telegram not set up (optional)', './aeon init')
+    report('telegram', 'skip', 'Telegram not set up (optional)', './diel-cloud init')
     return
   }
   if (isDryRun()) {
@@ -1142,14 +1182,19 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
   note('In Telegram, message @BotFather, send /newbot, and copy the token it gives you.')
   const token = await askSecret('Bot token:')
   if (!token) {
-    report('telegram', 'skip', 'no bot token entered', './aeon init')
+    report('telegram', 'skip', 'no bot token entered', './diel-cloud init')
     return
   }
   let me
   try {
     me = await tg<{ username?: string }>(token, 'getMe')
   } catch (e) {
-    report('telegram', 'fail', `could not reach Telegram: ${e instanceof Error ? e.message : String(e)}`, './aeon init')
+    report(
+      'telegram',
+      'fail',
+      `could not reach Telegram: ${e instanceof Error ? e.message : String(e)}`,
+      './diel-cloud init',
+    )
     return
   }
   if (!me.ok || !me.result?.username) {
@@ -1157,7 +1202,7 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
       'telegram',
       'fail',
       `Telegram rejected that token${me.description ? ` (${me.description})` : ''}`,
-      'copy the token from @BotFather again and re-run ./aeon init',
+      'copy the token from @BotFather again and re-run ./diel-cloud init',
     )
     return
   }
@@ -1169,7 +1214,7 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
       'telegram',
       'fail',
       `could not save TELEGRAM_BOT_TOKEN: ${e instanceof Error ? e.message : String(e)}`,
-      './aeon secrets set TELEGRAM_BOT_TOKEN --stdin',
+      './diel-cloud secrets set TELEGRAM_BOT_TOKEN --stdin',
     )
     return
   }
@@ -1208,7 +1253,7 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
   }
   if (!chatId) chatId = await manualChatId('Did not see the /start message within 3 minutes.')
   if (!/^-?\d+$/.test(chatId)) {
-    report('telegram', 'warn', 'TELEGRAM_CHAT_ID not set', './aeon secrets set TELEGRAM_CHAT_ID --stdin')
+    report('telegram', 'warn', 'TELEGRAM_CHAT_ID not set', './diel-cloud secrets set TELEGRAM_CHAT_ID --stdin')
     return
   }
   try {
@@ -1219,7 +1264,7 @@ async function stepTelegram(opts: Opts, secrets: Set<string> | null) {
       'telegram',
       'fail',
       `could not save TELEGRAM_CHAT_ID: ${e instanceof Error ? e.message : String(e)}`,
-      './aeon secrets set TELEGRAM_CHAT_ID --stdin',
+      './diel-cloud secrets set TELEGRAM_CHAT_ID --stdin',
     )
   }
 }
@@ -1236,13 +1281,13 @@ function finish(completed: boolean): never {
   const failed = rows.filter(r => r.status === 'fail').length
   if (!completed || failed) {
     console.log(
-      `\n${c.yellow('Not finished.')} Fix the ${c.red('✗')} items above, then re-run ${c.bold('./aeon init')} - it skips what is already done.`,
+      `\n${c.yellow('Not finished.')} Fix the ${c.red('✗')} items above, then re-run ${c.bold('./diel-cloud init')} - it skips what is already done.`,
     )
   } else if (isDryRun()) {
-    console.log(`\n${c.yellow('Dry run finished:')} nothing was changed. Run ${c.bold('./aeon init')} to do it.`)
+    console.log(`\n${c.yellow('Dry run finished:')} nothing was changed. Run ${c.bold('./diel-cloud init')} to do it.`)
   } else if (rows.some(r => r.status === 'warn')) {
     console.log(
-      `\n${c.yellow('Almost there.')} Fix the ${c.yellow('!')} items above (or re-run ${c.bold('./aeon init')}); ${c.bold('bin/onboard')} re-checks everything.`,
+      `\n${c.yellow('Almost there.')} Fix the ${c.yellow('!')} items above (or re-run ${c.bold('./diel-cloud init')}); ${c.bold('bin/onboard')} re-checks everything.`,
     )
   } else {
     console.log(
@@ -1282,7 +1327,7 @@ export async function initCommand(argv: string[]) {
   } catch (e) {
     fail(e instanceof Error ? e.message : 'bad arguments')
   }
-  const name = values.name ?? 'aeon'
+  const name = values.name ?? 'diel-cloud'
   if (!/^[A-Za-z0-9._-]+$/.test(name)) fail(`--name must be a plain repo name (got '${name}')`)
   const opts: Opts = {
     name,
@@ -1295,7 +1340,7 @@ export async function initCommand(argv: string[]) {
   }
 
   console.log(
-    c.bold('Aeon setup') +
+    c.bold('Diel Cloud setup') +
       c.dim(
         `  - each step checks first and only fixes what is missing; safe to re-run${isDryRun() ? ' (dry run: nothing changes)' : ''}`,
       ),
@@ -1334,9 +1379,9 @@ export async function initCommand(argv: string[]) {
     (await confirm(opts, 'Start the dashboard now?', true))
   ) {
     printSummary()
-    const r = spawnSync(join(REPO_ROOT, 'aeon'), [], { cwd: REPO_ROOT, stdio: 'inherit' })
+    const r = spawnSync(join(REPO_ROOT, 'diel-cloud'), [], { cwd: REPO_ROOT, stdio: 'inherit' })
     process.exit(r.status ?? 0)
   }
-  if (!failed && opts.dashboard) note('Start the dashboard any time with ./aeon')
+  if (!failed && opts.dashboard) note('Start the dashboard any time with ./diel-cloud')
   finish(true)
 }

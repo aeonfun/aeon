@@ -5,7 +5,7 @@ title: Community Skill Packs
 
 # Community Skill Packs
 
-A **skill pack** is a third-party collection of Aeon skills that lives in its own GitHub repo. Packs let domain experts ship curated bundles (financial intelligence, on-chain analysis, devops, niche research workflows) without fighting Aeon's core release cadence.
+A **skill pack** is a third-party collection of Diel Cloud skills that lives in its own GitHub repo. Packs let domain experts ship curated bundles (financial intelligence, on-chain analysis, devops, niche research workflows) without fighting Diel Cloud's core release cadence.
 
 This page documents the **install protocol** — the `skills-pack.json` manifest format and the `bin/install-skill-pack` CLI that consumes it.
 
@@ -17,7 +17,7 @@ This page documents the **install protocol** — the `skills-pack.json` manifest
 bin/install-skill-pack --list
 ```
 
-Prints every pack declared in `catalog/skill-packs.json` — repo, skill count, trust badge, one-line description. Trusted-source packs are marked with `*` (security scan skipped, format check still runs). The script reads the local `catalog/skill-packs.json` when present and falls back to fetching the file from `https://raw.githubusercontent.com/aeonfun/aeon/main/catalog/skill-packs.json` when it isn't.
+Prints every pack declared in `catalog/skill-packs.json` — repo, skill count, trust badge, one-line description. Trusted-source packs are marked with `*` (security scan skipped, format check still runs). The script reads the local `catalog/skill-packs.json` when present and falls back to fetching the file from `https://raw.githubusercontent.com/aeonfun/diel-cloud/main/catalog/skill-packs.json` when it isn't.
 
 ## One-command install
 
@@ -34,7 +34,7 @@ That single command:
 5. Copies skills into `skills/`
 6. Records provenance in `skills.lock`
 7. Adds catalog rows to `skills.json`
-8. Inserts entries into `aeon.yml` (disabled by default — operator must enable explicitly)
+8. Inserts entries into `diel-cloud.yml` (disabled by default — operator must enable explicitly)
 
 An install never replaces a skill that came from somewhere else. If `skills/<slug>` already exists, the installer goes ahead only when `skills.lock` records that skill as installed from the same repo (an update of your own install). A first-party skill, a skill from another pack, or a directory `skills.lock` knows nothing about is refused, and `--force` does not change that: it accepts a scan finding, it does not authorise deleting another skill. To replace one on purpose, remove the directory first. `bin/add-skill` follows the same rule.
 
@@ -83,12 +83,12 @@ The manifest lives at the pack root (or under `--path <subdir>` if the pack is n
 | `license` | string | optional | SPDX identifier (e.g. `MIT`, `Apache-2.0`). |
 | `homepage` | string | optional | Project page, docs, or Twitter handle. |
 | `skills[]` | array | **required** | At least one entry. |
-| `skills[].slug` | string | **required** | Aeon skill slug. Must match `[A-Za-z0-9_-]+`. Used as the directory name under `skills/`. |
+| `skills[].slug` | string | **required** | Diel Cloud skill slug. Must match `[A-Za-z0-9_-]+`. Used as the directory name under `skills/`. |
 | `skills[].path` | string | optional | Path to the skill's **directory** inside the pack repo (relative). Defaults to `skills/<slug>`. May not contain `..`. A path ending in `/SKILL.md` is accepted and its parent directory used, but write the directory. |
 | `skills[].description` | string | optional | Falls back to the SKILL.md frontmatter `description:`. |
 | `skills[].category` | string | optional | One of `core`, `evolution`, `basics`, `dev`, `crypto`, `productivity` (the vocabulary `scripts/check-skill-categories.sh` enforces). Defaults to `other` (the catch-all) in `skills.json`. |
-| `skills[].schedule` | string | optional | Cron string written into `aeon.yml`. Default `0 12 * * *`. Must be 5 cron fields, `workflow_dispatch`, or `reactive`: the installer rewrites `hourly`/`daily`/`weekly`/`monthly`/`yearly` (and `@daily` style) to their standard cron and anything else to the default, with a warning, and `validate-pack.sh` flags both. |
-| `skills[].default_enabled` | boolean | optional | If `true`, the skill is added to `aeon.yml` with `enabled: true`. Default `false` (operator opts in explicitly). |
+| `skills[].schedule` | string | optional | Cron string written into `diel-cloud.yml`. Default `0 12 * * *`. Must be 5 cron fields, `workflow_dispatch`, or `reactive`: the installer rewrites `hourly`/`daily`/`weekly`/`monthly`/`yearly` (and `@daily` style) to their standard cron and anything else to the default, with a warning, and `validate-pack.sh` flags both. |
+| `skills[].default_enabled` | boolean | optional | If `true`, the skill is added to `diel-cloud.yml` with `enabled: true`. Default `false` (operator opts in explicitly). |
 | `skills[].secrets_required` | string[] | optional | Env vars the skill **cannot run without** (e.g. API keys). `install-skill-pack` warns loudly when any are unset before the first scheduled run, but does **not** gate the install — an operator may install dry-run or wire the secret afterward. |
 | `skills[].secrets_optional` | string[] | optional | Env vars that tune behaviour but aren't required (e.g. a model override). Surfaced at install for visibility; informational only. |
 | `skills[].capabilities` | string[] | optional | Self-declared blast-radius hints. **Locked taxonomy** — one or more of `read_only`, `external_api`, `writes_external_host`, `onchain_writes`, `agent_messaging`, `sends_notifications`. Surfaced in `install-skill-pack` listings; unknown values are rejected with an error pointing at [docs/CAPABILITIES.md](CAPABILITIES.md). |
@@ -107,7 +107,7 @@ If the pack repo has no `skills-pack.json`, `install-skill-pack` falls back to s
 
 ## Worked example
 
-A minimal pack repo `acme/aeon-research-pack` might look like:
+A minimal pack repo `acme/diel-cloud-research-pack` might look like:
 
 ```
 .
@@ -149,10 +149,10 @@ With this manifest:
 An operator installs the pack with:
 
 ```bash
-bin/install-skill-pack acme/aeon-research-pack
+bin/install-skill-pack acme/diel-cloud-research-pack
 ```
 
-The two skills land in `skills/arxiv-watcher` and `skills/citation-graph`, with rows added to `skills.json`, entries appended to `aeon.yml` (disabled), and provenance recorded in `skills.lock`. The operator then sets `enabled: true` on whichever skills they want scheduled.
+The two skills land in `skills/arxiv-watcher` and `skills/citation-graph`, with rows added to `skills.json`, entries appended to `diel-cloud.yml` (disabled), and provenance recorded in `skills.lock`. The operator then sets `enabled: true` on whichever skills they want scheduled.
 
 ---
 
@@ -172,8 +172,8 @@ The operator is always the trust boundary. The install script does not auto-trus
 
 1. Repo is public with a clear license file.
 2. Each skill has a `SKILL.md` in `skills/<slug>/SKILL.md`.
-3. Skills follow Aeon's `SKILL.md` conventions (frontmatter `name:`, `description:`, etc.).
-   Include a **`category:`** from Aeon's vocabulary - `core`, `evolution`,
+3. Skills follow Diel Cloud's `SKILL.md` conventions (frontmatter `name:`, `description:`, etc.).
+   Include a **`category:`** from Diel Cloud's vocabulary - `core`, `evolution`,
    `basics`, `dev`, `crypto`, `productivity`. Installed skills are grouped under
    the dashboard's **Installed** pack regardless, but the category is what the
    catalog records and what the operator sees; a missing or invented one shows
@@ -181,8 +181,8 @@ The operator is always the trust boundary. The install script does not auto-trus
    installer - the `SKILL.md` frontmatter is what `skills.json` reads.
 4. `skills-pack.json` declares every skill the pack intends to install. Skills present in `skills/` but missing from the manifest are not installed.
 5. Optional but encouraged: a `README.md` that names each skill, explains scheduling assumptions, and lists any required environment variables.
-6. Run `./scripts/validate-pack.sh /path/to/your-pack-dir` (from an Aeon checkout) to pre-flight the pack locally — it runs the same structural invariants `install-skill-pack` enforces (valid `skills-pack.json`, clean slugs, no `..` in paths, present per-skill `SKILL.md`, locked-taxonomy capabilities) and exits non-zero on any blocking error. Add `--path <subdir>` if `skills-pack.json` is nested.
-7. Open a PR against `aeonfun/aeon` that does **two** things in one diff: adds a row to the [Listed packs](#listed-packs) table at the bottom of this file, AND adds a matching entry to `catalog/skill-packs.json` (the machine-readable registry - see schema below).
+6. Run `./scripts/validate-pack.sh /path/to/your-pack-dir` (from a Diel Cloud checkout) to pre-flight the pack locally — it runs the same structural invariants `install-skill-pack` enforces (valid `skills-pack.json`, clean slugs, no `..` in paths, present per-skill `SKILL.md`, locked-taxonomy capabilities) and exits non-zero on any blocking error. Add `--path <subdir>` if `skills-pack.json` is nested.
+7. Open a PR against `aeonfun/diel-cloud` that does **two** things in one diff: adds a row to the [Listed packs](#listed-packs) table at the bottom of this file, AND adds a matching entry to `catalog/skill-packs.json` (the machine-readable registry - see schema below).
 
 ---
 
@@ -287,7 +287,7 @@ Community skill packs live in their own repos and install as one bundle. The aut
 | [aeon-skill-pack-spoolis](https://github.com/jsfranklin221/aeon-skill-pack-spoolis) | 1 | Verify delivered work against acceptance criteria: signed Outcome Receipt, per-unit earned value, chain verdict. Keyless sandbox. |
 | [aeon-skill-pack-claim-audit](https://github.com/richard7463/aeon-skill-pack-claim-audit) | 1 | Check whether what your instance reported is true: re-verify every claim at its source, grade E0-E4. |
 | [Messaging Pack](https://github.com/Svector-anu/aeon-messaging-pack) | 1 | Keep product copy plain and clear: weekly rewrites against a messaging playbook, adoption tracking, and one lesson a week from the best sites. Read-only. |
-| [Epoch Pack](https://github.com/Svector-anu/epoch) | 4 | Your unattended software engineer inside your Aeon: spec, build, review, prove and a merge-ready verdict, each pinned to one commit. Opens PRs; you merge. |
+| [Epoch Pack](https://github.com/Svector-anu/epoch) | 4 | Your unattended software engineer inside your Diel Cloud: spec, build, review, prove and a merge-ready verdict, each pinned to one commit. Opens PRs; you merge. |
 | [bon travail Pack](https://github.com/Svector-anu/bon-travail/tree/main/aeon) (`--path aeon`) | 2 | Agents find broken code and pay humans to fix it: sweep CI, verify fixes against the repo's own tests, pay in USDC on Arc, and investigate repeated failures. |
 | [Sentinel Pack](https://github.com/sentinelhood/robinhood-sentinel) | 10 | Robinhood Chain (4663) and Pons beyond the token transfers `onchain-monitor` reports: address diffs, Aeon v4 hook usage, an on-chain check of every hook registry address, a drift check of this registry against each pack's own manifest, lookalike launches, one-shot token checks (including whether the deployer still holds its own launch buy), repeat deployers, graduations to a locked v4 pool, which v4 pool is the official one after graduation, and the busiest bonding curves. Keyless, read-only. |
 | [Cohesivity](https://github.com/AragAgg/aeon-skill-pack-cohesivity) | 1 | Build a small web app and deploy it to a live URL on Cohesivity, a headless backend for AI agents. Free 72-hour tenant, no API keys or signups required to get started. |

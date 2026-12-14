@@ -211,7 +211,7 @@ run_push_case() {
   local mode="$1"
   mkdir -p "$TMP/case-$mode"
   out="$(PATH="$TMP/bin:$PATH" PUSH_TEST_STATE="$TMP/case-$mode" \
-    PUSH_TEST_MODE="$mode" AEON_AUDIT_SCRIPT=/dev/null bash "$SCRIPT" 2>&1)"
+    PUSH_TEST_MODE="$mode" DIELCLOUD_AUDIT_SCRIPT=/dev/null bash "$SCRIPT" 2>&1)"
   rc=$?
 }
 

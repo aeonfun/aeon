@@ -8,15 +8,15 @@ import {
 import { getRepoSlug } from '../../../dashboard/lib/skills.ts'
 import { HARNESSES, GATEWAY_PROVIDERS } from '../../../dashboard/lib/types.ts'
 import type { Harness, GatewayProvider } from '../../../dashboard/lib/types.ts'
-import { emit, c, fail } from '../output.ts'
+import { emit, c, fail, configFile } from '../output.ts'
 import { applyConfig, reportConfig } from '../mutate.ts'
 
-const USAGE = `aeon config — top-level Aeon settings in aeon.yml
+const USAGE = `diel-cloud config — top-level Diel Cloud settings in diel-cloud.yml
 
-  aeon config show                    Model, harness, gateway, channels, repo
-  aeon config set model <id>          Set the default model
-  aeon config set harness <name>      ${HARNESSES.join(' | ')}
-  aeon config set gateway <provider>  ${GATEWAY_PROVIDERS.join(' | ')}
+  diel-cloud config show                    Model, harness, gateway, channels, repo
+  diel-cloud config set model <id>          Set the default model
+  diel-cloud config set harness <name>      ${HARNESSES.join(' | ')}
+  diel-cloud config set gateway <provider>  ${GATEWAY_PROVIDERS.join(' | ')}
 
 Options:
   --dry-run   Preview without committing
@@ -36,9 +36,9 @@ export async function configCommand(argv: string[]) {
 async function show() {
   let raw: string
   try {
-    raw = (await getFileContent('aeon.yml')).content
+    raw = (await getFileContent(configFile())).content
   } catch (e) {
-    fail(e instanceof Error ? e.message : 'could not read aeon.yml')
+    fail(e instanceof Error ? e.message : `could not read ${configFile()}`)
   }
   const cfg = parseConfig(raw)
   const enabled = Object.values(cfg.skills).filter(s => s.enabled).length
@@ -67,7 +67,7 @@ async function show() {
 
 async function set(args: string[]) {
   const [field, value] = args.filter(a => !a.startsWith('-'))
-  if (!field || !value) fail('usage: aeon config set <model|harness|gateway> <value>')
+  if (!field || !value) fail('usage: diel-cloud config set <model|harness|gateway> <value>')
 
   switch (field) {
     case 'model': {

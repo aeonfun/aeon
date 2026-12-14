@@ -10,7 +10,7 @@ name: ci-skill-packs
 # What shipping a bad edit costs: `bin/install-skill-pack --list` jq's this file
 # directly, and the dashboard's community-packs panel fetches it
 # (apps/dashboard/lib/packs.ts) — so one trailing comma breaks pack discovery for
-# every Aeon fork, not just this repo. A table row with no registry entry is
+# every Diel Cloud fork, not just this repo. A table row with no registry entry is
 # invisible to both. A `--path` flag that disagrees with the registry hands
 # browsers a copy-paste command that installs the wrong subtree.
 #
@@ -57,7 +57,7 @@ concurrency:
 jobs:
   check:
     timeout-minutes: 2
-    # A ~10s check: GitHub's runner on purpose, not AEON_RUNNER (free on public
+    # A ~10s check: GitHub's runner on purpose, not DIELCLOUD_RUNNER (free on public
     # repos, starts faster, a bigger runner does not help).
     runs-on: ubuntu-24.04
     steps:

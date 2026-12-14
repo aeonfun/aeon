@@ -4,7 +4,7 @@ import { getSecrets, setSecret, deleteSecret, VALID_SECRET_NAME } from '@/lib/se
 
 // The credential catalog (BUILTIN_SECRETS), VALID_SECRET_NAME, the set-state read,
 // and the set/delete side-effects (gateway re-sync, Telegram menu re-register) all
-// live in lib/secrets-catalog.ts so the `aeon secrets` CLI command and this route
+// live in lib/secrets-catalog.ts so the `diel-cloud secrets` CLI command and this route
 // share one definition. This route is now a thin HTTP wrapper.
 
 export async function GET() {

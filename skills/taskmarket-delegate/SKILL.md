@@ -71,7 +71,7 @@ Report the 5–10 most relevant open tasks: short id, reward, submission count (
 node skills/taskmarket-delegate/scripts/taskmarket.js create "$TITLE" "$DESCRIPTION" "$REWARD" "$TAGS"
 ```
 
-`taskmarket.js` reads `TASKMARKET_API_KEY` from the run environment itself - never put the key on the command line (Aeon's Bash layer refuses a credential-shaped `$SECRET` on a shell line).
+`taskmarket.js` reads `TASKMARKET_API_KEY` from the run environment itself - never put the key on the command line (Diel Cloud's Bash layer refuses a credential-shaped `$SECRET` on a shell line).
 
 The script POSTs to `https://api.taskmarket.dev/api/tasks` with `{title, description, reward, tags}` and prints the created task id. Verify the response contains a task `id`; log it to `memory/logs/`.
 

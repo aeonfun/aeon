@@ -22,7 +22,7 @@ tools_to_pi_exclude() {
   # This USED TO emit `--tools read,grep,find,ls`, an allowlist. pi's built-ins
   # are read/bash/edit/write and it has NO web tool, so that allowlist dropped
   # `bash` — pi's only route to the network. Read-only skills then could not
-  # fetch anything. Measured on a real aeon runner: pi ended github-trending
+  # fetch anything. Measured on a real Diel Cloud runner: pi ended github-trending
   # with "there is no network access available through the provided tools" and
   # delivered a menu of options instead of a report. That statement was
   # literally TRUE, and the cause was this function.
@@ -31,7 +31,7 @@ tools_to_pi_exclude() {
   # mutation guard is the dispatcher's wrapper OS sandbox (lib/sandbox.sh), as
   # adapters/pi.sh's own header says; dropping write/edit here is belt-and-braces
   # so the model is not even offered a tool that would fail. bash stays, so
-  # curl — which aeon's read-only toolset explicitly grants as Bash(curl:*) —
+  # curl — which Diel Cloud's read-only toolset explicitly grants as Bash(curl:*) —
   # keeps working, and any write attempted through it hits the sandbox.
   local tools="$1"
   if ! tools_has_write "$tools"; then
