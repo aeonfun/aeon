@@ -13,7 +13,7 @@
   "license": "MIT",
   "keywords": ["diel-cloud", "agent", "skills", "automation", "github-actions", "cron"],
   "icon": "./icon.png",
-  "documentationUrl": "https://www.aeon.fun/docs",
+  "documentationUrl": "https://github.com/aeonfun/diel-cloud#readme",
   "supportUrl": "https://www.aeon.fun/contact",
   "privacyPolicyUrl": "https://www.aeon.fun/privacy",
   "termsOfServiceUrl": "https://www.aeon.fun/terms"
