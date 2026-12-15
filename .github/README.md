@@ -23,8 +23,6 @@
 [![license](https://img.shields.io/badge/license-MIT-F4EFE1?style=flat-square&labelColor=0d0c0a)](../LICENSE)
 [![node](https://img.shields.io/badge/node-20+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://nodejs.org/)
 
-[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
-
 </div>
 
 > **▶ Start in your browser:** **[www.aeon.fun/connect](https://www.aeon.fun/connect)** - sign in with GitHub, connect a model, pick skills. No clone, no terminal.
@@ -32,10 +30,6 @@
 > **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent.**
 >
 > **Already have an agent?** Drive it from ChatGPT, Claude or Cursor: add **https://www.aeon.fun/connect/mcp** as a connector and sign in with GitHub.
-
-<p align="center">
-  <img src="../docs/assets/diel-cloud-demo.gif" alt="Diel Cloud live demo — the dashboard configures skills, schedules them on cron, and Diel Cloud runs unattended: shipping PRs, disclosing vulnerabilities, and reporting back to your channels." />
-</p>
 
 ---
 
