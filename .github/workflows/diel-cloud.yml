@@ -15,7 +15,7 @@ on:
         default: '(config default)'
         # Keep in sync with every dashboard model list (MODELS/GROK_MODELS/
         # CODEX_MODELS/VIBE_MODELS/PI_MODELS/KIMI_MODELS/CURSOR_MODELS/HERMES_MODELS
-        # /DROID_MODELS in apps/dashboard/lib/constants.ts): the dashboard dispatches
+        # /DROID_MODELS/QWEN_MODELS in apps/dashboard/lib/constants.ts): the dashboard dispatches
         # `-f model=<id>` and this is a `choice` input, so any id it offers that's
         # missing here is rejected with HTTP 422 at dispatch time.
         # scripts/tests/test_dashboard_model_choices.sh enforces it.
@@ -26,7 +26,8 @@ on:
         # deepseek-v4-pro; cursor its own ids (`auto` default); hermes `default`
         # (its configured provider) or an OpenRouter-style override
         # (anthropic/claude-sonnet-5.5, openai/gpt-6.1-sol); droid `default`
-        # (its own configured model, claude-opus-5-5). Ids no longer offered by
+        # (its own configured model, claude-opus-5-5); qwen qwen3.7-plus (default)
+        # + qwen3.8-max, its Qwen Token Plan ids. Ids no longer offered by
         # any picker (e.g. `gpt-5.1`, grok-4.5, kimi-k2.6, kimi-k2.5,
         # deepseek-v4-flash, claude-sonnet-4.6, gpt-5.4, gemini-2.5-pro) stay here
         # so existing configs still dispatch. "Resolve harness" forwards them
@@ -82,6 +83,7 @@ on:
           - cursor
           - hermes
           - droid
+          - qwen
       var:
         description: 'Variable (e.g. AI, bitcoin, owner/repo)'
         required: false
@@ -109,7 +111,7 @@ on:
         required: false
         type: string
       harness:
-        description: 'Agent harness override (claude | grok | codex | pi | vibe | kimi | fx | cursor | hermes | droid)'
+        description: 'Agent harness override (claude | grok | codex | pi | vibe | kimi | fx | cursor | hermes | droid | qwen)'
         required: false
         type: string
       var:
@@ -414,6 +416,7 @@ jobs:
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           FACTORY_API_KEY: ${{ secrets.FACTORY_API_KEY }}
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -494,6 +497,7 @@ jobs:
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           FACTORY_API_KEY: ${{ secrets.FACTORY_API_KEY }}
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           VERCEL_OIDC_TOKEN: ${{ secrets.VERCEL_OIDC_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -963,6 +967,8 @@ jobs:
           GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
+          QWEN_BASE_URL: ${{ vars.QWEN_BASE_URL }}   # qwen: Token Plan endpoint override (default Singapore)
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           # Send caps + audit CC for the IN-RUN email senders (send-email + vuln-scanner
@@ -1784,6 +1790,8 @@ jobs:
           GROK_CREDENTIALS: ${{ secrets.GROK_CREDENTIALS }}   # grok scorer: X-account OAuth (restored by run-grok.sh)
           HERMES_AUTH: ${{ secrets.HERMES_AUTH }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
+          QWEN_BASE_URL: ${{ vars.QWEN_BASE_URL }}   # qwen: Token Plan endpoint override (default Singapore)
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           RH_MODEL_ARG: ${{ steps.harness.outputs.MODEL_ARG }}   # run-harness scorer: same --model the run used
