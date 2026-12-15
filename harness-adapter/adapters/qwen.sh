@@ -47,7 +47,7 @@
 #   "claude_md": "native",
 #   "default_model": "qwen3.7-plus",
 #   "credentials": [
-#     { "secret": "QWEN_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Qwen Token Plan API key", "get_url": "https://modelstudio.console.alibabacloud.com/ap-southeast-1", "aeon_cmd": "./diel-cloud auth --harness qwen --key <key>" }
+#     { "secret": "QWEN_API_KEY", "kind": "api_key", "auth_mode": "native-key", "label": "Qwen Token Plan API key", "prefix": "sk-sp-", "get_url": "https://modelstudio.console.alibabacloud.com/ap-southeast-1", "aeon_cmd": "./diel-cloud auth --harness qwen --key <key>" }
 #   ],
 #   "native_control_path": "run-harness"
 # }

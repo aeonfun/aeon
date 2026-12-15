@@ -99,6 +99,8 @@ describe("detectPaste: keys by prefix (from the manifest)", () => {
     ["plainkey123", "vibe", "MISTRAL_API_KEY", "Mistral API key"],
     ["plainkey123", "cursor", "CURSOR_API_KEY", "Cursor API key"],
     ["plainkey123", "droid", "FACTORY_API_KEY", "Factory API key"],
+    // Token Plan keys start sk-sp-: the longer prefix beats kimi's sk-.
+    ["sk-sp-abc", "qwen", "QWEN_API_KEY", "Qwen Token Plan API key"],
     ["plainkey123", "fx", "AI_GATEWAY_API_KEY", "Vercel AI Gateway key"],
   ];
   for (const [key, harness, secret, label] of cases) {
@@ -150,7 +152,8 @@ describe("detectPaste: keys by prefix (from the manifest)", () => {
       !acceptsOpenRouter("cursor") &&
         !acceptsOpenRouter("fx") &&
         !acceptsOpenRouter("grok") &&
-        !acceptsOpenRouter("droid"),
+        !acceptsOpenRouter("droid") &&
+        !acceptsOpenRouter("qwen"),
     );
     assert.equal(new Set(PROVIDER_OPTIONS.map(p => p.secret)).size, PROVIDER_OPTIONS.length);
   });

@@ -123,8 +123,21 @@ export const GATEWAY_PROVIDERS: GatewayProvider[] = ['auto', 'direct', ...GATEWA
 // `fx` also runs through run-harness but has NO OpenRouter fallback (Vercel AI
 // Gateway / VERCEL_OIDC_TOKEN only) — see lib/harness-auth.ts's fx entry and
 // resolve-harness.sh's fx case.
-export type Harness = 'claude' | 'grok' | 'codex' | 'fx' | 'pi' | 'vibe' | 'kimi' | 'cursor' | 'hermes' | 'droid'
-export const HARNESSES: Harness[] = ['claude', 'grok', 'codex', 'fx', 'pi', 'vibe', 'kimi', 'cursor', 'hermes', 'droid']
+const HARNESS_IDS = [
+  'claude',
+  'grok',
+  'codex',
+  'fx',
+  'pi',
+  'vibe',
+  'kimi',
+  'cursor',
+  'hermes',
+  'droid',
+  'qwen',
+] as const
+export type Harness = (typeof HARNESS_IDS)[number]
+export const HARNESSES: Harness[] = [...HARNESS_IDS]
 
 export interface UploadFile {
   path: string

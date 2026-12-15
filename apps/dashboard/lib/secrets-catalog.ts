@@ -77,6 +77,12 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
       'Factory API key for the Droid CLI harness. Set it here or with `diel-cloud auth --harness droid --key`; the key is stored as a GitHub Actions secret and never committed. Create one at app.factory.ai/settings/api-keys.',
   },
   {
+    name: 'QWEN_API_KEY',
+    group: 'Core',
+    description:
+      'Qwen Token Plan API key for the Qwen Code CLI harness (`qwen`). Set it here or with `diel-cloud auth --harness qwen --key`; the key is stored as a GitHub Actions secret and never committed. Create one on the Token Plan page of the Alibaba Cloud Model Studio console (modelstudio.console.alibabacloud.com). Runs use the Singapore Token Plan endpoint unless the repo variable QWEN_BASE_URL names another one.',
+  },
+  {
     name: 'GLM_API_KEY',
     group: 'Core',
     description:

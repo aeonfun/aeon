@@ -45,6 +45,7 @@ LISTS = {
     "CURSOR_MODELS": "cursor",
     "HERMES_MODELS": "hermes",
     "DROID_MODELS": "droid",
+    "QWEN_MODELS": "qwen",
 }
 
 errors = []

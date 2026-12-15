@@ -9,7 +9,7 @@
       "124": "timeout"
     }
   },
-  "generated": "2026-12-15T16:36:22Z",
+  "generated": "2026-12-15T16:40:19Z",
   "count": 11,
   "harnesses": [
     {
@@ -516,6 +516,7 @@
           "kind": "api_key",
           "auth_mode": "native-key",
           "label": "Qwen Token Plan API key",
+          "prefix": "sk-sp-",
           "get_url": "https://modelstudio.console.alibabacloud.com/ap-southeast-1",
           "aeon_cmd": "./diel-cloud auth --harness qwen --key <key>"
         }
