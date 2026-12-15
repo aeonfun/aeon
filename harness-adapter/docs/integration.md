@@ -4,7 +4,7 @@ A deployment runbook for putting `run-harness` into [aeonfun/diel-cloud](https:/
 so a skill can run on **codex, pi, vibe, or kimi** instead of only claude/grok.
 
 > **Historical runbook.** This records the original four-harness wiring. Diel Cloud now
-> ships ten harnesses (claude, grok, codex, pi, vibe, kimi, fx, cursor, hermes, droid),
+> ships eleven harnesses (claude, grok, codex, pi, vibe, kimi, fx, cursor, hermes, droid, qwen),
 > all through `run-harness`; see [`docs/harnesses.md`](../../docs/harnesses.md)
 > for the current state. `glm` is a gateway provider, not a harness.
 

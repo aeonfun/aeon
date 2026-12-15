@@ -24,8 +24,9 @@
 #   * read-only: always --approval-mode yolo. Qwen's own `plan` mode also blocks
 #     shell commands (curl) and $TMPDIR scratch writes, which read-only skills
 #     need, so read-only relies on the dispatcher's wrapper OS sandbox (like kimi).
-#   * state: a scratch QWEN_HOME per run (settings, sessions, memory), so nothing
-#     touches the user's ~/.qwen; auto-update and telemetry are off for the run.
+#   * state: a scratch HOME per run (like droid/cursor), so ~/.qwen settings,
+#     sessions and memory never touch the user's own; auto-update and telemetry
+#     are off for the run.
 #   * no structured-output shim needed in theory (--json-schema exists), but the
 #     shim is used like droid/kimi: prompt-with-schema + validate + one retry.
 #   * MCP: --mcp-config takes our {mcpServers:...} file as is.
@@ -67,8 +68,9 @@ export OPENAI_API_KEY="$QWEN_API_KEY"
 export OPENAI_BASE_URL="${QWEN_BASE_URL:-$QWEN_DEFAULT_BASE_URL}"
 export OPENAI_MODEL="$MODEL"
 
-export QWEN_HOME="$RH_TMPDIR/qwen-home"; mkdir -p "$QWEN_HOME"
-printf '%s\n' '{"general":{"enableAutoUpdate":false},"telemetry":{"enabled":false}}' > "$QWEN_HOME/settings.json"
+QWEN_SCRATCH_HOME="$RH_TMPDIR/qwen-home"; mkdir -p "$QWEN_SCRATCH_HOME/.qwen"
+export HOME="$QWEN_SCRATCH_HOME"; unset QWEN_HOME QWEN_RUNTIME_DIR
+printf '%s\n' '{"general":{"enableAutoUpdate":false},"telemetry":{"enabled":false}}' > "$HOME/.qwen/settings.json"
 
 ARGS=(--auth-type openai -o json --approval-mode yolo -m "$MODEL")
 [ -n "${RH_MAX_TURNS:-}" ] && ARGS+=(--max-session-turns "$RH_MAX_TURNS")
