@@ -163,3 +163,19 @@ export function fitFontSize(text: string, max: string, minPx: number): string {
   const ems = Math.max(text.length, 1) * 0.92
   return `max(${minPx}px, min(${max}, calc(100cqw / ${ems.toFixed(2)})))`
 }
+
+/**
+ * Drop HTML comments from markdown. Repeats until nothing changes, so a nested
+ * or overlapping form like `<!<!-- x -->-- y -->` cannot leave a fresh comment
+ * behind after one pass. An unclosed `<!--` is left as is (callers only use
+ * this to tell a blank scaffold from authored text, so it must not hide text).
+ */
+export function stripHtmlComments(md: string): string {
+  let out = md
+  for (;;) {
+    const next = out.replace(/<!--[\s\S]*?-->/g, '')
+    if (next === out) break
+    out = next
+  }
+  return out
+}

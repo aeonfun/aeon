@@ -13,6 +13,7 @@ import {
   cronLabel,
   buildCron,
   timeAgo,
+  stripHtmlComments,
   getSkillStatus,
   lastSuccessfulRunId,
   localToUtc24,
@@ -380,5 +381,17 @@ describe("lastSuccessfulRunId", () => {
       null,
     );
     assert.equal(lastSuccessfulRunId("strategy-builder", []), null);
+  });
+});
+
+describe("stripHtmlComments", () => {
+  it("drops every comment, including ones a single pass would rebuild", () => {
+    assert.equal(stripHtmlComments("a<!-- one -->b<!--\ntwo\n-->c"), "abc");
+    assert.equal(stripHtmlComments("<!<!-- x -->-- y -->z"), "z");
+    assert.equal(stripHtmlComments("<!<!<!-- x -->-- y -->-- w -->"), "");
+  });
+
+  it("keeps text after an unclosed comment", () => {
+    assert.equal(stripHtmlComments("<!-- note\nreal text"), "<!-- note\nreal text");
   });
 });

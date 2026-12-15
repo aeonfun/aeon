@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -213,8 +213,7 @@ describe("login captures", () => {
       // The runner's own restore (`base64 -d | tar xzf - -C $HOME`) reads it back intact.
       const home = mkdtempSync(join(tmpdir(), "diel-cloud-restore-"));
       execFileSync("sh", ["-c", 'printf "%s" "$1" | base64 -d | tar xzf - -C "$2"', "sh", value, home]);
-      for (const [rel, body] of Object.entries(files))
-        assert.equal(execFileSync("cat", [join(home, rel)]).toString(), body);
+      for (const [rel, body] of Object.entries(files)) assert.equal(readFileSync(join(home, rel), "utf8"), body);
     }
   });
 

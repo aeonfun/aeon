@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { STRATEGY_SCAFFOLD, ARCHETYPES } from '../lib/strategy-templates'
 import { cn } from '@/lib/cn'
+import { stripHtmlComments } from '@/lib/utils'
 import {
   ActionButton,
   CARD,
@@ -44,8 +45,7 @@ export function StrategyPanel({ content, loading, saving, building, onSave, onBu
   const dirty = draft !== content
   const unconfigured = /^> \*\*Status:\*\* unconfigured defaults/m.test(draft)
   const blank =
-    draft
-      .replace(/<!--[\s\S]*?-->/g, '')
+    stripHtmlComments(draft)
       .replace(/^#.*$/gm, '')
       .replace(/^[-*\d.]+\s*$/gm, '')
       .trim().length === 0

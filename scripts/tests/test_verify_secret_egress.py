@@ -148,7 +148,7 @@ class TestScanText(unittest.TestCase):
         findings = vse.scan_text(text)
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].line_no, 2)
-        self.assertIn("$PRIVATE_KEY", findings[0].secret)
+        self.assertIn("$PRIVATE_KEY", findings[0].ref)
 
     def test_markdown_scans_only_fenced_code(self):
         # Prose that quotes a curl example is documentation, not behavior.
@@ -228,7 +228,7 @@ class TestCrossLineTaint(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].vector, "url")
         self.assertEqual(findings[0].line_no, 2)
-        self.assertIn("$WALLET_PRIVATE_KEY", findings[0].secret)
+        self.assertIn("$WALLET_PRIVATE_KEY", findings[0].ref)
 
     def test_secret_staged_to_file_then_uploaded_is_file(self):
         text = (
@@ -239,7 +239,7 @@ class TestCrossLineTaint(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].vector, "file")
         self.assertEqual(findings[0].line_no, 2)
-        self.assertIn("/tmp/k.txt", findings[0].secret)
+        self.assertIn("/tmp/k.txt", findings[0].ref)
 
     def test_alias_chained_through_second_name(self):
         text = (
@@ -317,7 +317,7 @@ class TestCrossLineTaint(unittest.TestCase):
         ])
         found = vse.scan_text(text)
         self.assertEqual([f.line_no for f in found], [3])
-        self.assertIn("$K", found[0].secret)
+        self.assertIn("$K", found[0].ref)
 
     def test_staged_file_flood_does_not_switch_tracking_off(self):
         head = [f'echo "$PRIVATE_KEY" > /tmp/j{i}' for i in range(300)]
