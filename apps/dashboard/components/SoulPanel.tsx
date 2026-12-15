@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { SOUL_SCAFFOLD, STYLE_SCAFFOLD, ARCHETYPES } from '../lib/soul-templates'
 import { cn } from '@/lib/cn'
+import { stripHtmlComments } from '@/lib/utils'
 import {
   ActionButton,
   CARD,
@@ -46,8 +47,7 @@ function avatarFor(ex: SoulExample): string | undefined {
 // content. Empty means still the scaffold, so badge it "template".
 function isBlank(md: string): boolean {
   return (
-    md
-      .replace(/<!--[\s\S]*?-->/g, '')
+    stripHtmlComments(md)
       .replace(/^#.*$/gm, '')
       .replace(/^[-*]\s*$/gm, '')
       .trim().length === 0
