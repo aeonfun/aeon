@@ -66,6 +66,8 @@ on:
           - anthropic/claude-sonnet-4.6
           - openai/gpt-5.4
           - google/gemini-2.5-pro
+          - qwen3.7-plus
+          - qwen3.8-max
       harness:
         description: 'Agent harness'
         required: false
