@@ -261,7 +261,7 @@ async function main() {
         console.log(`sheet ${out} · ${count} frames every ${every} ms · readouts ${texts.map((text, index) => `${index}:"${text}"`).join(" ")}`);
       } else if (kind === "turn") {
         const [value, group] = args;
-        const call = group ? `window.__isoTurn.set(${jsLiteral({ [group]: value })})` : `window.__isoTurn.set(${typeof value === "object" ? JSON.stringify(value) : Number(value)})`;
+        const call = group ? `window.__isoTurn.set(${jsLiteral({ [group]: value })})` : `window.__isoTurn.set(${typeof value === "object" ? jsLiteral(value) : Number(value)})`;
         await evaluate(`(()=>{if(!window.__isoTurn)return false;${call};return new Promise((done)=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))})()`);
       } else if (kind === "orbit") {
         const [out, from, to, step, selector, scale, region, columns] = args;
