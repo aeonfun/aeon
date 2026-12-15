@@ -9,8 +9,8 @@
       "124": "timeout"
     }
   },
-  "generated": "2026-12-14T16:56:30Z",
-  "count": 10,
+  "generated": "2026-12-15T16:36:22Z",
+  "count": 11,
   "harnesses": [
     {
       "id": "claude",
@@ -490,6 +490,43 @@
           "OPENAI_API_KEY"
         ],
         "openrouter": true
+      }
+    },
+    {
+      "id": "qwen",
+      "label": "Qwen Code",
+      "cli": {
+        "install": "npm i -g --ignore-scripts @qwen-code/qwen-code@0.30.2",
+        "bin": "qwen",
+        "min_version": "0.30.2"
+      },
+      "invoke": "qwen --auth-type openai -o json < prompt",
+      "round_trip": true,
+      "token_usage": "full",
+      "cost": false,
+      "read_only": "sandbox",
+      "structured_output": "shim",
+      "mcp": "native",
+      "max_turns": "native",
+      "claude_md": "native",
+      "default_model": "qwen3.7-plus",
+      "credentials": [
+        {
+          "secret": "QWEN_API_KEY",
+          "kind": "api_key",
+          "auth_mode": "native-key",
+          "label": "Qwen Token Plan API key",
+          "get_url": "https://modelstudio.console.alibabacloud.com/ap-southeast-1",
+          "aeon_cmd": "./diel-cloud auth --harness qwen --key <key>"
+        }
+      ],
+      "native_control_path": "run-harness",
+      "auth": {
+        "native_oauth": [],
+        "native_key": [
+          "QWEN_API_KEY"
+        ],
+        "openrouter": false
       }
     },
     {
