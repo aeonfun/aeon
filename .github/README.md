@@ -2,23 +2,19 @@
   <img src="../docs/assets/readme-hero.jpg" alt="Diel Cloud - AI agents that ship PRs, find bugs and write your reports, 24/7. Shown as the Diel mark, a dashed arc with an orange crescent, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
+<h1 align="center">Diel Cloud</h1>
+
 <p align="center">
   <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
   <a href="https://www.aeon.fun/connect"><img src="../docs/assets/btn-run.svg" alt="Run now: start your Diel Cloud agent in the browser" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://github.com/aeonfun/diel-cloud/stargazers"><img src="../docs/assets/btn-star.svg" alt="Star Diel Cloud on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="https://www.aeon.fun"><img src="../docs/assets/btn-site.svg" alt="aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://www.aeon.fun/products#diel"><img src="../docs/assets/btn-site.svg" alt="Diel Cloud on aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://x.com/aeonframework"><img src="../docs/assets/btn-x.svg" alt="@aeonframework on X" height="34" align="absmiddle"></a>
 </p>
 
 <p align="center">
   <strong>AI agents that ship PRs, find bugs and write your reports, 24/7.</strong>
 </p>
-
-> **▶ Start in your browser:** **[www.aeon.fun/connect](https://www.aeon.fun/connect)** - sign in with GitHub, connect a model, pick skills. No clone, no terminal.
->
-> **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent.**
->
-> **Already have an agent?** Drive it from ChatGPT, Claude or Cursor: add **https://www.aeon.fun/connect/mcp** as a connector and sign in with GitHub.
 
 <div align="center">
 
@@ -30,6 +26,12 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
 </div>
+
+> **▶ Start in your browser:** **[www.aeon.fun/connect](https://www.aeon.fun/connect)** - sign in with GitHub, connect a model, pick skills. No clone, no terminal.
+>
+> **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent.**
+>
+> **Already have an agent?** Drive it from ChatGPT, Claude or Cursor: add **https://www.aeon.fun/connect/mcp** as a connector and sign in with GitHub.
 
 <p align="center">
   <img src="../docs/assets/diel-cloud-demo.gif" alt="Diel Cloud live demo — the dashboard configures skills, schedules them on cron, and Diel Cloud runs unattended: shipping PRs, disclosing vulnerabilities, and reporting back to your channels." />
