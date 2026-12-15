@@ -101,6 +101,11 @@ mkfixture droid
   && pass "droid: FACTORY_API_KEY -> native-key" || bad "droid native-key"
 [ "$(get AUTH_MODE "" OPENROUTER_API_KEY=xx)" = "none" ] \
   && pass "droid: no FACTORY_API_KEY -> none (no OpenRouter fallback)" || bad "droid none label (got '$(get AUTH_MODE "" OPENROUTER_API_KEY=xx)')"
+mkfixture qwen
+[ "$(get AUTH_MODE "" QWEN_API_KEY=xx)" = "native-key" ] \
+  && pass "qwen: QWEN_API_KEY -> native-key" || bad "qwen native-key"
+[ "$(get AUTH_MODE "" OPENROUTER_API_KEY=xx OPENAI_API_KEY=xx)" = "none" ] \
+  && pass "qwen: no QWEN_API_KEY -> none (no OpenRouter or OPENAI_API_KEY fallback)" || bad "qwen none label (got '$(get AUTH_MODE "" OPENROUTER_API_KEY=xx)')"
 mkfixture glm
 [ "$(get HARNESS)" = "claude" ] \
   && pass "glm: dead harness name → claude" || bad "glm dead name (got '$(get HARNESS)')"
@@ -110,6 +115,9 @@ mkfixture cursor
 mkfixture droid
 [ "$(get MODEL_ARG "" FACTORY_API_KEY=xx)" = "default" ] \
   && pass "droid: native model override forwarded" || bad "droid model forwarding"
+mkfixture qwen
+[ "$(get MODEL_ARG "" QWEN_API_KEY=xx)" = "qwen3.7-plus" ] \
+  && pass "qwen: Token Plan default model forwarded" || bad "qwen model forwarding (got '$(get MODEL_ARG "" QWEN_API_KEY=xx)')"
 mkfixture hermes
 [ "$(get MODEL_ARG "" HERMES_AUTH=xx)" = "default" ] \
   && pass "hermes: Portal model override forwarded" || bad "hermes model forwarding"

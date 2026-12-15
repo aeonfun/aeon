@@ -215,6 +215,15 @@ grep -q '@moonshot-ai/kimi-code@[0-9]' "$PKG_LOG" \
   && pass "kimi: install is version-pinned" || bad "kimi pin missing"
 grep -qx -- '--ignore-scripts' "$PKG_LOG" \
   && pass "kimi: --ignore-scripts (no postinstall)" || bad "kimi --ignore-scripts missing"
+run qwen AUTH_MODE=native-key QWEN_API_KEY=sk-sp-test
+grep -q '@qwen-code/qwen-code@[0-9]' "$PKG_LOG" \
+  && pass "qwen: install is version-pinned" || bad "qwen pin missing"
+grep -qx -- '--ignore-scripts' "$PKG_LOG" \
+  && pass "qwen: --ignore-scripts (no postinstall)" || bad "qwen --ignore-scripts missing"
+if run qwen AUTH_MODE=none; then bad "qwen: no QWEN_API_KEY must fail"; else
+  grep -q "QWEN_API_KEY" "$H_DIR/out.txt" \
+    && pass "qwen: no key fails closed and names QWEN_API_KEY" || bad "qwen missing-key error ($(tail -1 "$H_DIR/out.txt"))"
+fi
 run vibe AUTH_MODE=native-key
 grep -q 'mistral-vibe==[0-9]' "$PKG_LOG" \
   && pass "vibe: install is version-pinned" || bad "vibe pin missing"

@@ -4,7 +4,7 @@
 # one matrix job per harness, so a pin bump (including a major) is checked
 # against the real CLI before it reaches a scheduled run.
 #
-#   bash scripts/tests/harness_cli_smoke.sh <claude|grok|codex|pi|kimi|vibe|ccr>
+#   bash scripts/tests/harness_cli_smoke.sh <claude|grok|codex|pi|kimi|vibe|qwen|ccr>
 #
 # Every check reads its expectation from the repo, never from a list kept here:
 #   1. pin      - the version is read from the install site the workflows use
@@ -60,6 +60,7 @@ pin_of() {
     pi)     grep -oE '@earendil-works/pi-coding-agent@[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*@//' ;;
     kimi)   grep -oE '@moonshot-ai/kimi-code@[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*@//' ;;
     vibe)   grep -oE 'mistral-vibe==[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*==//' ;;
+    qwen)   grep -oE '@qwen-code/qwen-code@[0-9][0-9.]*' "$ROOT/scripts/install-harness.sh" | head -1 | sed 's/.*@//' ;;
     ccr)    sed -nE 's/^CCR_VERSION="([0-9][0-9.]*)"$/\1/p' "$ROOT/scripts/llm-gateway.sh" ;;
   esac
 }
@@ -200,7 +201,9 @@ case "$H" in
     # gate (setup never calls the API with it).
     XAI_API_KEY=xai-smoke-not-a-real-key bash "$ROOT/scripts/run-grok.sh" setup >"$WORK/install.log" 2>&1 \
       || die "run-grok.sh setup failed: $(tail -c 2000 "$WORK/install.log")" ;;
-  codex | pi | kimi | vibe)
+  codex | pi | kimi | vibe | qwen)
+    # qwen runs only on its own Token Plan key; a dummy one satisfies the gate.
+    [ "$H" = qwen ] && export AUTH_MODE=native-key QWEN_API_KEY=sk-sp-smoke-not-a-real-key
     bash "$ROOT/scripts/install-harness.sh" "$H" >"$WORK/install.log" 2>&1 \
       || die "install-harness.sh failed: $(tail -c 2000 "$WORK/install.log")"
     export PATH="$HOME/.local/bin:$PATH" ;;
@@ -218,7 +221,7 @@ esac
 if [ "$H" != ccr ]; then
   case "$H" in
     claude) BIN=claude ;; grok) BIN=grok ;; codex) BIN=codex ;;
-    pi) BIN=pi ;; kimi) BIN=kimi ;; vibe) BIN=vibe ;;
+    pi) BIN=pi ;; kimi) BIN=kimi ;; vibe) BIN=vibe ;; qwen) BIN=qwen ;;
   esac
   command -v "$BIN" >/dev/null 2>&1 || die "'$BIN' is not on PATH after install"
   VER="$("$BIN" --version 2>&1 | head -5)"
@@ -361,6 +364,12 @@ case "$H" in
     check_envelope "$ENV_OUT" 0
     check_attribution
     run_harness_ro ;;
+  qwen)
+    # adapters/qwen.sh points the CLI's OpenAI-compatible env at QWEN_BASE_URL;
+    # aim it at the fake. The JSON result message carries full token usage.
+    QWEN_BASE_URL="$FAKE_URL/v1" run_harness > "$ENV_OUT"
+    check_envelope "$ENV_OUT" 1
+    QWEN_BASE_URL="$FAKE_URL/v1" run_harness_ro ;;
   vibe)
     sed -i.bak "s#https://openrouter.ai/api/v1#$FAKE_URL/api/v1#" "$HOME/.vibe/config.toml"
     grep -q "$FAKE_URL" "$HOME/.vibe/config.toml" || die "could not repoint the vibe config"
