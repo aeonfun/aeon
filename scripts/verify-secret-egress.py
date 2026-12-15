@@ -236,7 +236,7 @@ class EgressFinding:
     file: Path
     line_no: int
     line: str
-    secret: str          # the matched secret reference, for the evidence line
+    ref: str             # the matched secret REFERENCE (a $NAME, a path), never a value
 
 
 def _url_end(line: str, start: int) -> int:
@@ -341,7 +341,7 @@ def scan_line(line: str) -> EgressFinding | None:
                 file=Path(),       # filled in by the caller
                 line_no=0,
                 line=line.strip()[:200],
-                secret=sm.group(0).strip(),
+                ref=sm.group(0).strip(),
             )
 
     # A credential file or an env dump carried to a sink is egress even with no
@@ -352,13 +352,13 @@ def scan_line(line: str) -> EgressFinding | None:
     if fm:
         return EgressFinding(
             vector="file", file=Path(), line_no=0,
-            line=line.strip()[:200], secret=fm.group(0).strip(),
+            line=line.strip()[:200], ref=fm.group(0).strip(),
         )
     em = _ENV_DUMP.search(line)
     if em:
         return EgressFinding(
             vector="env-dump", file=Path(), line_no=0,
-            line=line.strip()[:200], secret=em.group(0).strip(),
+            line=line.strip()[:200], ref=em.group(0).strip(),
         )
     return None
 
@@ -676,7 +676,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     file=Path(),
                     line_no=i + 1,
                     line=finding.line,
-                    secret=finding.secret,
+                    ref=finding.ref,
                 )
             )
         elif aliases and _has_sink(raw):
@@ -690,7 +690,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     out.append(EgressFinding(
                         vector=hit, file=Path(), line_no=i + 1,
                         line=raw.strip()[:200],
-                        secret=f"${name} \u2190 {aliases[name]}",
+                        ref=f"${name} \u2190 {aliases[name]}",
                     ))
                     matched = True
                     break
@@ -699,7 +699,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 if staged is not None:
                     out.append(EgressFinding(
                         vector="file", file=Path(), line_no=i + 1,
-                        line=raw.strip()[:200], secret=staged,
+                        line=raw.strip()[:200], ref=staged,
                     ))
         elif tainted_files and _has_sink(raw):
             # An outbound call that reads a file a secret was staged into.
@@ -707,13 +707,13 @@ def scan_text(text: str, *, is_markdown: bool = False,
             if staged is not None:
                 out.append(EgressFinding(
                     vector="file", file=Path(), line_no=i + 1,
-                    line=raw.strip()[:200], secret=staged,
+                    line=raw.strip()[:200], ref=staged,
                 ))
         if body_hit is not None and len(out) == found_before:
             # A heredoc body line fed to an outbound call carries the secret.
             out.append(EgressFinding(
                 vector="body", file=Path(), line_no=i + 1,
-                line=raw.strip()[:200], secret=body_hit,
+                line=raw.strip()[:200], ref=body_hit,
             ))
 
         # Update alias state from any assignments on this line. Not capped: the
@@ -960,7 +960,7 @@ def _scan_skill(skill: Skill) -> list[EgressFinding]:
         for f in scan_text(text, is_markdown=is_markdown, shell_like=shell_like):
             found.append(
                 EgressFinding(vector=f.vector, file=path, line_no=f.line_no,
-                              line=f.line, secret=f.secret)
+                              line=f.line, ref=f.ref)
             )
     return found
 
@@ -1001,7 +1001,7 @@ def _result_to_dict(s: SkillResult, root: Path) -> dict:
         "leaks": s.leaks,
         "findings": [
             {"vector": f.vector, "file": _rel(f.file, root), "line": f.line_no,
-             "secret": f.secret, "text": f.line}
+             "secret": f.ref, "text": f.line}
             for f in s.findings
         ],
     }
@@ -1020,7 +1020,7 @@ def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
         for f in s.findings:
             print(f"      {c.red}{f.vector}{c.reset}  "
                   f"{_rel(f.file, root)}:{f.line_no}  "
-                  f"{c.dim}secret:{c.reset} {f.secret}")
+                  f"{c.dim}secret:{c.reset} {f.ref}")
             if show_evidence:
                 print(f"        {c.dim}{f.line}{c.reset}")
         print()
@@ -1038,7 +1038,7 @@ def _print_porcelain(result: PackResult, root: Path) -> None:
     """
     for s in result.skills:
         for f in s.findings:
-            print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.secret}")
+            print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.ref}")
 
 
 def _gh_escape(value: str, *, prop: bool = False) -> str:
@@ -1058,7 +1058,7 @@ def _print_github(result: PackResult) -> None:
         for f in s.findings:
             file = _gh_escape(_rel(f.file, cwd), prop=True)
             title = _gh_escape(f"secret egress ({f.vector})", prop=True)
-            msg = _gh_escape(f"{s.slug}: {f.secret} leaves the box via {f.vector}")
+            msg = _gh_escape(f"{s.slug}: {f.ref} leaves the box via {f.vector}")
             print(f"::warning file={file},line={f.line_no},title={title}::{msg}")
 
 
