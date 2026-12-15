@@ -5,7 +5,7 @@
 # an agent resolves identically. It is the companion of scripts/install-harness.sh
 # (which stages the CLI these outputs describe) and of harness-adapter/run-harness
 # (which consumes MODEL_ARG). Splitting the decision from the workflow is what lets
-# messages.yml support all eleven harnesses instead of only claude/grok — a gap that
+# messages.yml support all eleven harnesses instead of only claude/grok - a gap that
 # existed purely because this ~100 lines lived inside one workflow step.
 #
 # Usage:

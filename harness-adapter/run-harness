@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-harness — one Claude Code-shaped contract, eleven coding-agent harnesses.
+# run-harness - one Claude Code-shaped contract, eleven coding-agent harnesses.
 #
 #   usage: run-harness <claude|grok|codex|fx|pi|vibe|kimi|cursor|hermes|droid|qwen> [options] < prompt.txt
 #
