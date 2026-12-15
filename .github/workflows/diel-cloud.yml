@@ -835,6 +835,9 @@ jobs:
           fi
           if [ -f "$HIDE" ]; then
             mv "$HIDE" "$RUNNER_TEMP/$HIDE.singlesrc"
+            # Mark it skip-worktree so `git status` inside the run doesn't show the
+            # tracked file as deleted (skills kept reporting that as a repo fault).
+            git update-index --skip-worktree -- "$HIDE"
             echo "hidden=$HIDE" >> "$GITHUB_OUTPUT"
             echo "::notice::single-source: $HARNESS reads $KEPT; hid $HIDE for this run"
           fi
@@ -1482,6 +1485,7 @@ jobs:
           case "$HIDDEN" in
             CLAUDE.md|AGENTS.md)
               rm -f "$RUNNER_TEMP/$HIDDEN.singlesrc"
+              git update-index --no-skip-worktree -- "$HIDDEN"
               git checkout HEAD -- "$HIDDEN"
               echo "restored $HIDDEN from HEAD" ;;
             "") ;;

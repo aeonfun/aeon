@@ -40,6 +40,12 @@ output/.dry-run/
 /hook-deploy.sh
 /chains.tsv
 
+# The run copies these helpers to the repo root (scripts/notify.sh etc.) and
+# deletes them before committing; ignore them so `git status` mid-run stays clean.
+/notify
+/notify-jsonrender
+/secretcurl
+
 # skills.lock (community-skill provenance) is committed on purpose: install-skill and
 # search-skill stage it in their PRs, generate-packs-json reads it (CI regenerates
 # packs.json from the checkout), and diel-cloud-update treats it as operator-owned.
