@@ -1,6 +1,7 @@
 import { LogoGithubIcon, LogoXIcon } from '@/components/glass/d/icons'
 import { TextLink } from '@/components/glass/d/link-button'
 import { MetalMark } from '@/components/glass/d/metal-mark'
+import { SectionStar } from '@/components/glass/d/halo'
 import { Starred } from '@/components/glass/d/starred'
 import { site } from '@/content/d-site'
 import { cn } from '@/lib/cn'
@@ -51,7 +52,7 @@ export function Footer({ home = '#top' }: { home?: string } = {}) {
                 ))}
               </ul>
             </div>
-            <nav aria-label={site.ui.footerNav} className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-8">
+            <nav aria-label={site.ui.footerNav} className="grid grid-cols-2 gap-4 sm:gap-8">
               {footer.columns.map(col => (
                 <div key={col.title}>
                   <h2 className="font-mono text-[12px] font-medium sm:text-[13px] tracking-[0.1em] text-muted-foreground uppercase">
@@ -60,13 +61,24 @@ export function Footer({ home = '#top' }: { home?: string } = {}) {
                   <ul className="mt-2 sm:mt-3">
                     {col.links.map(l => (
                       <li key={l.href}>
-                        {/* TextLink: an outside link (Run Diel Cloud, on Connect) opens a new tab, as from the nav. */}
+                        {/* TextLink: an outside link opens a new tab, as from the nav. */}
                         <TextLink
                           href={l.href}
                           className="-mx-2 inline-flex min-h-9 items-center rounded-lg px-2 text-[14px] transition-[color] sm:min-h-11 sm:text-[15px] duration-150 hover:text-muted-foreground"
                         >
                           <Starred text={l.label} />
+                          {footer.stars[l.label] && (
+                            <span className="ml-2 inline-flex items-center gap-1 font-mono text-[12px] text-muted-foreground tabular-nums">
+                              {footer.stars[l.label]}
+                              <SectionStar className="size-3.5 shrink-0" />
+                            </span>
+                          )}
                         </TextLink>
+                        {l.text && (
+                          <p className="-mt-1 mb-1 max-w-[32ch] text-[13px] leading-[1.45] text-muted-foreground sm:-mt-2 sm:text-[14px]">
+                            {l.text}
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>

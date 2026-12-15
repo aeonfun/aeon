@@ -4,7 +4,7 @@ import { LABEL } from '@/components/glass/connect/recipes'
 
 // A titled block inside a dashboard screen: the mono caps label (plain, descriptive), an optional
 // note or action on the right, then the content. No rule or orange: spacing does the separating,
-// like the sections of www.aeon.fun/docs.
+// like the sections of the Diel Cloud README.
 export function Section({
   label,
   action,
