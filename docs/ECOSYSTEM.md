@@ -84,7 +84,7 @@ These are the projects we know of that run Diel Cloud, extend it, or integrate w
 | <img src="https://sparkleware.fun/logo.png" width="36" height="36" alt="Sparkleware logo"> | Sparkleware | [@sparklewarefun](https://x.com/sparklewarefun) |
 | <img src="https://pbs.twimg.com/profile_images/2090466306067775488/JR83uOWW_400x400.png" width="36" height="36" alt="Spoolis logo"> | Spoolis | [@SpoolisHQ](https://x.com/SpoolisHQ) · [spoolis.com](https://spoolis.com) |
 | <img src="https://pbs.twimg.com/profile_images/2077110134409469952/ZYgPG9di_400x400.jpg" width="36" height="36" alt="Tachi logo"> | Tachi | [@smolekoma](https://x.com/smolekoma) |
-| <img src="https://pbs.twimg.com/profile_images/2081554686981939200/WqnWbHND_400x400.jpg" width="36" height="36" alt="TaskMarket logo"> | TaskMarket | [@daydreamsagents](https://x.com/daydreamsagents) · [taskmarket.dev](https://taskmarket.dev) |
+| <img src="https://pbs.twimg.com/profile_images/2115012333261172738/ElY85vOc_400x400.png" width="36" height="36" alt="TaskMarket logo"> | TaskMarket | [@daydreamsagents](https://x.com/daydreamsagents) · [taskmarket.dev](https://taskmarket.dev) |
 | <img src="https://pbs.twimg.com/profile_images/2104918307602386945/W9_F9jVJ_400x400.jpg" width="36" height="36" alt="Twigpine logo"> | Twigpine | [@twigpine](https://x.com/twigpine) · [twigpine.com](https://twigpine.com) |
 | <img src="https://pbs.twimg.com/profile_images/2074906385809055744/kb4KBHsY_400x400.jpg" width="36" height="36" alt="UsePod logo"> | UsePod | [@UsePodAI](https://x.com/UsePodAI) · [usepod.ai](https://usepod.ai) |
 | <img src="https://pbs.twimg.com/profile_images/2105160126327820288/J4ZyaGPV_400x400.jpg" width="36" height="36" alt="Vape logo"> | Vape | [@VapeOnchain](https://x.com/VapeOnchain) |

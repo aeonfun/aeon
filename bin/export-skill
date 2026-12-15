@@ -130,7 +130,7 @@ Read skills/${SKILL_NAME}/SKILL.md and execute its steps.
 
 ## Source
 
-Exported from [aeonfun/diel-cloud](https://github.com/aeonfun/diel-cloud) — an autonomous agent on GitHub Actions powered by Claude Code.
+Exported from [Diel Cloud](https://github.com/aeonfun/diel-cloud): AI agents that ship PRs, find bugs and write your reports, 24/7.
 READMEEOF
 
 echo "Exported '$SKILL_NAME' to $OUTPUT_DIR/"
