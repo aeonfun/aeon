@@ -123,6 +123,12 @@ const HARNESS_AUTH_SPECS = {
     authSecrets: ['FACTORY_API_KEY'],
     apiKey: { secret: 'FACTORY_API_KEY', placeholder: 'Factory API key' },
   },
+  // qwen runs only on a Qwen Token Plan key (no OpenRouter path, like cursor
+  // and droid); adapters/qwen.sh maps it to the CLI's OpenAI-compatible env.
+  qwen: {
+    authSecrets: ['QWEN_API_KEY'],
+    apiKey: { secret: 'QWEN_API_KEY', placeholder: 'Qwen Token Plan API key (sk-sp-...)' },
+  },
   hermes: {
     authSecrets: ['HERMES_AUTH', 'OPENROUTER_API_KEY'],
     oauth: {

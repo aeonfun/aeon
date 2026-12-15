@@ -417,6 +417,16 @@ TOML
     echo "droid: installed $DROID_VERSION (sha256 verified)"
     [ -n "${GITHUB_PATH:-}" ] && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     need FACTORY_API_KEY "a Factory API key for headless CLI runs (get one at https://app.factory.ai/settings/api-keys)" ;;
+  qwen)
+    # PINNED + --ignore-scripts: same supply-chain hardening as pi/kimi. The
+    # @qwen-code/qwen-code package is a self-contained bundle (no install scripts,
+    # no runtime dependencies), so --ignore-scripts changes nothing it needs.
+    # 0.30.2 = npm latest on 2026-12-15. Auth is env-only: adapters/qwen.sh maps
+    # QWEN_API_KEY to the CLI's OpenAI-compatible env per run and writes its own
+    # scratch settings, so nothing is staged under $HOME here.
+    npm install -g --ignore-scripts @qwen-code/qwen-code@0.30.2
+    need QWEN_API_KEY "a Qwen Token Plan API key (Alibaba Cloud Model Studio, Token Plan page)"
+    echo "qwen: Token Plan key staged via QWEN_API_KEY (endpoint: ${QWEN_BASE_URL:-Model Studio Singapore default})" ;;
   hermes)
     # hermes-agent.nousresearch.com/install.sh serves main's installer, which
     # clones main HEAD. Instead take scripts/install.sh from the pinned release

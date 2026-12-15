@@ -1,26 +1,26 @@
 ---
 title: Harnesses — advanced behavior
-description: Deep reference for Diel Cloud's harness axis (the ten agent CLIs behind one run-harness contract) - token accounting, capability-mode mapping, MCP, and per-surface harness selection.
+description: Deep reference for Diel Cloud's harness axis (the eleven agent CLIs behind one run-harness contract) - token accounting, capability-mode mapping, MCP, and per-surface harness selection.
 ---
 
 # Harnesses — advanced behavior
 
 The **harness** is the coding-agent CLI that runs your skills. The README's
-[harnesses](../.github/README.md#support-ten-harnesses-claude-grok-codex-pi-vibe-kimi-fx-cursor-hermes-droid)
-section covers the basics - ten agent CLIs behind one `run-harness` contract,
+[harnesses](../.github/README.md#support-eleven-harnesses-claude-grok-codex-pi-vibe-kimi-fx-cursor-hermes-droid-qwen)
+section covers the basics - eleven agent CLIs behind one `run-harness` contract,
 with `claude` as the default. Every harness, `claude` and `grok` included, runs
 through the same adapter; `glm` is not a harness but a gateway provider (see
 [LLM Gateways](CONFIGURATION.md#llm-gateways)). This page collects the deeper
 behavior for anyone running a non-default harness (especially `grok`) in anger.
 
-## Additional harnesses via run-harness (`codex`, `pi`, `vibe`, `kimi`, `fx`, `cursor`, `hermes`, `droid`)
+## Additional harnesses via run-harness (`codex`, `pi`, `vibe`, `kimi`, `fx`, `cursor`, `hermes`, `droid`, `qwen`)
 
-Eight more harnesses are selectable in the dashboard's harness dropdown and the
+Nine more harnesses are selectable in the dashboard's harness dropdown and the
 `harness:` config: **codex** (OpenAI Codex CLI), **pi** (Pi Coding Agent),
 **vibe** (Mistral Vibe), **kimi** (Moonshot Kimi), **fx** (Vercel's fx -
 [fx.sh](https://fx.sh), a minimal native Zig coding agent), **cursor** (Cursor
-CLI), **hermes** (Nous Research Hermes Agent), and **droid** (Factory's Droid
-CLI). Like `claude` and `grok`,
+CLI), **hermes** (Nous Research Hermes Agent), **droid** (Factory's Droid
+CLI), and **qwen** (Alibaba's Qwen Code CLI on a Qwen Token Plan). Like `claude` and `grok`,
 they run through [`harness-adapter`](../harness-adapter/)'s `run-harness`, which
 wraps each CLI in the same Claude-Code-shaped `{result, usage, session_id}`
 contract, so everything downstream (scoring, token accounting, memory,
@@ -28,8 +28,8 @@ notifications) is unchanged.
 
 **fx** differs on auth - see the table below: it has no OpenRouter fallback, so
 it runs on a Vercel AI Gateway key (or `VERCEL_OIDC_TOKEN` inside Vercel's own
-CI) rather than the shared `OPENROUTER_API_KEY`. **droid** and **cursor** also
-have no OpenRouter fallback - each needs its own API key.
+CI) rather than the shared `OPENROUTER_API_KEY`. **droid**, **cursor** and **qwen**
+also have no OpenRouter fallback - each needs its own API key.
 
 Each one runs on its own provider login (see **Native auth** below); a single
 shared **`OPENROUTER_API_KEY`** is the zero-setup alternative for codex, pi,
@@ -84,6 +84,7 @@ login locally, store the session as a repo secret, restore it on the runner):
 | `cursor` | Cursor API key | `./diel-cloud auth --harness cursor --key <key>` -> `CURSOR_API_KEY`; headless entry point is `agent -p --trust` because every CI run starts with a fresh home. `--force` remains write-mode only. |
 | `hermes` | Nous Portal OAuth | `./diel-cloud auth --harness hermes` → `HERMES_AUTH`; the adapter restores `~/.hermes/auth.json`. |
 | `droid` | Factory API key | `./diel-cloud auth --harness droid --key <key>` → `FACTORY_API_KEY`; headless entry point is `droid exec -o json -f <file>`. `--auto high` is write-mode only; read-only is the default. No OpenRouter fallback. |
+| `qwen` | Qwen Token Plan API key | `./diel-cloud auth --harness qwen --key <key>` -> `QWEN_API_KEY`; headless entry point is `qwen --auth-type openai -o json` with the prompt on stdin. The adapter maps the key to the CLI's `OPENAI_API_KEY` for the run only and sets `OPENAI_BASE_URL` to the Alibaba Cloud Model Studio Token Plan endpoint, Singapore (`https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`) by default; set the repo variable `QWEN_BASE_URL` for Beijing (`https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`) or a QwenCloud Token Plan endpoint. Get the key from the Token Plan page of the Model Studio console. No OpenRouter fallback. |
 
 Which one runs is decided at dispatch by **which secret is set**, native first,
 OpenRouter last (`authSecretsForHarness` / the `HARNESS_AUTH` registry in
@@ -118,12 +119,13 @@ or the local dashboard, and `./diel-cloud init`, walk you through the same list;
 | `hermes` | 1. `HERMES_AUTH` - Nous Portal login (login capture; [get](https://portal.nousresearch.com), `./diel-cloud auth --harness hermes`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | the harness's own default |
 | `kimi` | 1. `KIMI_AUTH` - Kimi (Moonshot) login (login capture; [get](https://www.kimi.com), `./diel-cloud auth --harness kimi`)<br>2. `MOONSHOT_API_KEY` - Moonshot API key (API key; [get](https://platform.moonshot.ai/console/api-keys), `./diel-cloud auth --harness kimi --key <sk-...>`)<br>3. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `moonshotai/kimi-k2.7-code` |
 | `pi` | 1. `ANTHROPIC_API_KEY` - Anthropic API key (API key; [get](https://console.anthropic.com/settings/keys), `./diel-cloud auth --harness pi --key <sk-ant-api...>`)<br>2. `ANTHROPIC_OAUTH_TOKEN` - Claude subscription token (login token; [get](https://claude.ai), `./diel-cloud auth --harness pi --key <sk-ant-oat...>`)<br>3. `OPENAI_API_KEY` - OpenAI API key (API key; [get](https://platform.openai.com/api-keys), `./diel-cloud auth --harness pi --key <sk-...>`)<br>4. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `deepseek/deepseek-v4.1-flash` |
+| `qwen` | 1. `QWEN_API_KEY` - Qwen Token Plan API key (API key; [get](https://modelstudio.console.alibabacloud.com/ap-southeast-1), `./diel-cloud auth --harness qwen --key <key>`) | `qwen3.7-plus` |
 | `vibe` | 1. `MISTRAL_API_KEY` - Mistral API key (API key; [get](https://console.mistral.ai/api-keys), `./diel-cloud auth --harness vibe --key <key>`)<br>2. `OPENROUTER_API_KEY` - OpenRouter key (one key covers most harnesses) (API key; [get](https://openrouter.ai/settings/keys), `./diel-cloud secrets set OPENROUTER_API_KEY --stdin`) | `mistralai/mistral-medium-3-5` |
 
 Notes: `GROK_CREDENTIALS` needs `GH_GLOBAL` (or the optional `GH_SECRETS_PAT`) to save its
-rotating refresh token after each run (see Token accounting below). `cursor`, `fx` and
-`droid` have no OpenRouter fallback; with no key `cursor` and `droid` report
-`AUTH_MODE=none` and stop at install.
+rotating refresh token after each run (see Token accounting below). `cursor`, `fx`,
+`droid` and `qwen` have no OpenRouter fallback; with no key `cursor`, `droid` and `qwen`
+report `AUTH_MODE=none` and stop at install.
 
 
 **`fx` breaks the "OpenRouter last" rule above** — it's the one harness with no
@@ -364,10 +366,10 @@ one path, an adapter-level fix reaches every surface by construction.
 claude/grok/codex, prompt-shim on pi/vibe/kimi). Callers that don't pass it get
 plain text. (A grok-only `GROK_JSON_SCHEMA` env var existed on the old script
 path until it was removed: nothing in the repo ever set it, and the scorer it was
-reserved for goes schema-less on purpose so a single parse path covers all ten
+reserved for goes schema-less on purpose so a single parse path covers all eleven
 harnesses.)
 
-**Both hosted surfaces stage all ten.** `diel-cloud.yml` (skill runs) and
+**Both hosted surfaces stage all eleven.** `diel-cloud.yml` (skill runs) and
 `messages.yml` (inbound messages) share the same two scripts, so a repo answers
 messages on the harness it runs skills on:
 
@@ -381,7 +383,7 @@ Each workflow still declares its own `env:` block, because `secrets.*` only
 resolves inside a workflow — but the logic is shared, which is the half that
 drifted before. `messages.yml` used to carry a second, weaker copy that knew only
 claude and grok, so a repo on codex/pi/vibe/kimi had its messages answered on
-claude with a `::warning::`. The local MCP server (`apps/mcp-server`) resolves all ten but expects the CLI to already be installed on your machine.
+claude with a `::warning::`. The local MCP server (`apps/mcp-server`) resolves all eleven but expects the CLI to already be installed on your machine.
 
 ## Every entry point runs on either harness
 
@@ -394,7 +396,7 @@ behaves identically everywhere. All of them dispatch through `run-harness`:
 | Scheduled / manual skill run (`diel-cloud.yml`) | dispatch **Harness** input → per-skill `harness:` → global `harness:` → `claude` | full flags + MCP + scorer |
 | Skill chains (`chain-runner.yml`) | inherits — each step dispatches `diel-cloud.yml`, which resolves per-skill/global | |
 | Inbound messages (`messages.yml`, Telegram/Discord/Slack) | global `harness:` in `diel-cloud.yml` | conversational reply in write mode; the resolved harness's CLI is staged here (all ten), same as skill runs |
-| Local MCP server (`apps/mcp-server`) | `DIELCLOUD_HARNESS` env → global `harness:` | `resolveHarness()` in `skill-executor.ts`; resolves all ten, expects the CLI installed locally |
+| Local MCP server (`apps/mcp-server`) | `DIELCLOUD_HARNESS` env → global `harness:` | `resolveHarness()` in `skill-executor.ts`; resolves all eleven, expects the CLI installed locally |
 | Webhook (`apps/webhook`) | relay only → dispatches `messages.yml` | harness-agnostic |
 | Post-run quality scorer (`diel-cloud.yml`) | scores through the same harness the skill ran on | |
 

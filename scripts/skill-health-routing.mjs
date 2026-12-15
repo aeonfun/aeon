@@ -18,7 +18,7 @@ const ROOT = process.cwd();
 const HEALTH_DIR = join(ROOT, 'memory', 'skill-health');
 const TOKEN_FILE = join(ROOT, 'memory', 'token-usage.csv');
 // Harness allowlist mirrors scripts/resolve-harness.sh; keep in sync.
-const HARNESSES = new Set(['claude', 'grok', 'codex', 'pi', 'vibe', 'kimi', 'fx', 'cursor', 'hermes', 'droid']);
+const HARNESSES = new Set(['claude', 'grok', 'codex', 'pi', 'vibe', 'kimi', 'fx', 'cursor', 'hermes', 'droid', 'qwen']);
 
 function usage() {
   console.error(`usage: node scripts/skill-health-routing.mjs <skill-name>`);
@@ -107,7 +107,7 @@ function knownHarnessForModel(model, modelHints) {
   // resolve-harness.sh's MODEL_ARG): codex forwards a bare
   // OpenRouter id (openai/...), pi prefixes it with openrouter/, cursor forwards
   // its own bare ids (`auto`, its default router, or older gpt-5.1 rows), and
-  // hermes forwards `default` (its configured provider). vibe/kimi never forward an id (they write `<harness>-default`),
+  // hermes forwards `default` (its configured provider); qwen forwards its bare Token Plan id (qwen3.7-plus). vibe/kimi never forward an id (they write `<harness>-default`),
   // so deepseek/* only reaches the csv through pi.
   if (/(^|\/)gpt-[^/]*-codex/.test(model)) return 'codex';
   if (/^openai\/gpt-/.test(model)) return 'codex';
@@ -117,6 +117,7 @@ function knownHarnessForModel(model, modelHints) {
   if (/^grok-/.test(model)) return 'grok';
   if (/^moonshotai\//.test(model)) return 'kimi';
   if (/^mistralai\//.test(model)) return 'vibe';
+  if (/^qwen[0-9]/.test(model)) return 'qwen';
   if (/^claude-/.test(model) || /^anthropic\//.test(model)) return 'claude';
   return null;
 }
