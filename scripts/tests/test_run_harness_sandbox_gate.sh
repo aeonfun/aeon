@@ -40,11 +40,24 @@ if [ "${#HARNESSES[@]}" -eq 0 ]; then
   bad "no adapters found in harness-adapter/adapters/ — test setup is broken"
 fi
 
+# Never launch a REAL harness CLI. On a dev machine with claude/codex/pi/...
+# installed, this loop used to start a real headless session per harness (prompt
+# "prompt", the operator's own login and quota): 16 dead "- prompt" Claude
+# sessions on 2026-12-14/15 came from here. Shadow every adapter's CLI (its
+# rh-meta "bin") with a stub that exits 1 at once; the gate under test runs
+# before the adapter calls the CLI, so the assertions are unchanged.
+STUB_BIN=$(mktemp -d)
+trap 'rm -rf "$STUB_BIN"' EXIT
+while IFS= read -r bin; do
+  printf '#!/bin/sh\necho "stub %s: harness CLI disabled in tests" >&2\nexit 1\n' "$bin" > "$STUB_BIN/$bin"
+  chmod +x "$STUB_BIN/$bin"
+done < <(sed -n 's/.*"bin": *"\([^"]*\)".*/\1/p' harness-adapter/adapters/*.sh | sort -u)
+[ -x "$STUB_BIN/claude" ] || bad "no claude stub built from adapter rh-meta - test setup is broken"
+
 for h in "${HARNESSES[@]}"; do
-  # --timeout tiny: the underlying "harness CLI" won't exist on this machine,
-  # so the adapter's own `command -v` check fails almost instantly — we only
-  # care about what's on stderr before that point.
-  out=$(echo "prompt" | bash "$RH" "$h" --mode read-only --timeout 5 2>&1 >/dev/null)
+  # --timeout tiny: the harness CLI is the stub above, so the adapter fails
+  # almost instantly; we only care about what's on stderr before that point.
+  out=$(echo "prompt" | PATH="$STUB_BIN:$PATH" bash "$RH" "$h" --mode read-only --timeout 5 2>&1 >/dev/null)
   if echo "$out" | grep -q "read-only: workspace write-locked via"; then
     pass "$h: reaches the sandbox gate (wrapper applied)"
   elif echo "$out" | grep -q "warning: no OS sandbox available — read-only is advisory for $h"; then
@@ -77,7 +90,7 @@ echo "$out" | grep -q "unknown harness" \
 # ($TMP, the lib's first arg) and the mock $RUNNER_TEMP ($SBX/work/_temp) ARE rw;
 # the mock HOME + workspace sit elsewhere under $SBX, so they stay read-only.
 SBX=$(mktemp -d "${HOME:-/tmp}/sbxgate.XXXXXX")
-trap 'rm -rf "$SBX"' EXIT
+trap 'rm -rf "$SBX" "$STUB_BIN"' EXIT
 TMP="$SBX/runtmp"
 RT="$SBX/work/_temp"
 mkdir -p "$SBX/bin" "$SBX/home" "$SBX/work/_temp/_runner_file_commands" \
