@@ -24,6 +24,11 @@
 // permission analyzer. In site mode it is applied to the first page only: the
 // PageSpeed API is slow and quota-limited, and one sample per site is the signal.
 //
+// GSC_SERVICE_ACCOUNT_JSON in the environment (site mode only) adds the
+// `striking_distance` site finding: Search Console queries a page already ranks
+// for on page 2 (positions 8–20, last 28 days) whose terms the page's own copy
+// does not cover. Same rule as the PageSpeed key: env only, never argv.
+//
 // Exit code 0 on success, 1 on a fetch failure (site mode: only if no page audited).
 
 export const FAIL = 'fail', WARN = 'warn', PASS = 'pass', INFO = 'info'
@@ -79,7 +84,12 @@ export const FAIL = 'fail', WARN = 'warn', PASS = 'pass', INFO = 'info'
 //         The envelope carries no top-level @type, so reading only the top level
 //         reported pages full of schema as having none — and that shape is what
 //         Yoast, RankMath and hand-rolled Next.js helpers all emit.
-export const AUDITOR_VERSION = 7
+//   8 — adds the `striking_distance` site finding (Search Console page-2 queries
+//       the ranking page doesn't cover), present only when
+//       GSC_SERVICE_ACCOUNT_JSON is set. It is INFO, so no page or site score
+//       moves; the bump is only so the diff never reads its first appearance as
+//       a site change.
+export const AUDITOR_VERSION = 8
 
 const UA = 'Mozilla/5.0 (compatible; SEOAuditBot/1.0; +https://github.com/aeonfun/diel-cloud) ' +
   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
@@ -786,6 +796,194 @@ async function pagespeed(url, key) {
   return cwvFinding(await res.json())
 }
 
+// --- Search Console: page-2 queries the page doesn't cover ----------------
+//
+// The cheapest traffic a site can win is a query Google already ranks one of its
+// pages for on page 2. Google has shown it considers the page relevant; usually
+// the page just never answers that query in its own words. Search Console knows
+// which queries those are; the audit already holds every page's copy. Joining the
+// two turns "do keyword research" into a short list of sections to add to pages
+// that exist, with no new pages and no guessing which page should own a query.
+
+// Positions 8–20 = the bottom of page 1 plus page 2. Past ~20 a page usually
+// needs more than an added section (links, a dedicated page), and adding copy
+// for it is guesswork. Under 10 impressions in 28 days is noise.
+export const STRIKING_MIN_POS = 8
+export const STRIKING_MAX_POS = 20
+export const STRIKING_MIN_IMPRESSIONS = 10
+
+const STOPWORDS = new Set(('a an and are as at be by can do does for from how i in ' +
+  'is it me my of on or the to vs what when where which who why will with you your')
+  .split(' '))
+
+// Lowercase word tokens, stopwords dropped, a trailing plural `s` folded so
+// "agents" matches "agent". Unicode-aware so non-English queries still split.
+export function queryTokens(text) {
+  return [...new Set(String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => t.length > 1 && !STOPWORDS.has(t))
+    .map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t)))]
+}
+
+// What a query is matched against: the title + h1–h3 (where a section would go)
+// and the full visible body text.
+export function pageOutline(html) {
+  const title = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim()
+  const headings = [...html.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map((m) => visibleText(m[2])).filter(Boolean)
+  return { title, headings, text: visibleText(html) }
+}
+
+// covered   — every query term is in the title or an h1–h3: nothing to add
+// body_only — every term is in the body but no heading names it: give it an H2/FAQ
+// missing   — some terms appear nowhere on the page: the page doesn't answer it
+export function coverage(query, outline) {
+  const terms = queryTokens(query)
+  const head = new Set(queryTokens([outline.title, ...outline.headings].join(' ')))
+  const body = new Set(queryTokens(outline.text))
+  const missing = terms.filter((t) => !head.has(t) && !body.has(t))
+  if (missing.length) return { status: 'missing', missing_terms: missing }
+  if (terms.every((t) => head.has(t))) return { status: 'covered', missing_terms: [] }
+  return { status: 'body_only', missing_terms: [] }
+}
+
+// Pure: Search Console rows ({keys:[query, page], clicks, impressions, position})
+// + audited page outlines in, one site finding out.
+export function strikingDistance(rows, outlines, {
+  host = null, property = null, window = null,
+  minPos = STRIKING_MIN_POS, maxPos = STRIKING_MAX_POS, minImpressions = STRIKING_MIN_IMPRESSIONS,
+} = {}) {
+  const byQuery = new Map()
+  for (const r of rows ?? []) {
+    const [query, rawPage] = r.keys ?? []
+    const page = normalizeUrl(rawPage ?? '', rawPage ?? '')
+    if (!query || !page || (host && new URL(page).host !== host)) continue
+    byQuery.set(query, [...(byQuery.get(query) ?? []), {
+      page, clicks: r.clicks ?? 0, impressions: r.impressions ?? 0,
+      position: Math.round((r.position ?? 0) * 10) / 10,
+    }])
+  }
+
+  const byPage = new Map()
+  const cannibalized = []
+  let unaudited = 0
+  for (const [query, hits] of byQuery) {
+    // When several of the site's pages rank for one query, they split it. The
+    // best-ranked page is the one to strengthen; adding the query to the others
+    // would make the split worse.
+    const ranked = [...hits].sort((a, b) => a.position - b.position || b.impressions - a.impressions)
+    const best = ranked[0]
+    if (best.position < minPos || best.position > maxPos || best.impressions < minImpressions) continue
+    const competing = ranked.slice(1).filter((h) => h.impressions >= minImpressions).map((h) => h.page)
+    if (competing.length) cannibalized.push({ query, target: best.page, competing })
+    const outline = outlines.get(best.page)
+    if (!outline) { unaudited++; continue }
+    const cov = coverage(query, outline)
+    if (cov.status === 'covered') continue
+    const span = maxPos - minPos + 1
+    const opportunity = Math.round(best.impressions * (maxPos + 1 - best.position) / span)
+    byPage.set(best.page, [...(byPage.get(best.page) ?? []), {
+      query, position: best.position, impressions: best.impressions, clicks: best.clicks,
+      coverage: cov.status, missing_terms: cov.missing_terms, opportunity,
+      ...(competing.length ? { competing_pages: competing } : {}),
+    }])
+  }
+
+  const pages = [...byPage.entries()].map(([url, queries]) => {
+    queries.sort((a, b) => b.opportunity - a.opportunity)
+    return {
+      url,
+      impressions: queries.reduce((s, q) => s + q.impressions, 0),
+      opportunity: queries.reduce((s, q) => s + q.opportunity, 0),
+      queries: queries.slice(0, 10),
+    }
+  }).sort((a, b) => b.opportunity - a.opportunity).slice(0, 15)
+
+  const n = pages.reduce((s, p) => s + p.queries.length, 0)
+  return finding('striking_distance', INFO,
+    n ? `${n} page-2 quer${n === 1 ? 'y' : 'ies'} across ${pages.length} page(s) not covered by the ranking page`
+      : `No uncovered page-2 queries (positions ${minPos}–${maxPos})`,
+    { property, window, positions: [minPos, maxPos], min_impressions: minImpressions,
+      pages, cannibalized: cannibalized.slice(0, 20), not_audited: unaudited })
+}
+
+// GSC_SERVICE_ACCOUNT_JSON is the service-account key file Google Cloud
+// downloads. Returns null when unset or unusable, so a bad value degrades the run
+// to "no striking_distance" instead of crashing it.
+export function parseServiceAccount(raw) {
+  if (!raw) return null
+  try {
+    const sa = JSON.parse(raw)
+    return sa?.client_email && sa?.private_key ? sa : null
+  } catch { return null }
+}
+
+const b64url = (buf) => Buffer.from(buf).toString('base64url')
+
+async function gscToken(sa, fetchImpl) {
+  const { createSign } = await import('node:crypto')
+  const now = Math.floor(Date.now() / 1000)
+  const aud = sa.token_uri || 'https://oauth2.googleapis.com/token'
+  const unsigned = `${b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64url(JSON.stringify({
+    iss: sa.client_email, aud, iat: now, exp: now + 3600,
+    // Read-only: the audit can see Search Console data, never change a property.
+    scope: 'https://www.googleapis.com/auth/webmasters.readonly',
+  }))}`
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url')
+  const res = await fetchImpl(aud, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}`,
+    }),
+    signal: AbortSignal.timeout(20000),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || !body.access_token) throw new Error(`token exchange HTTP ${res.status}: ${body.error ?? 'no token'}`)
+  return body.access_token
+}
+
+// The property for an origin: its exact URL-prefix property if the service
+// account was granted one, else a Domain property covering the host.
+export function pickProperty(origin, siteUrls) {
+  const { host } = new URL(origin)
+  const exact = siteUrls.find((u) => u === `${origin}/`)
+  if (exact) return exact
+  return siteUrls
+    .filter((u) => u.startsWith('sc-domain:'))
+    .map((u) => u.slice('sc-domain:'.length))
+    .filter((d) => host === d || host.endsWith(`.${d}`))
+    .sort((a, b) => b.length - a.length)
+    .map((d) => `sc-domain:${d}`)[0] ?? null
+}
+
+export async function gscQuery(origin, sa, { fetchImpl = fetch, now = new Date() } = {}) {
+  const token = await gscToken(sa, fetchImpl)
+  const auth = { Authorization: `Bearer ${token}` }
+  const api = 'https://www.googleapis.com/webmasters/v3/sites'
+  const sitesRes = await fetchImpl(api, { headers: auth, signal: AbortSignal.timeout(20000) })
+  if (!sitesRes.ok) throw new Error(`sites.list HTTP ${sitesRes.status}`)
+  const siteUrls = ((await sitesRes.json()).siteEntry ?? []).map((e) => e.siteUrl)
+  const property = pickProperty(origin, siteUrls)
+  if (!property) {
+    throw new Error(`no Search Console property for ${origin} is shared with ${sa.client_email}`)
+  }
+  // Last 28 days of final data. Search Console lags ~2–3 days, so the window ends
+  // 3 days back instead of reporting a half-filled tail.
+  const day = (offset) => new Date(now.getTime() - offset * 86400000).toISOString().slice(0, 10)
+  const window = { start: day(30), end: day(3) }
+  const res = await fetchImpl(`${api}/${encodeURIComponent(property)}/searchAnalytics/query`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      startDate: window.start, endDate: window.end,
+      dimensions: ['query', 'page'], rowLimit: 5000, dataState: 'final',
+    }),
+    signal: AbortSignal.timeout(30000),
+  })
+  if (!res.ok) throw new Error(`searchAnalytics.query HTTP ${res.status}`)
+  return { property, window, rows: (await res.json()).rows ?? [] }
+}
+
 // robots.txt + sitemap.xml are origin-level, not page-level: in site mode these
 // were re-fetched for every one of N pages (2N redundant requests, and N copies
 // of the same finding). Fetched once here; auditPage does it in single-page mode,
@@ -807,7 +1005,7 @@ export async function originFiles(origin) {
 
 export async function auditPage(url, {
   checkLinks: probeLinks = false, pagespeedKey = null, collectLinks = false,
-  originChecks = true,
+  originChecks = true, collectOutline = false,
 } = {}) {
   let res, html, elapsedMs
   const started = performance.now()
@@ -847,6 +1045,7 @@ export async function auditPage(url, {
   return {
     url, ok: true, auditor_version: AUDITOR_VERSION, ...score(findings), findings,
     ...(collectLinks ? { links } : {}),
+    ...(collectOutline ? { outline: pageOutline(html) } : {}),
   }
 }
 
@@ -854,12 +1053,16 @@ export async function auditPage(url, {
 
 export async function auditSite(origin, {
   max = 50, concurrency = 4, checkLinks: probeLinks = false, pagespeedKey = null,
+  gscCredentials = null, gscFetch = fetch,
 } = {}) {
   const base = new URL(/^https?:\/\//i.test(origin) ? origin : `https://${origin}`)
   const discovery = await discoverUrls(base.href, { max })
 
   const pages = await pool(discovery.urls, (url, i) => auditPage(url, {
     collectLinks: true,
+    // Title + headings + body text, only when Search Console data will be
+    // matched against it; dropped from the stored report below like links.
+    collectOutline: !!gscCredentials,
     // robots.txt + sitemap.xml are origin-level — fetched once below, not per page.
     originChecks: false,
     // PageSpeed is slow and quota-limited, and per-page Lighthouse runs would
@@ -893,6 +1096,20 @@ export async function auditSite(origin, {
     }),
   ]
 
+  if (gscCredentials) {
+    try {
+      const outlines = new Map(pages.filter((p) => p.ok && p.outline)
+        .map((p) => [normalizeUrl(p.url, p.url), p.outline]))
+      const { property, window, rows } = await gscQuery(base.origin, gscCredentials, { fetchImpl: gscFetch })
+      site.push(strikingDistance(rows, outlines, { host: base.host, property, window }))
+    } catch (e) {
+      // A Search Console outage or a mis-granted property degrades the run; it
+      // must not fail it.
+      site.push(finding('striking_distance', INFO,
+        `Search Console lookup failed: ${String(e?.message || e).slice(0, 200)}`))
+    }
+  }
+
   const ok = pages.filter((p) => p.ok)
   const summary = { [FAIL]: 0, [WARN]: 0, [PASS]: 0, [INFO]: 0 }
   for (const p of pages) for (const f of p.findings) summary[f.status]++
@@ -916,7 +1133,7 @@ export async function auditSite(origin, {
     site_findings: site,
     // Links were working data for the cross-page checks; they would triple the
     // size of the stored report for no reader.
-    pages: pages.map(({ links, ...p }) => p),
+    pages: pages.map(({ links, outline, ...p }) => p),
   }
 }
 
@@ -984,6 +1201,7 @@ async function main(argv) {
   const fmtIdx = args.indexOf('--format')
   const format = fmtIdx !== -1 ? args[fmtIdx + 1] : 'json'
   const pagespeedKey = process.env.PAGESPEED_API_KEY || null
+  const gscCredentials = parseServiceAccount(process.env.GSC_SERVICE_ACCOUNT_JSON)
 
   const report = siteMode
     ? await auditSite(target, {
@@ -991,6 +1209,7 @@ async function main(argv) {
       concurrency: numArg(args, '--concurrency', 4),
       checkLinks: flags.has('--check-links'),
       pagespeedKey,
+      gscCredentials,
     })
     : await auditPage(target, { checkLinks: flags.has('--check-links'), pagespeedKey })
 

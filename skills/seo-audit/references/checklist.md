@@ -171,3 +171,25 @@ entries that **redirect** (they waste crawl budget — list the destination inst
 or are **`noindex`** (a flat contradiction: the sitemap offers the page for
 indexing while the page tells Google to drop it). Fix the page's directive, or
 remove the URL from the sitemap generator.
+
+### striking_distance
+Needs `GSC_SERVICE_ACCOUNT_JSON`. Queries the site's own pages rank for at
+positions 8–20 over the last 28 days (at least 10 impressions) whose terms the
+ranking page doesn't cover in its title, h1–h3 (`body_only`) or anywhere
+(`missing`). INFO only: it never moves the score.
+
+Fix: add the section the page is missing, on the page that already ranks, then
+request indexing for that URL in Search Console.
+- `missing` → a new H2 (or an FAQ entry, for a question query) with a short,
+  truthful answer drawn from what the site already says.
+- `body_only` → the answer is already in the copy; give it a heading that names
+  the query.
+- `competing_pages` → several pages split the query. Strengthen the best-ranked
+  one and link the others to it; don't add the query to the others.
+```html
+<h2>Refunds and cancellation</h2>
+<p>Cancel any plan from Settings → Billing. ...</p>
+```
+Setup: enable the Search Console API in a Google Cloud project, create a service
+account and download its JSON key into the secret, then add the service
+account's email as a user (Restricted) on the site's Search Console property.
