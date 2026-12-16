@@ -24,6 +24,7 @@
 3 | run actions summary tests | bash scripts/tests/test_run_actions_summary.sh
 1 | run context summary tests | bash scripts/tests/test_run_context_summary.sh
 2 | fleet scorecard classification tests | node --test scripts/tests/test_fleet_scorecard.mjs
+2 | seo-audit Search Console striking-distance tests | node --test scripts/tests/test_seo_audit_gsc.mjs
 9 | skill-pack manifest validation tests | bash scripts/tests/test_validate_pack.sh
 10 | community pack registry validation tests | bash scripts/tests/test_validate_skill_packs.sh
 7 | on-chain evidence receipt verifier tests | bash scripts/tests/test_onchain_evidence.sh
