@@ -756,7 +756,13 @@ def compute_pending(entries, prior, head_tree, enabled, keep=()):
                 out.append(p)
                 seen.add(path)
             continue
-        if not same(local_entry(path), head_tree.get(path)):
+        local = local_entry(path)
+        if not same(local, head_tree.get(path)):
+            # A carried reason can go stale: a file held as deleted-locally that is
+            # back in the tree (diel-cloud-aeon's AGENTS.md, flagged deleted for months
+            # while tracked) is now a local edit, so say so.
+            if p.get("reason") == "deleted-locally" and local is not None:
+                p = {**p, "reason": "operator-customized"}
             out.append(p)
             seen.add(path)
     return sorted(out, key=lambda x: drift_rank(x["path"]))

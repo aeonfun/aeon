@@ -328,6 +328,20 @@ class DielCloudUpdateTest(Fixture):
         self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_IN_SYNC"), err)
         self.assertEqual(out["pending_conflicts"], [])
 
+    def test_carried_deleted_locally_refreshed(self):
+        """A held deleted-locally path that is back in the tree is a local edit now.
+
+        Before: diel-cloud-aeon flagged its tracked AGENTS.md as deleted locally on
+        every in-sync run for months (feedback #608).
+        """
+        self.build()
+        self.write(self.inst, {"memory/topics/aeon-update-state.json": {
+            "baseline_sha": self.base, "upstream": "acme/aeon",
+            "pending_conflicts": [{"path": "scripts/still.sh", "reason": "deleted-locally"}]}})
+        rc, out, err = self.tool("plan", "--upstream", "acme/aeon", "--baseline", self.head, "--head", self.head)
+        self.assertEqual((rc, out["status"]), (0, "DIELCLOUD_UPDATE_IN_SYNC"), err)
+        self.assertEqual(out["pending_conflicts"], [{"path": "scripts/still.sh", "reason": "operator-customized"}])
+
     def test_in_sync_and_unreachable(self):
         self.build()
         rc, out, _ = self.tool("plan", "--upstream", "acme/aeon", "--baseline", self.head, "--head", self.head)
