@@ -1,6 +1,6 @@
 ---
 name: seo-audit
-description: Daily on-page and technical SEO audit of every page on a site - discovers URLs from the sitemap, scores each page, adds cross-page checks (duplicate titles, canonicals, sitemap gaps), diffs against yesterday, and sends the score line plus any regressions
+description: Daily on-page and technical SEO audit of every page on a site - discovers URLs from the sitemap, scores each page, adds cross-page checks (duplicate titles, canonicals, sitemap gaps), optionally lists Search Console page-2 queries a page doesn't cover yet, diffs against yesterday, and sends the score line plus any regressions
 metadata:
   title: SEO Audit
   mode: read-only
@@ -11,6 +11,7 @@ metadata:
     - web
   requires:
     - PAGESPEED_API_KEY?
+    - GSC_SERVICE_ACCOUNT_JSON?
   capabilities:
     - external_api
     - read_only
@@ -50,6 +51,9 @@ them are ways a site quietly loses search traffic.
 
 This is on-page and technical SEO only — no keyword research, rank tracking, or
 backlink analysis. If a finding would need those, say so rather than guessing.
+The one exception is opt-in and uses no guessing: with Search Console connected,
+the audit lists queries Google *already* ranks a page for on page 2 that the
+page's own copy doesn't answer (see "Page-2 opportunities" below).
 
 ## Capability notes (read before editing this skill)
 
@@ -90,6 +94,17 @@ slow and quota-limited; per-page Lighthouse runs would dominate the runtime). Wh
 unset, Core Web Vitals are simply absent. That is a degraded run, not a failed one
 — don't mention the missing key in the notification.
 
+`GSC_SERVICE_ACCOUNT_JSON` is optional too, and read the same way (env only,
+never argv). It is a Google Cloud service-account key file with the Search
+Console API enabled, and the service account's email added as a user (Restricted
+is enough) on the site's Search Console property. The scope it requests is
+`webmasters.readonly`, so it can read search data and never change the property.
+When set, each site gains a `striking_distance` site finding. When unset, the
+finding is absent; when the lookup fails (a property never shared with the
+service account is the usual cause), it is an INFO finding naming the error.
+Neither is a regression; mention a failure once in the log, not in the daily
+notification.
+
 ## Workflow
 
 1. **Resolve the targets.** Split `${var}` on commas and trim. No confirmation
@@ -120,7 +135,8 @@ unset, Core Web Vitals are simply absent. That is a degraded run, not a failed o
      `findings` (same `check` / `status` / `message` / `detail` shape as before).
    - `site_findings[]` — the cross-page checks: `pages_fetched`,
      `duplicate_titles`, `duplicate_descriptions`, `canonical_targets`,
-     `sitemap_coverage`.
+     `sitemap_coverage`, and `striking_distance` when Search Console is
+     connected.
 
    The headline `score` is the **mean page score**, and `discovery` records how
    the URLs were found (`sitemap` or `crawl`), how many existed, how many were
@@ -172,6 +188,9 @@ unset, Core Web Vitals are simply absent. That is a degraded run, not a failed o
    - **Attribute a fix only to something a human could have changed.** Markup,
      copy, links, headers. If you cannot name the edit that caused it, it is
      noise — leave it out.
+   - **`striking_distance` never counts as fixed or regressed.** It is a rolling
+     28-day window of someone else's data: queries enter and leave it daily
+     without the site changing. Track it in FIXES.md (step 6), not in the diff.
 
 5. **Write this run's state** *before* notifying, so the next diff has a baseline
    even if the notification step fails. **One new file per run**, named by a UTC
@@ -287,6 +306,9 @@ unset, Core Web Vitals are simply absent. That is a degraded run, not a failed o
      can't act on it, it doesn't belong here.
    - If everything is clear, say so in one line and keep the `Recently fixed`
      section. Don't invent work.
+   - **Page-2 opportunities get their own section per site**, after the open
+     fixes, built from `striking_distance` (see "Page-2 opportunities" below).
+     Leave it out entirely when Search Console isn't connected.
 
 7. **Notify — every day, even when nothing changed** (as long as a target was
    set). This skill is deliberately *not* silent-on-no-signal; the daily score
@@ -309,6 +331,15 @@ unset, Core Web Vitals are simply absent. That is a degraded run, not a failed o
      "Docs: Skills, Memory, Self-Healing, Chains"  (42 chars)
 
    11 other open fixes · full list in [FIXES.md](…)
+   ```
+
+   With Search Console connected, add one line for page-2 opportunities, and only
+   when the list changed since the previous run (a new page or query entered it,
+   or one moved into the top 7). Unchanged, it stays in FIXES.md:
+
+   ```
+   Page 2 · 6 queries across 3 pages not covered · top: example.com /pricing
+   "agent refund policy" pos 12.3, 400 impr - add an H2
    ```
 
    With two sites and ~30 pages the score line is the headline, not a list of
@@ -369,6 +400,67 @@ unset, Core Web Vitals are simply absent. That is a degraded run, not a failed o
    regressed, what was fixed, and any URL that failed to fetch. If `${var}` was
    empty, log a single `SEO_NO_TARGET` line and nothing else.
 
+## Page-2 opportunities (`striking_distance`)
+
+A query a page already ranks for at positions 8–20 is the cheapest traffic a
+site can win: Google already considers the page relevant, and the page usually
+just never answers that query in its own words. The auditor joins the last 28
+days of Search Console data (query × page, final data, ending 3 days back
+because Search Console lags) with the copy it already fetched, and keeps only
+queries the page doesn't cover. You don't re-check coverage; you write the copy.
+
+Each entry in `detail.pages[]` is one page with its `queries[]`, already sorted by
+`opportunity` (impressions weighted toward the top of the range). Per query:
+
+- `coverage: "missing"` — some query terms (`missing_terms`) appear nowhere on
+  the page. The page doesn't answer the query: draft a short section that does.
+- `coverage: "body_only"` — every term is in the body, but no title or h1–h3
+  names it. Promote it: an H2 or an FAQ entry over the copy that's already there.
+- `competing_pages` — other pages of the site rank for the same query. The
+  auditor already picked the best-ranked page as the target. **Recommend adding
+  the query to the target only**, and list the competing pages so the operator
+  can consider linking them to the target (or consolidating); never suggest
+  adding the query to a competing page, which would deepen the split.
+  `detail.cannibalized[]` lists every such query, including ones the target page
+  already covers.
+
+Write it into FIXES.md as one section per site, one entry per **page** (group
+the queries a single new section can answer together):
+
+```markdown
+## example.com - page-2 opportunities
+_Search Console, 2026-11-16 to 2026-12-13 · positions 8-20_
+
+### /pricing - 2 queries (opportunity: high)
+- **Queries:** "agent refund policy" (pos 12.3, 400 impr, 1 click) ·
+  "cancel agent subscription" (pos 15.0, 120 impr)
+- **Add:** an H2 after the plan table, "Refunds and cancellation"
+  > ## Refunds and cancellation
+  > Cancel any plan from Settings > Billing; ... (the drafted copy)
+- **Then:** request indexing for the page in Search Console (URL Inspection).
+- **First seen:** 2026-12-01 · **Open for:** 16 runs
+```
+
+Rules:
+- **Draft the actual section**: heading plus two to four sentences in the site's
+  voice, written from what the page already says. Never state a fact about the
+  product the page and the rest of the audited site don't support. If you can't
+  answer the query truthfully from the site's own copy, write the heading and
+  mark the body `TODO: needs owner input` instead of inventing it.
+- **Say where it goes** (after which existing heading) and in what form (H2,
+  paragraph under an existing H2, FAQ entry). Use FAQ only when the page already
+  has an FAQ or the query is a question.
+- **Skip queries that don't belong on the page**: navigational queries for
+  another brand, or a topic the page isn't about. Ranking for it by accident is
+  not an opportunity.
+- **Request indexing is a human step.** The Indexing API is limited to job-posting
+  and livestream pages, so the skill can't do it; the entry tells the operator to.
+- **Carry `First seen` / `Open for` forward**, as for fixes. When a query leaves
+  the list because the page reached the top 7, move it to `Recently fixed` as
+  "moved to position N (was M)". When it leaves for any other reason (fewer
+  impressions, out of the window), just drop it.
+- Cap it at the 5 pages with the highest opportunity. The JSON keeps the rest.
+
 ## Prioritizing what to report
 
 Order fixes by impact, not by the order they appear in the findings:
@@ -423,4 +515,11 @@ factors this skill doesn't measure.
   content is missing from the raw HTML. Worth stating the first time a target
   looks SPA-shaped, then not repeating it daily.
 - On-page and technical only. No keyword research, rank tracking, or backlinks.
+  `striking_distance` reads queries Search Console already reports; it never
+  suggests keywords the site doesn't rank for.
+- `striking_distance` matches query **terms**, not meaning. A page that answers
+  "cancel subscription" under "Ending your plan" reads as `missing`. Check the
+  page's headings before drafting, and drop the entry if the page plainly covers
+  it in other words. It also only sees pages the audit fetched: queries landing
+  on pages past the `--max` cap are counted in `detail.not_audited`.
 - Never edit the audited site. This skill reports; a human decides what ships.

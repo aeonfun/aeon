@@ -263,6 +263,12 @@ export const BUILTIN_SECRETS: Omit<Secret, 'isSet'>[] = [
       'Google PageSpeed Insights API key - optional, lets seo-audit fold Core Web Vitals (CrUX field data: LCP/INP/CLS) into the SEO audit. Without it the audit still runs, minus Web Vitals. Enable the PageSpeed Insights API in Google Cloud, then create a key at console.cloud.google.com/apis/credentials',
   },
   {
+    name: 'GSC_SERVICE_ACCOUNT_JSON',
+    group: 'Skill Keys',
+    description:
+      'Google service-account key file (the whole JSON) - optional, lets seo-audit read Search Console (read-only scope) and list queries a page already ranks for on page 2 that its copy does not cover yet. Enable the Search Console API in Google Cloud, create a service account + JSON key at console.cloud.google.com/iam-admin/serviceaccounts, then add its email as a Restricted user on your Search Console property',
+  },
+  {
     name: 'NEON_API_KEY',
     group: 'Skill Keys',
     description:
