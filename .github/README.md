@@ -30,6 +30,8 @@
 > **🤖 Using a coding agent?** Point it here: **read https://www.aeon.fun/skills/diel-cloud.md and follow the instructions to set up your Diel Cloud agent.**
 >
 > **Already have an agent?** Drive it from ChatGPT, Claude or Cursor: add **https://www.aeon.fun/connect/mcp** as a connector and sign in with GitHub.
+>
+> **Rather run it on your own machine?** **[Diel](https://github.com/aeonfun/diel)** runs the same kind of skills locally with one Go binary: Markdown skills, git-backed memory, your own keys. More at **[www.aeon.fun/diel](https://www.aeon.fun/diel)**.
 
 ---
 
