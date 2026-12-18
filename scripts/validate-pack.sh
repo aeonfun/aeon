@@ -381,9 +381,28 @@ elif [[ ! -f "$EGRESS_CHECK" ]]; then
   echo "  (skipped — verify-secret-egress.py not found)"
 else
   egress_lines=0
+  # A pack may carry a reviewed baseline of accepted egress findings; when
+  # present the advisory then warns only on *new* lines (a ratchet).
+  egress_baseline="$PACK_DIR/.egress-baseline.json"
+  egress_baseline_args=()
+  if [[ -f "$egress_baseline" ]]; then
+    egress_baseline_args=(--baseline "$egress_baseline")
+    echo "  (honoring reviewed baseline .egress-baseline.json; only new findings warn)"
+    # As with the capability baseline, the file ships inside the pack and is
+    # written by the same author whose code we are checking, so make every
+    # waiver visible: list each finding the baseline accepts.
+    egress_baselined_out=$(python3 "$EGRESS_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --baseline "$egress_baseline" --baselined 2>/dev/null) || egress_baselined_out=""
+    if [[ -n "$egress_baselined_out" ]]; then
+      while IFS=$'\t' read -r b_slug b_vector b_loc b_secret; do
+        [[ -n "$b_slug" ]] || continue
+        echo "    baseline accepts for '$b_slug': $b_vector ($b_secret) at $b_loc"
+      done <<< "$egress_baselined_out"
+    fi
+  fi
   # `set -e` is on; capture rc without aborting if the checker exits non-zero.
+  # Expand the array with the `${arr[@]+"${arr[@]}"}` guard for bash 3.2.
   egress_rc=0
-  egress_out=$(python3 "$EGRESS_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} --porcelain) || egress_rc=$?
+  egress_out=$(python3 "$EGRESS_CHECK" "$PACK_DIR" ${SUBPATH:+--path "$SUBPATH"} ${egress_baseline_args[@]+"${egress_baseline_args[@]}"} --porcelain) || egress_rc=$?
   if [[ "$egress_rc" -ne 0 ]]; then
     # rc 2 = could not load the pack (missing path, bad manifest); exit 1 only
     # happens under --strict, which this advisory step never passes.

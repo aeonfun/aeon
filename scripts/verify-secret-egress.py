@@ -39,9 +39,19 @@ Usage:
   python3 scripts/verify-secret-egress.py <pack-dir> [--path sub]
                                           [--json] [--evidence] [--strict]
                                           [--porcelain] [--github]
+                                          [--baseline FILE] [--update-baseline]
+                                          [--baselined]
+
+A baseline (plain JSON) pins the secret-egress findings a reviewer has already
+looked at and accepted, so only new lines break --strict:
+  {"version": 1, "pack": ..., "skills": {"slug": ["<key>", ...]}}
+Each key is `<vector>\t<file>\t<whitespace-collapsed line>` (no line number, so
+moving code within a file does not invalidate it). --update-baseline pins
+today's findings and exits 0.
 
 Exit: 0 normally (advisory); 1 with --strict when any secret-egress line is
-      found; 2 on a load error (missing path / unparseable manifest).
+      found; 2 on a load error (missing path / unparseable manifest / bad
+      baseline).
 """
 
 from __future__ import annotations
@@ -924,6 +934,7 @@ def _load_fallback(root: Path, base: Path) -> Pack:
 class SkillResult:
     slug: str
     findings: list[EgressFinding] = field(default_factory=list)
+    baselined: list[EgressFinding] = field(default_factory=list)
 
     @property
     def leaks(self) -> bool:
@@ -938,6 +949,10 @@ class PackResult:
     @property
     def leak_count(self) -> int:
         return sum(len(s.findings) for s in self.skills)
+
+    @property
+    def baselined_count(self) -> int:
+        return sum(len(s.baselined) for s in self.skills)
 
     @property
     def skills_with_leaks(self) -> int:
@@ -973,6 +988,94 @@ def verify_pack(pack: Pack) -> PackResult:
     return PackResult(name=pack.name, skills=[verify_skill(s) for s in pack.skills])
 
 
+# ── Baseline ──────────────────────────────────────────────────────────────────
+# A baseline records the secret-egress findings a reviewer has already looked
+# at and accepted, keyed by skill slug, as plain JSON that reviews cleanly in a
+# diff. Applying it moves those findings out of `findings` into `baselined`, so
+# a pack whose findings are all accepted stops failing --strict and only
+# genuinely new lines are reported. Claims and egress share the format shape
+# on purpose (version + pack + skills), though the keys differ: a claim is a
+# capability name, an egress finding is a line.
+BASELINE_VERSION = 1
+
+
+def _finding_key(f: EgressFinding, root: Path) -> str:
+    """Stable identity of a finding, independent of its line number."""
+    return f"{f.vector}\t{_rel(f.file, root)}\t{' '.join(f.line.split())}"
+
+
+def load_baseline(path: str | Path,
+                  pack_name: str | None = None) -> dict[str, set[str]]:
+    """Read a baseline file into a {slug: {finding_key, ...}} mapping."""
+    p = Path(path)
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PackError(f"cannot read baseline {p}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise PackError(f"baseline {p} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PackError(f"baseline {p} must be a JSON object")
+    version = data.get("version")
+    if version is None:
+        raise PackError(f"baseline {p} is missing a 'version' field "
+                        f"(expected {BASELINE_VERSION})")
+    if version != BASELINE_VERSION:
+        raise PackError(f"baseline {p} has unsupported version {version!r} "
+                        f"(expected {BASELINE_VERSION})")
+    if pack_name is not None:
+        baseline_pack = data.get("pack")
+        if baseline_pack is not None and baseline_pack != pack_name:
+            raise PackError(f"baseline {p} is for pack {baseline_pack!r}, "
+                            f"not {pack_name!r}")
+    skills = data.get("skills", {})
+    if not isinstance(skills, dict):
+        raise PackError(f"baseline {p}: 'skills' must be an object")
+    accepted: dict[str, set[str]] = {}
+    for slug, keys in skills.items():
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            raise PackError(f"baseline {p}: skill {slug!r} must map to a list of strings")
+        accepted[slug] = set(keys)
+    return accepted
+
+
+def build_baseline(result: PackResult, root: Path) -> dict:
+    """Produce a serialisable baseline of the current findings."""
+    skills = {s.slug: sorted(_finding_key(f, root) for f in s.findings)
+              for s in sorted(result.skills, key=lambda r: r.slug)
+              if s.findings}
+    return {"version": BASELINE_VERSION, "pack": result.name, "skills": skills}
+
+
+def save_baseline(path: str | Path, result: PackResult, root: Path) -> dict:
+    """Write a freshly built baseline for `result` to `path` and return it."""
+    data = build_baseline(result, root)
+    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return data
+
+
+def apply_baseline(result: PackResult, accepted: dict[str, set[str]],
+                   root: Path) -> None:
+    """Move accepted findings into `baselined`, in place.
+
+    Entries for lines no longer present are ignored (the risk went away);
+    findings absent from the baseline stay in `findings` (a new line).
+    """
+    for skill in result.skills:
+        allowed = accepted.get(skill.slug)
+        if not allowed:
+            continue
+        kept: list[EgressFinding] = []
+        for f in skill.findings:
+            if _finding_key(f, root) in allowed:
+                skill.baselined.append(f)
+            else:
+                kept.append(f)
+        skill.findings = kept
+
+
 # ── Output ────────────────────────────────────────────────────────────────────
 def _supports_color() -> bool:
     return sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
@@ -1004,6 +1107,11 @@ def _result_to_dict(s: SkillResult, root: Path) -> dict:
              "secret": f.ref, "text": f.line}
             for f in s.findings
         ],
+        "baselined": [
+            {"vector": f.vector, "file": _rel(f.file, root), "line": f.line_no,
+             "secret": f.ref, "text": f.line}
+            for f in s.baselined
+        ],
     }
 
 
@@ -1017,6 +1125,8 @@ def _print_text(result: PackResult, root: Path, show_evidence: bool) -> None:
         else:
             badge = f"{c.green}ok{c.reset}"
         print(f"  {badge}  {c.bold}{s.slug}{c.reset}")
+        if s.baselined:
+            print(f"      {c.dim}{len(s.baselined)} finding(s) accepted via baseline{c.reset}")
         for f in s.findings:
             print(f"      {c.red}{f.vector}{c.reset}  "
                   f"{_rel(f.file, root)}:{f.line_no}  "
@@ -1047,6 +1157,17 @@ def _gh_escape(value: str, *, prop: bool = False) -> str:
     if prop:
         value = value.replace(":", "%3A").replace(",", "%2C")
     return value
+
+
+def _print_baselined(result: PackResult, root: Path) -> None:
+    """One TAB-separated line per finding a baseline waives:
+    slug \t vector \t file \t secret. Lets validate-pack.sh list what the
+    baseline accepts instead of a single opaque "honoring baseline" line.
+    Only meaningful after a baseline has been applied.
+    """
+    for s in result.skills:
+        for f in s.baselined:
+            print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.ref}")
 
 
 def _print_github(result: PackResult) -> None:
@@ -1080,7 +1201,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="show the matched source line for every finding")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when any secret-egress line is found")
+    parser.add_argument("--baselined", action="store_true",
+                        help="list, per finding, the ones a --baseline waives "
+                             "(TAB-separated: slug\\tvector\\tfile\\tsecret); "
+                             "for validate-pack.sh")
+    parser.add_argument("--baseline", metavar="FILE", default=None,
+                        help="accept the findings recorded in FILE; only new "
+                             "lines then count as leaks")
+    parser.add_argument("--update-baseline", action="store_true",
+                        help="write current findings to --baseline and exit 0 "
+                             "(pins today's findings as the accepted set)")
     args = parser.parse_args(argv)
+
+    if args.update_baseline and not args.baseline:
+        parser.error("--update-baseline requires --baseline FILE")
 
     try:
         pack = load_pack(args.target, args.subpath)
@@ -1090,16 +1224,34 @@ def main(argv: list[str] | None = None) -> int:
 
     result = verify_pack(pack)
 
+    if args.update_baseline:
+        data = save_baseline(args.baseline, result, pack.root)
+        pinned = sum(len(keys) for keys in data["skills"].values())
+        print(f"wrote baseline {args.baseline}: {pinned} finding(s) "
+              f"across {len(data['skills'])} skill(s)", file=sys.stderr)
+        return 0
+
+    if args.baseline:
+        try:
+            apply_baseline(result, load_baseline(args.baseline, result.name),
+                           pack.root)
+        except PackError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
     if args.json:
         print(json.dumps({
             "pack": result.name,
             "leak_count": result.leak_count,
+            "baselined_count": result.baselined_count,
             "skills": [_result_to_dict(s, pack.root) for s in result.skills],
         }, indent=2))
     elif args.porcelain:
         _print_porcelain(result, pack.root)
     elif args.github:
         _print_github(result)
+    elif args.baselined:
+        _print_baselined(result, pack.root)
     else:
         _print_text(result, pack.root, args.evidence)
 
