@@ -824,13 +824,30 @@ else
 fi
 
 # ── Clean up ────────────────────────────────────────────────────────────────
-for d in "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP8" "$TMP9" "$TMP10" "$TMP11" "$TMP12" "$TMP13" "$TMP14" "$TMP15" "$TMP16" "$TMP17" "$TMP18" "$TMP19" "$TMP20" "$TMP21" "$TMP22" "$TMP23" "$TMP24" "$TMP25" "$TMP26" "$TMP29" "$TMP30" "$TMP31"; do
+# Test 32: a broken .egress-baseline.json is an error, not a silent skip
+TMP32=$(mktemp -d)
+mkdir -p "$TMP32/skills/egress"
+cp "$TMP29/skills/egress/SKILL.md" "$TMP32/skills/egress/SKILL.md"
+cp "$TMP29/skills-pack.json" "$TMP32/skills-pack.json"
+echo 'not json' > "$TMP32/.egress-baseline.json"
+out=$(bash "$V" "$TMP32" 2>&1)
+if echo "$out" | grep -qF "could not load .egress-baseline.json"; then
+  if echo "$out" | grep -qF "may ship a secret off-box"; then
+    pass "a broken egress baseline is reported and findings still warn"
+  else
+    bad "expected the egress warning to survive a broken baseline: $out"
+  fi
+else
+  bad "expected an error for a broken egress baseline: $out"
+fi
+
+for d in "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP8" "$TMP9" "$TMP10" "$TMP11" "$TMP12" "$TMP13" "$TMP14" "$TMP15" "$TMP16" "$TMP17" "$TMP18" "$TMP19" "$TMP20" "$TMP21" "$TMP22" "$TMP23" "$TMP24" "$TMP25" "$TMP26" "$TMP29" "$TMP30" "$TMP31" "$TMP32"; do
   rm -rf "$d"
 done
 
 if [[ "$fail" -eq 0 ]]; then
   echo ""
-  echo "All 31 validate-pack tests passed."
+  echo "All 32 validate-pack tests passed."
 else
   echo ""
   echo "SOME TESTS FAILED."

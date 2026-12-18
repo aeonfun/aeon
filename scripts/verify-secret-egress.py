@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import json
 import os
 import re
@@ -247,6 +248,7 @@ class EgressFinding:
     line_no: int
     line: str
     ref: str             # the matched secret REFERENCE (a $NAME, a path), never a value
+    full_line: str = ""  # untruncated source line, used for the baseline key
 
 
 def _url_end(line: str, start: int) -> int:
@@ -352,6 +354,7 @@ def scan_line(line: str) -> EgressFinding | None:
                 line_no=0,
                 line=line.strip()[:200],
                 ref=sm.group(0).strip(),
+                full_line=line,
             )
 
     # A credential file or an env dump carried to a sink is egress even with no
@@ -363,12 +366,14 @@ def scan_line(line: str) -> EgressFinding | None:
         return EgressFinding(
             vector="file", file=Path(), line_no=0,
             line=line.strip()[:200], ref=fm.group(0).strip(),
+            full_line=line,
         )
     em = _ENV_DUMP.search(line)
     if em:
         return EgressFinding(
             vector="env-dump", file=Path(), line_no=0,
             line=line.strip()[:200], ref=em.group(0).strip(),
+            full_line=line,
         )
     return None
 
@@ -687,6 +692,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     line_no=i + 1,
                     line=finding.line,
                     ref=finding.ref,
+                    full_line=raw,
                 )
             )
         elif aliases and _has_sink(raw):
@@ -701,6 +707,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                         vector=hit, file=Path(), line_no=i + 1,
                         line=raw.strip()[:200],
                         ref=f"${name} \u2190 {aliases[name]}",
+                        full_line=raw,
                     ))
                     matched = True
                     break
@@ -710,6 +717,7 @@ def scan_text(text: str, *, is_markdown: bool = False,
                     out.append(EgressFinding(
                         vector="file", file=Path(), line_no=i + 1,
                         line=raw.strip()[:200], ref=staged,
+                        full_line=raw,
                     ))
         elif tainted_files and _has_sink(raw):
             # An outbound call that reads a file a secret was staged into.
@@ -718,12 +726,14 @@ def scan_text(text: str, *, is_markdown: bool = False,
                 out.append(EgressFinding(
                     vector="file", file=Path(), line_no=i + 1,
                     line=raw.strip()[:200], ref=staged,
+                    full_line=raw,
                 ))
         if body_hit is not None and len(out) == found_before:
             # A heredoc body line fed to an outbound call carries the secret.
             out.append(EgressFinding(
                 vector="body", file=Path(), line_no=i + 1,
                 line=raw.strip()[:200], ref=body_hit,
+                full_line=raw,
             ))
 
         # Update alias state from any assignments on this line. Not capped: the
@@ -975,7 +985,7 @@ def _scan_skill(skill: Skill) -> list[EgressFinding]:
         for f in scan_text(text, is_markdown=is_markdown, shell_like=shell_like):
             found.append(
                 EgressFinding(vector=f.vector, file=path, line_no=f.line_no,
-                              line=f.line, ref=f.ref)
+                              line=f.line, ref=f.ref, full_line=f.full_line)
             )
     return found
 
@@ -1000,8 +1010,14 @@ BASELINE_VERSION = 1
 
 
 def _finding_key(f: EgressFinding, root: Path) -> str:
-    """Stable identity of a finding, independent of its line number."""
-    return f"{f.vector}\t{_rel(f.file, root)}\t{' '.join(f.line.split())}"
+    """Stable identity of a finding, independent of its line number.
+
+    Keys on a hash of the FULL line (not the 200-char display excerpt) plus the
+    matched secret name, so editing any part of a waived line voids the waiver.
+    """
+    full = " ".join((f.full_line or f.line).split())
+    digest = hashlib.sha256(full.encode("utf-8")).hexdigest()[:16]
+    return f"{f.vector}\t{_rel(f.file, root)}\t{f.ref}\t{digest}"
 
 
 def load_baseline(path: str | Path,
@@ -1167,7 +1183,9 @@ def _print_baselined(result: PackResult, root: Path) -> None:
     """
     for s in result.skills:
         for f in s.baselined:
-            print(f"{s.slug}\t{f.vector}\t{_rel(f.file, root)}:{f.line_no}\t{f.ref}")
+            fields = (s.slug, f.vector, f"{_rel(f.file, root)}:{f.line_no}", f.ref)
+            print("\t".join(x.replace("\t", "\\t").replace("\n", "\\n")
+                           .replace("\r", "") for x in fields))
 
 
 def _print_github(result: PackResult) -> None:
@@ -1215,6 +1233,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.update_baseline and not args.baseline:
         parser.error("--update-baseline requires --baseline FILE")
+    if args.baselined and not args.baseline:
+        parser.error("--baselined requires --baseline FILE")
 
     try:
         pack = load_pack(args.target, args.subpath)
