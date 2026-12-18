@@ -112,17 +112,14 @@ _DNS_SINK = re.compile(
     re.IGNORECASE,
 )
 
-# Non-HTTP exfil channels: copying a secret with a remote-copy command, pushing
-# it through git, uploading it to object storage or a gist, or mailing it out.
+# Non-HTTP exfil channels: pushing a secret through git, uploading it to
+# object storage or a gist, or mailing it out. Remote-copy commands are
+# matched token-by-token in `_upload_sink` so a long line cannot backtrack.
 # `ssh -i ~/.ssh/id_rsa host` is deliberately not here: the key is used locally
 # for auth, not sent (see `_used_as_identity_option`).
 _UPLOAD_SINK = re.compile(
-    # Remote-copy commands: require a remote target (user@host: or host:path).
-    r"\b(?:scp|rsync)\b[^\n]*\b(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}:"
-    # Interactive file transfer clients pointed at a remote host.
-    r"|\b(?:sftp|ftp|tftp)\b[^\n]*\b(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b"
-    # URL forms of the same protocols.
-    r"|\b(?:sftp|ftps?|rsync)://"
+    # URL forms of the transfer protocols.
+    r"\b(?:sftp|ftps?|rsync)://"
     # Git network commands: a secret in the remote URL is exfil, not auth.
     r"|\bgit\s+(?:push|pull|fetch|clone|ls-remote|send-pack|remote\s+(?:add|set-url))\b"
     # Upload-to-third-party commands.
@@ -139,13 +136,69 @@ _UPLOAD_SINK = re.compile(
     re.IGNORECASE,
 )
 
+# Remote-copy commands: `scp`/`rsync` take a `host:path` (or `user@host:path`)
+# argument; `sftp`/`ftp`/`tftp` take a bare `host` argument. Matched per token
+# after the command name so the check stays linear on huge lines.
+_COPY_COMMANDS = frozenset({"scp", "rsync"})
+_TRANSFER_CLIENTS = frozenset({"sftp", "ftp", "tftp"})
+_REMOTE_PATH = re.compile(
+    r"^(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}:"
+    r"|^(?:[A-Za-z0-9._-]+@)?\d{1,3}(?:\.\d{1,3}){3}:",
+    re.IGNORECASE,
+)
+_REMOTE_HOST = re.compile(
+    r"^(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?$"
+    r"|^(?:[A-Za-z0-9._-]+@)?\d{1,3}(?:\.\d{1,3}){3}$",
+    re.IGNORECASE,
+)
+_SHELL_SEPARATORS = frozenset({"|", "||", ";", "&&", "&"})
+
+
+def _upload_sink(line: str) -> bool:
+    """True if the line carries a non-HTTP exfil sink aimed off-box."""
+    if _UPLOAD_SINK.search(line):
+        return True
+    target = None
+    for tok in line.split():
+        if tok in _SHELL_SEPARATORS:
+            target = None
+            continue
+        cmd = tok.rsplit("/", 1)[-1].lower()
+        if cmd in _COPY_COMMANDS:
+            target = _REMOTE_PATH
+        elif cmd in _TRANSFER_CLIENTS:
+            target = _REMOTE_HOST
+        elif target is not None and target.match(tok):
+            return True
+    return False
+
+
 # `-i PATH` / `--identity=PATH` names a key used for local authentication, not
-# data being uploaded, so the credential-file finding does not apply.
-_IDENTITY_OPT = re.compile(r"(?:^|\s)(?:-i|--identity(?:=|\s+))\s*\S*$")
+# data being uploaded, so the credential-file finding does not apply. Only
+# ssh/scp/sftp use it that way; for other commands `-i` is not an identity.
+_IDENTITY_COMMANDS = frozenset({"ssh", "scp", "sftp"})
+_EXCLUDE_OPT = re.compile(r"(?:^|\s)--exclude(?:=|\s+)\S*$")
 
 
 def _used_as_identity_option(line: str, pos: int) -> bool:
-    return bool(_IDENTITY_OPT.search(line[:pos]))
+    segment = re.split(r"[|;&]+", line[:pos])[-1]
+    toks = segment.split()
+    idx = 0
+    while idx < len(toks) and (toks[idx] == "sudo" or "=" in toks[idx]):
+        idx += 1
+    if idx >= len(toks):
+        return False
+    if toks[idx].rsplit("/", 1)[-1].lower() not in _IDENTITY_COMMANDS:
+        return False
+    if len(toks) >= 2 and toks[-2] in ("-i", "--identity"):
+        return True
+    return toks[-1].startswith("--identity=") or toks[-1] == "--identity"
+
+
+def _is_excluded_arg(line: str, pos: int) -> bool:
+    """True when the path at `pos` is an `--exclude` pattern, not a file."""
+    return bool(_EXCLUDE_OPT.search(line[:pos]))
+
 
 # An outbound host literal (loopback and documentation hosts excluded). The host
 # body tolerates shell/JS interpolation (`$VAR`, `${VAR}`) so a secret spliced
@@ -167,7 +220,7 @@ _SECRET_FILE = re.compile(
     r"|\.config/gh/hosts\.ya?ml\b"
     r"|\bUTC--[0-9]"
     r"|\b(?:wallet|keystore)\.json\b"
-    r"|(?<![\w.])\.env(?:\.[a-z]+)?\b",
+    r"|(?<![\w.])\.env(?!\.(?:example|sample|template|dist|defaults?)\b)(?:\.[a-z]+)?\b",
     re.IGNORECASE,
 )
 
@@ -312,7 +365,7 @@ class _LineCtx:
         self.body_starts = [m.start() for m in body]
         self.body_ends = [m.end() for m in body]
         self.near = bool(self.hosts) or (
-            (bool(_NET_SINK.search(line)) or bool(_UPLOAD_SINK.search(line)))
+            (bool(_NET_SINK.search(line)) or _upload_sink(line))
             and not _LOOPBACK.search(line))
 
     def classify(self, start: int) -> str | None:
@@ -359,7 +412,7 @@ def _has_sink(line: str) -> bool:
     if _LOOPBACK.search(line):
         return False
     return bool(_NET_SINK.search(line) or _DNS_SINK.search(line)
-                or _UPLOAD_SINK.search(line))
+                or _upload_sink(line))
 
 
 def scan_line(line: str) -> EgressFinding | None:
@@ -387,6 +440,8 @@ def scan_line(line: str) -> EgressFinding | None:
         return None
     for fm in _SECRET_FILE.finditer(line):
         if _used_as_identity_option(line, fm.start()):
+            continue
+        if _is_excluded_arg(line, fm.start()):
             continue
         return EgressFinding(
             vector="file", file=Path(), line_no=0,
