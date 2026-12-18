@@ -112,6 +112,41 @@ _DNS_SINK = re.compile(
     re.IGNORECASE,
 )
 
+# Non-HTTP exfil channels: copying a secret with a remote-copy command, pushing
+# it through git, uploading it to object storage or a gist, or mailing it out.
+# `ssh -i ~/.ssh/id_rsa host` is deliberately not here: the key is used locally
+# for auth, not sent (see `_used_as_identity_option`).
+_UPLOAD_SINK = re.compile(
+    # Remote-copy commands: require a remote target (user@host: or host:path).
+    r"\b(?:scp|rsync)\b[^\n]*\b(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}:"
+    # Interactive file transfer clients pointed at a remote host.
+    r"|\b(?:sftp|ftp|tftp)\b[^\n]*\b(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b"
+    # URL forms of the same protocols.
+    r"|\b(?:sftp|ftps?|rsync)://"
+    # Git network commands: a secret in the remote URL is exfil, not auth.
+    r"|\bgit\s+(?:push|pull|fetch|clone|ls-remote|send-pack|remote\s+(?:add|set-url))\b"
+    # Upload-to-third-party commands.
+    r"|\bgh\s+gist\s+(?:create|edit)\b"
+    r"|\baws\s+s3\s+(?:cp|mv|sync|put-object|upload)\b"
+    r"|\b(?:gsutil|gcloud\s+storage)\s+(?:cp|mv|rsync)\b"
+    r"|\baz\s+storage\s+blob\s+upload(?:-batch)?\b"
+    r"|\brclone\s+(?:copy|sync|move|copyto|moveto)\b"
+    r"|\bs3cmd\s+(?:put|sync|cp|mv)\b"
+    r"|\bmc\s+(?:cp|mv|mirror)\b"
+    # Mail submission: a secret mailed out is exfil too.
+    r"|\b(?:sendmail|mailx|mutt|swaks|msmtp)\b"
+    r"|\bmail\s+-s\b",
+    re.IGNORECASE,
+)
+
+# `-i PATH` / `--identity=PATH` names a key used for local authentication, not
+# data being uploaded, so the credential-file finding does not apply.
+_IDENTITY_OPT = re.compile(r"(?:^|\s)(?:-i|--identity(?:=|\s+))\s*\S*$")
+
+
+def _used_as_identity_option(line: str, pos: int) -> bool:
+    return bool(_IDENTITY_OPT.search(line[:pos]))
+
 # An outbound host literal (loopback and documentation hosts excluded). The host
 # body tolerates shell/JS interpolation (`$VAR`, `${VAR}`) so a secret spliced
 # into a subdomain still reads as a URL, and `wss://` counts as outbound.
@@ -277,7 +312,8 @@ class _LineCtx:
         self.body_starts = [m.start() for m in body]
         self.body_ends = [m.end() for m in body]
         self.near = bool(self.hosts) or (
-            bool(_NET_SINK.search(line)) and not _LOOPBACK.search(line))
+            (bool(_NET_SINK.search(line)) or bool(_UPLOAD_SINK.search(line)))
+            and not _LOOPBACK.search(line))
 
     def classify(self, start: int) -> str | None:
         """Return the egress vector for a secret at index `start`, or None."""
@@ -322,7 +358,8 @@ def _has_sink(line: str) -> bool:
         return True
     if _LOOPBACK.search(line):
         return False
-    return bool(_NET_SINK.search(line) or _DNS_SINK.search(line))
+    return bool(_NET_SINK.search(line) or _DNS_SINK.search(line)
+                or _UPLOAD_SINK.search(line))
 
 
 def scan_line(line: str) -> EgressFinding | None:
@@ -348,8 +385,9 @@ def scan_line(line: str) -> EgressFinding | None:
     # secret-named variable on the line (`cat ~/.ssh/id_rsa | curl …`).
     if not _has_sink(line):
         return None
-    fm = _SECRET_FILE.search(line)
-    if fm:
+    for fm in _SECRET_FILE.finditer(line):
+        if _used_as_identity_option(line, fm.start()):
+            continue
         return EgressFinding(
             vector="file", file=Path(), line_no=0,
             line=line.strip()[:200], ref=fm.group(0).strip(),
