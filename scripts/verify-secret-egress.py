@@ -101,7 +101,10 @@ _NET_SINK = re.compile(
     r"|new\s+WebSocket\s*\("
     r"|\bXMLHttpRequest\b"
     r"|\bsocket\.(?:connect|sendto|send(?:all)?)\s*\("
-    r"|openssl\s+s_client",
+    r"|openssl\s+s_client"
+    # Bash pseudo-device sockets and socat open a raw TCP/UDP channel.
+    r"|/dev/(?:tcp|udp)/[^\s/]+/\d+"
+    r"|\bsocat\b",
     re.IGNORECASE,
 )
 
@@ -152,6 +155,58 @@ _REMOTE_HOST = re.compile(
     re.IGNORECASE,
 )
 _SHELL_SEPARATORS = frozenset({"|", "||", ";", "&&", "&"})
+# Global options accepted before the git subcommand (`git -C repo push`).
+_GIT_NET = frozenset({"push", "pull", "fetch", "clone", "ls-remote", "send-pack"})
+_GIT_VALUE_OPTS = frozenset({"-C", "-c", "--git-dir", "--work-tree"})
+# Global options accepted before the aws service (`aws --profile p s3 cp`).
+_AWS_VALUE_OPTS = frozenset({
+    "--profile", "--region", "--output", "--query", "--endpoint-url",
+    "--config", "--color",
+})
+_AWS_UPLOAD_OPS = frozenset({"cp", "mv", "sync", "put-object", "upload", "upload-part"})
+
+
+def _git_network(toks: list[str], i: int) -> bool:
+    """True if the tokens after `git` reach a network subcommand."""
+    n = len(toks)
+    while i < n:
+        tok = toks[i]
+        if tok in _SHELL_SEPARATORS:
+            return False
+        if tok in _GIT_NET:
+            return True
+        if tok == "remote" and i + 1 < n and toks[i + 1] in {"add", "set-url"}:
+            return True
+        if tok in _GIT_VALUE_OPTS:
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        return False
+    return False
+
+
+def _aws_upload(toks: list[str], i: int) -> bool:
+    """True if the tokens after `aws` reach an S3 upload operation."""
+    n = len(toks)
+    while i < n:
+        tok = toks[i]
+        if tok in _SHELL_SEPARATORS:
+            return False
+        if tok in {"s3", "s3api"}:
+            j = i + 1
+            while j < n and toks[j].startswith("-"):
+                j += 2 if toks[j] in _AWS_VALUE_OPTS else 1
+            return j < n and toks[j] in _AWS_UPLOAD_OPS
+        if tok in _AWS_VALUE_OPTS:
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        return False
+    return False
 
 
 def _upload_sink(line: str) -> bool:
@@ -159,11 +214,16 @@ def _upload_sink(line: str) -> bool:
     if _UPLOAD_SINK.search(line):
         return True
     target = None
-    for tok in line.split():
+    toks = line.split()
+    for i, tok in enumerate(toks):
         if tok in _SHELL_SEPARATORS:
             target = None
             continue
         cmd = tok.rsplit("/", 1)[-1].lower()
+        if cmd == "git" and _git_network(toks, i + 1):
+            return True
+        if cmd == "aws" and _aws_upload(toks, i + 1):
+            return True
         if cmd in _COPY_COMMANDS:
             target = _REMOTE_PATH
         elif cmd in _TRANSFER_CLIENTS:
